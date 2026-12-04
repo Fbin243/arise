@@ -96,7 +96,13 @@ function EventHistory({ data, selected, indexed }: { data: Row[]; selected: numb
   const [limit, setLimit] = useState(25);
   const start = selected === null ? Math.max(0, data.length - limit) : Math.max(0, selected - Math.floor(limit / 2));
   const end = selected === null ? data.length : Math.min(data.length, selected + Math.floor(limit / 2) + 1);
-  return <><EventRows data={data.slice(start, end)} indexed={indexed} />{end - start < data.length && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more earlier events ({data.length - (end - start)})</button>}</>;
+  const hidden = data.length - (end - start);
+  return (
+    <>
+      {hidden > 0 && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more events ({hidden})</button>}
+      <EventRows data={data.slice(start, end)} indexed={indexed} />
+    </>
+  );
 }
 
 function EventRows({ data, indexed }: { data: Row[]; indexed: boolean }) {

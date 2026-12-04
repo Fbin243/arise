@@ -1,4 +1,4 @@
-import { memo, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExpandableText } from "./components/ExpandableText";
 import { ExpandableMarkdown } from "./components/Markdown";
 import { ActionLabel } from "./components/Icon";
@@ -45,14 +45,15 @@ interface EntryProps {
   indexed: boolean;
   selected: number;
   identity: string;
+  onUserToggle?: (open: boolean) => void;
 }
 
-function ToolContent({ entry, active, retainOnInactive, index, indexed, selected }: EntryProps & { entry: Extract<TranscriptEntry, { kind: "tool" }> }) {
+function ToolContent({ entry, active, retainOnInactive, index, indexed, selected, onUserToggle }: EntryProps & { entry: Extract<TranscriptEntry, { kind: "tool" }> }) {
   const running = active && entry.status === "running";
   const category = toolCategory(entry.name);
   const style = transcriptRowStyle(category, entry.status === "error");
   return (
-    <DeferredDetails className={transcriptEntry} active={running} busy={running} retainOnInactive={retainOnInactive} forceOpen={selected} indexed={indexed} text={`${entry.input}\n${entry.output}`} summary={<summary className={`${transcriptSummary} flex flex-wrap items-baseline gap-2`}>
+    <DeferredDetails className={transcriptEntry} active={running} busy={running} retainOnInactive={retainOnInactive} forceOpen={selected} indexed={indexed} onUserToggle={onUserToggle} text={`${entry.input}\n${entry.output}`} summary={<summary className={`${transcriptSummary} flex flex-wrap items-baseline gap-2`}>
         <span className={style.badge}>{category}</span>
         <span data-find-document={`${index}:name`} className={style.title}>{entry.name}</span>
         <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted">{entry.summary.trim() && <ExpandableText text={entry.summary} links />}</span>
@@ -85,7 +86,7 @@ function EntryContent({ entry, ...props }: EntryProps) {
   );
   if (entry.kind === "prompt") {
     return (
-      <DeferredDetails className={transcriptEntry} indexed={props.indexed} forceOpen={props.selected} text={entry.text} summary={<summary className={`${transcriptSummary} list-none [&::-webkit-details-marker]:hidden`}>{badge}</summary>}>
+      <DeferredDetails className={transcriptEntry} indexed={props.indexed} forceOpen={props.selected} onUserToggle={props.onUserToggle} text={entry.text} summary={<summary className={`${transcriptSummary} list-none [&::-webkit-details-marker]:hidden`}>{badge}</summary>}>
         {content}
       </DeferredDetails>
     );
@@ -122,6 +123,8 @@ interface RowView {
   selected: number | null;
   revision: number;
   anchor: string | undefined;
+  kept: ReadonlySet<string>;
+  keep: (identity: string, open: boolean) => void;
 }
 
 function transcriptRows(entries: TranscriptEntry[]): Row[] {
@@ -135,7 +138,7 @@ function transcriptRows(entries: TranscriptEntry[]): Row[] {
 }
 
 function renderRow(row: Row, view: RowView) {
-  return <Entry key={row.identity} {...row} active={view.active} retainOnInactive={view.retainOnInactive} indexed={view.indexed} selected={view.selected === row.index ? view.revision : 0} />;
+  return <Entry key={row.identity} {...row} active={view.active} retainOnInactive={view.retainOnInactive} indexed={view.indexed} selected={view.selected === row.index ? view.revision : 0} onUserToggle={(open) => view.keep(row.identity, open)} />;
 }
 
 function History({ rows, running, view, newer }: { rows: Row[]; running: Row[]; view: RowView; newer: boolean }) {
@@ -187,7 +190,7 @@ function GroupedRows({ older, recent, view }: { older: Row[]; recent: Row[]; vie
   const selected = view.selected === null ? undefined : positions.get(view.selected);
   const search = selected === undefined ? [] : older.slice(Math.max(0, selected - 12), selected + 13);
   const visible = new Set([...running, ...search]);
-  for (const identity of [...revealed, view.anchor]) {
+  for (const identity of [...revealed, ...view.kept, view.anchor]) {
     const row = identity === undefined ? undefined : byIdentity.get(identity);
     if (row) visible.add(row);
   }
@@ -255,6 +258,18 @@ function useTurnRetention(active: boolean, turn: string | undefined) {
   return !following && (wasActive.current || navigation?.readingTurn === turn);
 }
 
+function useKeptRows(): [ReadonlySet<string>, (identity: string, open: boolean) => void] {
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const keep = useCallback((identity: string, open: boolean) => setKept((previous) => {
+    if (previous.has(identity) === open) return previous;
+    const next = new Set(previous);
+    if (open) next.add(identity);
+    else next.delete(identity);
+    return next;
+  }), []);
+  return [kept, keep];
+}
+
 interface SessionProps {
   session: TranscriptSession;
   active?: boolean;
@@ -280,6 +295,7 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   const retainForReading = useTurnRetention(active, turn?.id);
   const revealRevision = isTail && navigation?.following ? navigation.tailRevealRevision : 0;
   const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
+  const [kept, keep] = useKeptRows();
   const selected = selection?.index ?? null;
   const revision = selection?.revision ?? 0;
   const entries = turn?.entries ?? session.entries;
@@ -294,10 +310,10 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   const shortId = session.sessionId.length > 8 ? `${session.sessionId.slice(0, 8)}…` : session.sessionId;
   const label = turn ? groupLabel(turn, shortId) : sessionLabel(session, formatTime);
   const tooltip = turn && shortId !== session.sessionId ? groupLabel(turn, session.sessionId) : label;
-  const view = { active, indexed, selected, revision, retainOnInactive: retainForReading, anchor: navigation?.readingEntry(turn?.id) };
-  const history = turn ? <GroupedRows older={older} recent={recent} view={view} /> : <><HistoryDetails rows={older} view={view} />{recent.map((row) => renderRow(row, view))}</>;
+  const view = { active, indexed, selected, revision, retainOnInactive: retainForReading, anchor: navigation?.readingEntry(turn?.id), kept, keep };
+  const history = turn ? <GroupedRows older={older} recent={recent} view={view} /> : <><HistoryDetails rows={older.filter((row) => !kept.has(row.identity))} view={view} />{[...older.filter((row) => kept.has(row.identity)), ...recent].map((row) => renderRow(row, view))}</>;
   return (
-    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={tooltip}>
+    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} pinned={kept.size > 0} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={tooltip}>
         {turn && <span className="shrink-0 font-mono text-xs text-dim">#{turn.order}</span>}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {active && <span data-log-running="" className="shrink-0"><LoadingIndicator label="Running" /></span>}

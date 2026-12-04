@@ -7,7 +7,8 @@ import { formatDuration } from "../lanes";
 import { limitNote } from "../progress";
 import { Badge, type BadgeTone } from "./Badge";
 import { useToast } from "./Toast";
-import { button, dangerButton, field, ghostButton, muted, panelHeader } from "../ui";
+import { button, dangerButton, ghostButton, muted, panelHeader } from "../ui";
+import { PromptArea } from "./PromptArea";
 import { StepOutput } from "./StepOutput";
 import { Markdown } from "./Markdown";
 
@@ -105,7 +106,8 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
           <button
             type="button"
             className={ghostButton}
-            disabled={locked}
+            disabled={finished}
+            title={running ? "Stops the current work and continues from this step" : undefined}
             aria-pressed={mode === "goto"}
             onClick={() => setMode(mode === "goto" ? null : "goto")}
           >
@@ -120,19 +122,19 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
       )}
       {mode !== null && (
         <form
-          className={`${panelHeader} static mx-0 mt-2 flex items-center gap-2 border border-line bg-bg px-2 py-2`}
+          className={`${panelHeader} static mx-0 mt-2 flex items-end gap-2 border border-line bg-bg px-2 py-2`}
           onSubmit={(ev) => {
             ev.preventDefault();
             if (mode === "skip") skip.mutate();
             else go.mutate();
           }}
         >
-          <input
-            className={`${field} flex-1`}
+          <PromptArea
+            className="flex-1"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
             placeholder={mode === "skip" ? "Why it is skipped (recorded on the timeline)" : "Guidance for the step (optional)"}
-            aria-label={mode === "skip" ? "Skip reason" : "Guidance"}
+            label={mode === "skip" ? "Skip reason" : "Guidance"}
           />
           <button type="submit" className={button} disabled={skip.isPending || go.isPending}>
             <ActionLabel icon={mode === "skip" ? "check" : "reset"} label={mode === "skip" ? "Mark successful" : "Reset and continue"} showLabel />
