@@ -11,11 +11,13 @@ All notable changes to this project are documented in this file. The format is b
 - Live log tool input and output render as formatted blocks: JSON is pretty-printed, code and shell commands get syntax highlighting by language, diffs are colored and plain text stays plain. Code fences in agent messages are highlighted too.
 - The same formatting applies across the dashboard: step output, event details, trigger actions and route inputs (YAML), extension trust diffs, provider commands, test panel output and guardrail decisions.
 - Dashboard YAML, JSON and Markdown editors (config, registry, step YAML, guardrails, facts, integrations, packs, JSON fields, webhook payloads and data import) use CodeMirror with line numbers and syntax highlighting, loaded only on pages that show an editor.
+- Dashboard keymap: an action can have several keys. Ctrl+O and Ctrl+I go back and forward alongside Shift+H and Shift+L, and Preferences > Keymap adds, removes and resets keys per action.
 
 ### Changed
 
 - The quest board has no pagination: each column shows its 10 newest quests and a Show more button under the column adds 10 at a time. Page find still reveals a hidden quest.
 - Paginated lists show the first two and last two pages around the highlighted current page, with `…` between, and a Go to page field when there are more than five pages.
+- Dashboard keyboard shortcuts are now called the keymap. Saved shortcut overrides move to the keymap automatically; Cmd+K and Cmd+F are extra keys of the palette and page find actions instead of separate actions.
 
 ### Fixed
 

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, SETTINGS_KEY, type Settings, type StorageLike } from "./settings";
-import type { ActionId } from "./shortcuts";
+import type { ActionId } from "./keymap";
 
 function browserStorage(): StorageLike | null {
   try {
@@ -36,11 +36,11 @@ export function resetSettings(): void {
   replaceSettings(DEFAULT_SETTINGS);
 }
 
-export function setShortcut(id: ActionId, value: string | null | undefined): void {
-  const next = { ...getSettings().shortcuts };
-  if (value === undefined) delete next[id];
-  else next[id] = value;
-  updateSettings({ shortcuts: next });
+export function setKeys(id: ActionId, keys: readonly string[] | undefined): void {
+  const next = { ...getSettings().keymap };
+  if (keys === undefined) delete next[id];
+  else next[id] = keys;
+  updateSettings({ keymap: next });
 }
 
 export function subscribeSettings(listener: () => void): () => void {

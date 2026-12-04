@@ -1,6 +1,6 @@
 import { NAV } from "./nav";
 import type { Tab } from "./router";
-import { ACTIONS, type Bindings } from "./shortcuts";
+import { ACTIONS, type Keymap } from "./keymap";
 
 export type PaletteCommand = "newQuest" | "models" | "sidebar" | "help" | "customise";
 
@@ -13,7 +13,7 @@ export interface PaletteEntry {
   group: PaletteGroup;
   label: string;
   hint: string;
-  binding: string | null;
+  keys: readonly string[];
   target: PaletteTarget;
 }
 
@@ -30,16 +30,16 @@ const COMMANDS: { command: PaletteCommand; label: string; action: string | null 
   { command: "newQuest", label: "New quest", action: "focusPrompt" },
   { command: "models", label: "Models and providers", action: "models" },
   { command: "sidebar", label: "Toggle sidebar", action: "toggleSidebar" },
-  { command: "help", label: "Keyboard shortcuts", action: "help" },
-  { command: "customise", label: "Customise shortcuts", action: null },
+  { command: "help", label: "Keymap", action: "help" },
+  { command: "customise", label: "Customise keymap", action: null },
 ];
 
-function bindingFor(bindings: Bindings, tab: Tab | null, action: string | null): string | null {
+function keysFor(keymap: Keymap, tab: Tab | null, action: string | null): readonly string[] {
   const found = ACTIONS.find((a) => (tab !== null ? a.tab === tab : a.id === action));
-  return found === undefined ? null : bindings[found.id];
+  return found === undefined ? [] : keymap[found.id];
 }
 
-export function staticEntries(bindings: Bindings): PaletteEntry[] {
+export function staticEntries(keymap: Keymap): PaletteEntry[] {
   const pages = NAV.flatMap((group) =>
     group.items.map(
       (item): PaletteEntry => ({
@@ -47,7 +47,7 @@ export function staticEntries(bindings: Bindings): PaletteEntry[] {
         group: "Pages",
         label: item.label,
         hint: group.label,
-        binding: bindingFor(bindings, item.tab, null),
+        keys: keysFor(keymap, item.tab, null),
         target: { kind: "tab", tab: item.tab, id: null },
       }),
     ),
@@ -58,7 +58,7 @@ export function staticEntries(bindings: Bindings): PaletteEntry[] {
       group: "Actions",
       label: c.label,
       hint: "",
-      binding: bindingFor(bindings, null, c.action),
+      keys: keysFor(keymap, null, c.action),
       target: { kind: "command", command: c.command },
     }),
   );
@@ -71,7 +71,7 @@ export function itemEntries(items: PaletteItem[]): PaletteEntry[] {
     group: "Items",
     label: item.label,
     hint: item.hint,
-    binding: null,
+    keys: [],
     target: { kind: "tab", tab: item.tab, id: item.id },
   }));
 }

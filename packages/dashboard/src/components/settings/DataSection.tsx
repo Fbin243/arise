@@ -98,7 +98,7 @@ export function DataSection() {
             toast.push("ok", "Settings reset to defaults");
           }}
         >
-          <p className="text-md text-muted">Theme, typography, layout and keyboard shortcuts return to their defaults.</p>
+          <p className="text-md text-muted">Theme, typography, layout and keymap return to their defaults.</p>
         </ConfirmDialog>
       </Presence>
     </Section>

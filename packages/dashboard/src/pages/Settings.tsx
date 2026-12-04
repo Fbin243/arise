@@ -3,7 +3,7 @@ import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { DataSection } from "../components/settings/DataSection";
 import { LayoutSection } from "../components/settings/LayoutSection";
 import { PreviewPanel } from "../components/settings/PreviewPanel";
-import { ShortcutsSection } from "../components/settings/ShortcutsSection";
+import { KeymapSection } from "../components/settings/KeymapSection";
 import { TypographySection } from "../components/settings/TypographySection";
 
 export function SettingsPage() {
@@ -15,7 +15,7 @@ export function SettingsPage() {
         <AppearanceSection />
         <TypographySection />
         <LayoutSection />
-        <ShortcutsSection />
+        <KeymapSection />
         <DataSection />
       </div>
     </PageLayout>

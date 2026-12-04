@@ -11,7 +11,7 @@ import { CommandPalette } from "./CommandPalette";
 import { FilterBar } from "./FilterBar";
 import { RegistryList } from "./RegistryList";
 import { AccountsPanel } from "../AccountsPanel";
-import { useShortcuts } from "../use-shortcuts";
+import { useKeymap } from "../use-keymap";
 import { ModelSelect } from "./ModelSelect";
 import { SessionList } from "../pages/SessionsPage";
 
@@ -43,7 +43,7 @@ afterAll(async () => {
 });
 
 function Shortcuts({ children }: { children: ReactNode }) {
-  useShortcuts({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined });
+  useKeymap({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined });
   return children;
 }
 

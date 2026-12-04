@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef } from "react";
 import { iconButton } from "../ui";
-import type { ActionId } from "../shortcuts";
+import type { ActionId } from "../keymap";
 import { Icon, type IconName } from "./Icon";
 import { Spin } from "./Motion";
 

@@ -7,14 +7,14 @@ test("the settings tab is labelled Preferences", () => {
 });
 
 test("Triggers sits in Work and the go shortcut targets it", async () => {
-  const { ACTIONS } = await import("./shortcuts");
+  const { ACTIONS } = await import("./keymap");
   const work = NAV.find((group) => group.label === "Work");
   expect(work?.items.map((item) => item.tab)).toContain("triggers");
   expect(ACTIONS.find((action) => action.id === "go.triggers")?.tab).toBe("triggers");
 });
 
 test("Sessions is no longer a navigation entry or shortcut", async () => {
-  const { ACTION_IDS } = await import("./shortcuts");
+  const { ACTION_IDS } = await import("./keymap");
   expect(NAV.flatMap((group) => group.items).some((item) => item.label === "Sessions")).toBe(false);
   expect(ACTION_IDS.map(String)).not.toContain("go.sessions");
 });
@@ -27,7 +27,7 @@ test("Tools is hidden from the navigation but highlights Agents", async () => {
 });
 
 test("Guardrails sits in Build with a go shortcut", async () => {
-  const { ACTIONS } = await import("./shortcuts");
+  const { ACTIONS } = await import("./keymap");
   expect(NAV.find((group) => group.label === "Build")?.items.map((item) => item.tab)).toContain("guardrails");
-  expect(ACTIONS.find((action) => action.id === "go.guardrails")?.binding).toBe("g d");
+  expect(ACTIONS.find((action) => action.id === "go.guardrails")?.keys).toEqual(["g d"]);
 });
