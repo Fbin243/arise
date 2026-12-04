@@ -69,6 +69,9 @@ jobs:
   cli:
     needs: verify
     runs-on: ${{ matrix.os }}
+    concurrency:
+      group: release-build-${{ github.run_id }}-${{ contains(matrix.os, 'self-hosted') && matrix.native == 'darwin-arm64' && 'macos' || format('cli-{0}', matrix.native) }}
+      cancel-in-progress: false
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -127,6 +130,9 @@ jobs:
   desktop:
     needs: verify
     runs-on: ${{ matrix.os }}
+    concurrency:
+      group: release-build-${{ github.run_id }}-${{ contains(matrix.os, 'self-hosted') && matrix.target == 'darwin-arm64' && 'macos' || format('desktop-{0}', matrix.target) }}
+      cancel-in-progress: false
     timeout-minutes: 60
     strategy:
       fail-fast: false
