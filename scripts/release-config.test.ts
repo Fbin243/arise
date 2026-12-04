@@ -18,6 +18,7 @@ interface WorkflowJob {
   if?: string;
   needs?: string | string[];
   "runs-on"?: string;
+  concurrency?: { group: string; "cancel-in-progress": boolean };
   steps: WorkflowStep[];
   strategy?: { matrix: string };
 }
@@ -110,6 +111,24 @@ test("only macOS CI confirms isolated slow starts without raising its startup li
   ]);
   const release = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
   expect(release).not.toContain("--confirm-slow-startup");
+});
+
+test("release CLI and desktop jobs share a non-cancelling slot for self-hosted macOS only", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+  const cli = workflow.jobs["cli"];
+  const desktop = workflow.jobs["desktop"];
+  const group = `release-build-\${{ github.run_id }}-`;
+  expect(cli?.concurrency).toEqual({
+    group: `${group}\${{ contains(matrix.os, 'self-hosted') && matrix.native == 'darwin-arm64' && 'macos' || format('cli-{0}', matrix.native) }}`,
+    "cancel-in-progress": false,
+  });
+  expect(desktop?.concurrency).toEqual({
+    group: `${group}\${{ contains(matrix.os, 'self-hosted') && matrix.target == 'darwin-arm64' && 'macos' || format('desktop-{0}', matrix.target) }}`,
+    "cancel-in-progress": false,
+  });
+  expect(cli?.steps.find((step) => step.name === "smoke")?.run).toBe(
+    'bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60',
+  );
 });
 
 test("retrying the primary CI check moves it and downstream Mac jobs off the original runner", async () => {
