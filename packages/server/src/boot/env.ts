@@ -22,6 +22,10 @@ export function readProcessEnv(): Vars {
   return Object.fromEntries(Object.entries(process.env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
 }
 
+export function startupProfilePath(): string | undefined {
+  return process.env["ARISE_STARTUP_PROFILE"];
+}
+
 function parsePid(raw: string | undefined): number | undefined {
   if (raw === undefined || !/^\d+$/.test(raw)) return undefined;
   const pid = Number(raw);

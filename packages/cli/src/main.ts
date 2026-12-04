@@ -331,6 +331,11 @@ const daemon = defineCommand({
   async run({ rawArgs }) {
     if (rawArgs[0] === "restart") return;
     if (jsonMode()) throw new CliError("UNSUPPORTED_OUTPUT", "The daemon is long-running; start it outside JSON mode");
+    if (envVar("ARISE_STARTUP_PROFILE") !== undefined) {
+      performance.mark("arise-daemon-import", {
+        detail: JSON.stringify({ ns: process.hrtime.bigint().toString(), cpuUs: process.cpuUsage() }),
+      });
+    }
     await import("@arise/server/main");
   },
 });

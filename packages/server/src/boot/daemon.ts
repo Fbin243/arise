@@ -50,6 +50,7 @@ import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
 import { configureOpenCode } from "./opencode-config.js";
 import { startRegistryReload } from "./registry-reload.js";
+import { markStartup } from "./startup-profile.js";
 
 export interface DaemonHandle {
   service: QuestService;
@@ -109,7 +110,9 @@ interface Infrastructure {
 async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const cfg = bootConfig(vars);
   mkdirSync(cfg.home, { recursive: true, mode: 0o700 });
+  markStartup("assets-start");
   const roots = await resolveAssetRoots(cfg.home);
+  markStartup("assets-end");
   const { log, fileLog } = createLogger(cfg);
   const env = await loadSecrets(cfg.home, vars, resolveGithubToken, !isLoopbackHost(cfg.host));
   const userConfig = loadConfigFile(userConfigPath(cfg.home)).config;
@@ -119,6 +122,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const summaryModel = userConfig.summarizer.model ?? userConfig.model;
   const activity = new ActivityHub();
   const pricing: Infrastructure["pricing"] = {};
+  markStartup("runtime-start");
   const runtime = await createOpenCodeRuntime({
     home: cfg.home,
     contextLimits: userConfig.contextLimits,
@@ -130,6 +134,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
       activity.push(line);
     },
   });
+  markStartup("runtime-end");
   mkdirSync(cfg.worktreeRoot, { recursive: true });
   const ports: EnginePorts = {
     script: instrumentScripts(
@@ -194,12 +199,14 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
 function prepare(service: QuestService, infra: Infrastructure, maintenance: boolean): void {
   const { cfg, log } = infra;
   infra.pricing.messageCost = createModelsPricing(service.store.catalogs, { warn: (message) => log.warn(message) }).messageCost;
+  markStartup("workspace-start");
   service.config.loadRepos();
   try {
     if (!maintenance) ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
   } catch (e) {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
+  markStartup("workspace-end");
   for (const problem of service.reloadAll()) log.warn({ problem }, "registry problem");
   for (const warning of registryWarnings(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
@@ -250,8 +257,10 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
   const { home } = bootConfig(vars);
   mkdirSync(home, { recursive: true, mode: 0o700 });
   await awaitUpgradeLaunch(home, vars);
+  markStartup("upgrade-launch-checked");
   const lock = await acquireHomeLockWithin(home, process.pid, 5000);
   if (!lock.ok) throw new Error(`another arise daemon (pid ${String(lock.holder.pid)}) already owns ${home}`);
+  markStartup("home-locked");
   try {
     return await startOwned(vars, lock, resolveUpgradeBoot(home, vars));
   } catch (error) {
@@ -262,11 +271,14 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
 
 async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boot: BootUpgrade | undefined): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
+  markStartup("database-start");
   const service = await initializeOwned(infra, boot);
+  markStartup("database-end");
   prepare(service, infra, boot !== undefined);
   const cdc = new ChangeBroadcaster(service.store);
   let ready = false;
   const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, { cdc, ready: () => ready });
+  markStartup("registry-end");
   try {
     const daemon = await serveOwned({ infra, lock, boot, service, cdc, stopRegistryReload: () => registryReload?.stop() }, vars);
     ready = true;
@@ -291,6 +303,7 @@ async function serveOwned(
 ): Promise<DaemonHandle> {
   const { infra, lock, boot, service, cdc, stopRegistryReload } = startup;
   const { cfg, log, runtime, moduleHost, otlp } = infra;
+  markStartup("listeners-start");
   const url = createPublicUrl();
   const watchdog = new Watchdog(
     service.recovery,
@@ -322,6 +335,7 @@ async function serveOwned(
 
   const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host, idleTimeout: 0 });
   const webhooks = Bun.serve({ fetch: createWebhookApp(service, webhookHosts).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });
+  markStartup("listeners-end");
   announceListener(infra, auth);
   announceUrl(url, `http://127.0.0.1:${cfg.webhookPort}`);
   if (boot === undefined) await activate();

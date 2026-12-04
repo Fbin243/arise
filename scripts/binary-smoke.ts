@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { bytesToMb, checkSmokeBudgets, type Metrics, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
 import { hostTarget, outfileFor } from "./binary-targets.ts";
 import { readSmokeVersion, stopSmokeProcess } from "./smoke-process.ts";
+import { POLL_INTERVAL_MS, PROBE_TIMEOUT_MS, SmokeStartupProfile } from "./smoke-startup-profile.ts";
 
 const root = resolve(import.meta.dir, "..");
 const args = process.argv.slice(2);
@@ -28,23 +29,39 @@ function freePort(): number {
   return port;
 }
 
-async function healthy(at: number): Promise<boolean> {
+async function healthy(at: number, profile: SmokeStartupProfile | undefined): Promise<boolean> {
+  const begin = profile === undefined ? 0 : performance.now();
+  const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS);
   try {
-    const res = await fetch(`http://127.0.0.1:${String(at)}/api/health`, { signal: AbortSignal.timeout(1000) });
+    const res = await fetch(`http://127.0.0.1:${String(at)}/api/health`, { signal });
+    if (profile !== undefined) profile.probe(begin, performance.now(), res.status);
     return res.ok;
   } catch {
+    if (profile !== undefined) profile.probe(begin, performance.now(), signal.aborted ? "timeout" : "transport-error");
     return false;
   }
 }
 
-async function waitForHealth(port: number, daemon: Bun.Subprocess, started: number, logPath: string): Promise<number> {
-  const deadline = started + 20000;
-  while (!(await healthy(port))) {
-    if (daemon.exitCode !== null) fail(`daemon exited with ${String(daemon.exitCode)}: ${readFileSync(logPath, "utf8")}`);
+interface Launch {
+  port: number;
+  home: string;
+  started: number;
+  profile: SmokeStartupProfile | undefined;
+}
+
+async function waitForHealth(launch: Launch, daemon: Bun.Subprocess): Promise<number> {
+  const deadline = launch.started + 20000;
+  while (!(await healthy(launch.port, launch.profile))) {
+    if (daemon.exitCode !== null) {
+      const detail = launch.profile === undefined ? `: ${readFileSync(join(launch.home, "smoke.log"), "utf8")}` : "";
+      fail(`daemon exited with ${String(daemon.exitCode)}${detail}`);
+    }
     if (performance.now() > deadline) fail("daemon did not become healthy within 20s");
-    await Bun.sleep(25);
+    await Bun.sleep(POLL_INTERVAL_MS);
   }
-  return performance.now() - started;
+  const elapsed = performance.now() - launch.started;
+  launch.profile?.observed(daemon.pid, elapsed);
+  return elapsed;
 }
 
 async function authed(at: number, token: string, route: string): Promise<string> {
@@ -68,15 +85,20 @@ if (!args.includes("--no-build")) {
 
 const binary = resolve(root, flag("binary") ?? outfileFor(hostTarget()));
 const packageInfo: unknown = await Bun.file(join(root, "package.json")).json();
-if (typeof packageInfo !== "object" || packageInfo === null || !("version" in packageInfo) || typeof packageInfo.version !== "string") {
-  fail("root version is missing");
+function expectedVersion(pkg: unknown): string {
+  if (typeof pkg === "object" && pkg !== null && "version" in pkg && typeof pkg.version === "string") return pkg.version;
+  return fail("root version is missing");
 }
-console.log(readSmokeVersion(binary, packageInfo.version));
 
-if (Bun.which("opencode", { PATH: BARE_PATH }) !== null) fail(`opencode is installed in ${BARE_PATH}; the smoke must run without it`);
+function checkVersion(): number {
+  const start = performance.now();
+  console.log(readSmokeVersion(binary, expectedVersion(packageInfo)));
+  return performance.now() - start;
+}
 
-async function measureDaemon(port: number, home: string, daemon: Bun.Subprocess, started: number): Promise<Metrics> {
-  const startupMs = await waitForHealth(port, daemon, started, join(home, "smoke.log"));
+async function measureDaemon(launch: Launch, daemon: Bun.Subprocess): Promise<Metrics> {
+  const { port, home } = launch;
+  const startupMs = await waitForHealth(launch, daemon);
   const index = await (await fetch(`http://127.0.0.1:${String(port)}/`, { signal: AbortSignal.timeout(5000) })).text();
   if (!index.includes('id="root"')) fail("dashboard index was not served");
   const token = readFileSync(join(home, "state", "api-token"), "utf8").trim();
@@ -86,16 +108,16 @@ async function measureDaemon(port: number, home: string, daemon: Bun.Subprocess,
   return { startupMs, rssMb: rssMb(daemon.pid), binaryMb: bytesToMb(statSync(binary).size) };
 }
 
-async function sampleSmoke(sample: number): Promise<Metrics> {
-  if (sample > 1) console.log(`confirming startup budget with fresh daemon (${sample - 1}/2)`);
-  const home = mkdtempSync(join(tmpdir(), "arise-smoke-"));
+async function launchDaemon(home: string, profile?: SmokeStartupProfile): Promise<Metrics> {
   const cwd = mkdtempSync(join(tmpdir(), "arise-smoke-cwd-"));
   const port = freePort();
   const webhookPort = freePort();
   const log = openSync(join(home, "smoke.log"), "w");
-  const started = performance.now();
   let daemon: Bun.Subprocess | undefined;
   try {
+    profile?.beforeLaunch();
+    const launchNs = profile === undefined ? undefined : process.hrtime.bigint().toString();
+    const started = performance.now();
     daemon = Bun.spawn([binary, "daemon"], {
       cwd,
       env: {
@@ -107,11 +129,16 @@ async function sampleSmoke(sample: number): Promise<Metrics> {
         ARISE_TUNNEL: "none",
         GITHUB_TOKEN: "smoke-token",
         PATH: BARE_PATH,
+        ...(profile?.childPath === undefined ? {} : { ARISE_STARTUP_PROFILE: profile.childPath }),
       },
       stdout: log,
       stderr: log,
     });
-    const metrics = await measureDaemon(port, home, daemon, started);
+    if (profile !== undefined && launchNs !== undefined) {
+      profile.spawnReturnedMs = performance.now();
+      profile.launch = { ns: launchNs, ms: started };
+    }
+    const metrics = await measureDaemon({ port, home, started, profile }, daemon);
     reportSample(metrics);
     return metrics;
   } finally {
@@ -119,9 +146,43 @@ async function sampleSmoke(sample: number): Promise<Metrics> {
       if (daemon !== undefined) await stopSmokeProcess(daemon);
     } finally {
       closeSync(log);
-      rmSync(home, { recursive: true, force: true });
       rmSync(cwd, { recursive: true, force: true });
     }
+  }
+}
+
+async function sampleSmoke(sample: number): Promise<Metrics> {
+  if (sample > 1) console.log(`confirming startup budget with fresh daemon (${sample - 1}/2)`);
+  const home = mkdtempSync(join(tmpdir(), "arise-smoke-"));
+  try {
+    return await launchDaemon(home);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+async function diagnose(dir: string): Promise<Metrics> {
+  const daemonFirst = args.includes("--profile-daemon-first");
+  const trace = !args.includes("--profile-control");
+  const fresh = new SmokeStartupProfile(dir, "fresh", trace);
+  const home = mkdtempSync(join(tmpdir(), "arise-smoke-"));
+  try {
+    if (!daemonFirst) fresh.versionMs = checkVersion();
+    const measured = await launchDaemon(home, fresh);
+    const versionMs = daemonFirst ? checkVersion() : fresh.versionMs;
+    if (trace) {
+      const warm = new SmokeStartupProfile(dir, "warm", true);
+      try {
+        warm.versionMs = versionMs;
+        await launchDaemon(home, warm);
+      } finally {
+        warm.save();
+      }
+    }
+    return measured;
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    fresh.save();
   }
 }
 
@@ -137,7 +198,12 @@ try {
     rssMb: flag("rss-mb"),
     binaryMb: flag("binary-mb"),
   });
-  const problems = await checkSmokeBudgets(sampleSmoke, budgets, args.includes("--confirm-slow-startup"));
+  const profileDir = flag("startup-profile");
+  const confirms = args.includes("--confirm-slow-startup");
+  if (profileDir === undefined) checkVersion();
+  if (Bun.which("opencode", { PATH: BARE_PATH }) !== null) fail(`opencode is installed in ${BARE_PATH}; the smoke must run without it`);
+  if (profileDir !== undefined && confirms) fail("startup profiling cannot confirm a slow start");
+  const problems = await checkSmokeBudgets(profileDir === undefined ? sampleSmoke : () => diagnose(resolve(profileDir)), budgets, confirms);
   if (problems.length > 0) fail(problems.join("; "));
 } catch (error) {
   console.error(`binary smoke failed: ${error instanceof Error ? error.message : String(error)}`);
