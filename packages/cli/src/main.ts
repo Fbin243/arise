@@ -47,6 +47,7 @@ function initialClient(): { client: AriseApi; error?: unknown } {
 const startup = initialClient();
 const client = outputClient(startup.client);
 const configuredHome = envVar("ARISE_HOME");
+const compiled = Bun.main.startsWith("/$bunfs");
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {
@@ -371,8 +372,12 @@ export const main = defineCommand({
     schema: schemaCommand(client),
     definition: definitionCommand(client),
     agent: agentCommand({
-      roots: { user: envVar("HOME") ?? homedir(), project: process.cwd(), source: resolve(import.meta.dir, "../../..") },
-      executable: Bun.main.startsWith("/$bunfs") ? process.execPath : resolve(import.meta.dir, "main.ts"),
+      roots: {
+        user: envVar("HOME") ?? homedir(),
+        project: process.cwd(),
+        source: compiled ? undefined : resolve(import.meta.dir, "../../.."),
+      },
+      executable: compiled ? process.execPath : resolve(import.meta.dir, "main.ts"),
       ariseHome: configuredHome ?? join(envVar("HOME") ?? homedir(), ".arise"),
       apiUrl: client.connectionOrigin,
     }),

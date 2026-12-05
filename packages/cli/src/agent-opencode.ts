@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { lstat, open, rename, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { mergeOpenCodeServer } from "./agent-opencode-json.js";
-import { safeAgentPath, within, type AgentRoots } from "./agent-paths.js";
+import { isAgentSourcePath, safeAgentPath, type AgentRoots } from "./agent-paths.js";
 
 export interface OpenCodeConnectionOptions {
   roots: AgentRoots;
@@ -67,7 +67,7 @@ export function previewOpenCodeConfig(text: string, options: Pick<OpenCodeConnec
 async function configPath(options: OpenCodeConnectionOptions, selection: OpenCodeSelection): Promise<string> {
   if (selection.scope !== "user" && selection.scope !== "project") throw new Error("Explicit user or project scope is required");
   const path = await safeAgentPath(selection.configPath, options.roots[selection.scope]);
-  if (within(options.roots.source, path)) throw new Error("Source-tree client configuration is forbidden");
+  if (await isAgentSourcePath(path, options.roots.source)) throw new Error("Source-tree client configuration is forbidden");
   if (!/\.jsonc?$/u.test(path)) throw new Error("Only explicit JSON/JSONC documents are supported; export manually");
   return path;
 }
