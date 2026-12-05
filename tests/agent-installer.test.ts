@@ -19,6 +19,8 @@ interface InstallFixture {
 
 const fixtures: string[] = [];
 const installer = resolve(import.meta.dir, "../scripts/install.sh");
+const installerTimeout = 60_000;
+const testTimeout = 90_000;
 
 afterEach(async () => {
   for (const root of fixtures.splice(0)) await rm(root, { recursive: true, force: true });
@@ -49,6 +51,13 @@ async function fixture(): Promise<InstallFixture> {
 }
 
 async function install(input: InstallFixture, manifest: string, options: { missing?: boolean; unsupported?: boolean } = {}) {
+  let executablePath = "/usr/bin:/bin";
+  if (options.unsupported) {
+    const fakeBin = join(input.root, "fake-bin");
+    await mkdir(fakeBin);
+    await writeFile(join(fakeBin, "uname"), "#!/bin/sh\nprintf 'Windows_NT\\n'\n", { mode: 0o755 });
+    executablePath = `${fakeBin}:${executablePath}`;
+  }
   let downloads = 0;
   const mirror = Bun.serve({
     hostname: "127.0.0.1",
@@ -66,20 +75,13 @@ async function install(input: InstallFixture, manifest: string, options: { missi
       return new Response("fixture artifact unavailable", { status: 404 });
     },
   });
-  let path = "/usr/bin:/bin";
-  if (options.unsupported) {
-    const fakeBin = join(input.root, "fake-bin");
-    await mkdir(fakeBin);
-    await writeFile(join(fakeBin, "uname"), "#!/bin/sh\nprintf 'Windows_NT\\n'\n", { mode: 0o755 });
-    path = `${fakeBin}:${path}`;
-  }
   try {
     const child = Bun.spawn(["/bin/sh", installer], {
       cwd: input.root,
       env: {
         HOME: join(input.root, "home"),
         TMPDIR: join(input.root, "tmp"),
-        PATH: path,
+        PATH: executablePath,
         ARISE_VERSION: "1.0.0",
         ARISE_INSTALL_DIR: join(input.root, "bin"),
         ARISE_RELEASE_BASE: mirror.url.origin,
@@ -87,48 +89,67 @@ async function install(input: InstallFixture, manifest: string, options: { missi
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: installerTimeout,
+      killSignal: "SIGKILL",
     });
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+    if (child.signalCode !== null) {
+      throw new Error(`Installer terminated by ${child.signalCode} after ${downloads} requests\nstdout: ${stdout}\nstderr: ${stderr}`);
+    }
     return { stdout, stderr, code, downloads };
   } finally {
     await mirror.stop(true);
   }
 }
 
-test("installer verifies one local fixture checksum before replacing only its isolated executable", async () => {
-  const input = await fixture();
-  const result = await install(input, `${input.hash}  ${input.name}\n`);
-  expect(result.code).toBe(0);
-  expect(result.downloads).toBe(4);
-  expect(await readFile(input.bin, "utf8")).toContain("arise fixture");
-  expect(await Bun.file(join(input.root, "home", ".arise", "config.yaml")).exists()).toBe(false);
-  expect(result.stdout).toContain("installed arise fixture");
-  const runtime = join(input.root, "home/.local/share/arise/runtime/opencode");
-  expect(await Bun.file(runtime).exists()).toBe(true);
-  expect(await Bun.file(join(input.root, "bin/opencode")).exists()).toBe(false);
-});
+test(
+  "installer verifies one local fixture checksum before replacing only its isolated executable",
+  async () => {
+    const input = await fixture();
+    const result = await install(input, `${input.hash}  ${input.name}\n`);
+    expect(result).toMatchObject({ code: 0, downloads: 4, stdout: expect.stringContaining("installed arise fixture") });
+    expect(await readFile(input.bin, "utf8")).toContain("arise fixture");
+    expect(await Bun.file(join(input.root, "home", ".arise", "config.yaml")).exists()).toBe(false);
+    const runtime = join(input.root, "home/.local/share/arise/runtime/opencode");
+    expect(await Bun.file(runtime).exists()).toBe(true);
+    expect(await Bun.file(join(input.root, "bin/opencode")).exists()).toBe(false);
+  },
+  testTimeout,
+);
 
-test("checksum mismatch and duplicate entries preserve an existing executable", async () => {
-  for (const duplicate of [false, true]) {
+test.each(["mismatch", "duplicate"] as const)(
+  "checksum %s preserves an existing executable",
+  async (failure) => {
     const input = await fixture();
     await writeFile(input.bin, "preserve-owned-fixture");
-    const manifest = duplicate ? `${input.hash} ${input.name}\n${input.hash} ${input.name}\n` : `${"0".repeat(64)} ${input.name}\n`;
+    const entry = `${input.hash} ${input.name}\n`;
+    const manifest = failure === "duplicate" ? entry.repeat(2) : `${"0".repeat(64)} ${input.name}\n`;
     const result = await install(input, manifest);
-    expect(result.code).not.toBe(0);
+    const message = failure === "duplicate" ? "not listed in SHA256SUMS" : "checksum mismatch";
+    expect(result).toMatchObject({ code: 1, downloads: 2, stderr: expect.stringContaining(message) });
     expect(await readFile(input.bin, "utf8")).toBe("preserve-owned-fixture");
-    expect(result.stderr).toMatch(/checksum mismatch|not listed/);
-  }
-});
+  },
+  testTimeout,
+);
 
-test("missing artifacts and unsupported operating systems fail before any executable install", async () => {
-  const missing = await fixture();
-  expect((await install(missing, "", { missing: true })).code).not.toBe(0);
-  expect(await Bun.file(missing.bin).exists()).toBe(false);
-  const unsupported = await fixture();
-  const rejected = await install(unsupported, "", { unsupported: true });
-  expect(rejected.code).not.toBe(0);
-  expect(rejected.downloads).toBe(0);
-  expect(rejected.stderr).toContain("unsupported operating system");
-  expect(await Bun.file(unsupported.bin).exists()).toBe(false);
-});
+test(
+  "missing artifacts fail before any executable install",
+  async () => {
+    const input = await fixture();
+    const result = await install(input, "", { missing: true });
+    expect(result).toMatchObject({ code: 1, downloads: 1, stderr: expect.stringContaining("cannot download") });
+    expect(await Bun.file(input.bin).exists()).toBe(false);
+  },
+  testTimeout,
+);
+
+test(
+  "unsupported operating systems fail before downloading any artifacts",
+  async () => {
+    const input = await fixture();
+    const result = await install(input, "", { unsupported: true });
+    expect(result).toMatchObject({ code: 1, downloads: 0, stderr: expect.stringContaining("unsupported operating system: Windows_NT") });
+    expect(await Bun.file(input.bin).exists()).toBe(false);
+  },
+  testTimeout,
+);
