@@ -1,0 +1,6 @@
+Arise 1.4.13, SYSTEM dark, Chrome isolated browser, Quests board.
+1440x900: Focus header Stop all. Press Enter. Dialog “Stop all projects?” opens and Cancel is focused. Press Escape. Dialog is removed, document.activeElement.tagName is BODY, and document.activeElement === the header Stop all button is false. Repeated using Escape with the same result. The next Tab moves to Restart.
+1024x700: Focus and open Stop all, dismiss via the dialog cancel event. Active element changes from Cancel to BODY; trigger equality is false.
+390x844: Focus and open Stop all, click Cancel. Active element changes from Cancel to BODY; trigger equality is false.
+390x844: Open the seeded failed quest. Focus and open Restart from beginning. The “Restart from the beginning?” dialog opens. Click Cancel. Active element is BODY; trigger equality is false.
+No stop or restart operation was confirmed in these checks.
