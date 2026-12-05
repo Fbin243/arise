@@ -1,0 +1,159 @@
+$ NO_COLOR=1 bun test --ci ./packages/server/src/http/registry-api.test.ts -t "rejects unknown integration PATCH"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/registry-api.test.ts:
+204 |     const before = readFileSync(config);
+205 |     const expected = { status: 404, data: { error: `unknown integration ${id}` } };
+206 |     expect(await ctx.call("GET", `${path}?${query}`)).toEqual(expected);
+207 |     query.set("scope", scope);
+208 |     const patched = await ctx.call("PATCH", `${path}?${query}`, { enabled: false });
+209 |     expect({ response: patched, config: readFileSync(config) }).toEqual({ response: expected, config: before });
+                                                                      ^
+error: expect(received).toEqual(expected)
+
+@@ -20,2 +20,48 @@
+        10,
++       109,
++       111,
++       100,
++       117,
++       108,
++       101,
++       115,
++       58,
++       10,
++       32,
++       32,
++       117,
++       110,
++       107,
++       110,
++       111,
++       119,
++       110,
++       45,
++       109,
++       111,
++       100,
++       117,
++       108,
++       101,
++       58,
++       10,
++       32,
++       32,
++       32,
++       32,
++       101,
++       110,
++       97,
++       98,
++       108,
++       101,
++       100,
++       58,
++       32,
++       102,
++       97,
++       108,
++       115,
++       101,
++       10,
+      ],
+@@ -25,5 +71,7 @@
+      "data": {
+-       "error": "unknown integration unknown-module",
++       "integration": null,
++       "ok": true,
++       "reloadProblems": [],
+      },
+-     "status": 404,
++     "status": 200,
+    },
+
+- Expected  - 2
++ Received  + 50
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_reject-unknown-patch-ids-afac069a/packages/server/src/http/registry-api.test.ts:209:65)
+(fail) integrations api > rejects unknown integration PATCH in project scope without writing config [246.34ms]
+204 |     const before = readFileSync(config);
+205 |     const expected = { status: 404, data: { error: `unknown integration ${id}` } };
+206 |     expect(await ctx.call("GET", `${path}?${query}`)).toEqual(expected);
+207 |     query.set("scope", scope);
+208 |     const patched = await ctx.call("PATCH", `${path}?${query}`, { enabled: false });
+209 |     expect({ response: patched, config: readFileSync(config) }).toEqual({ response: expected, config: before });
+                                                                      ^
+error: expect(received).toEqual(expected)
+
+@@ -40,2 +40,48 @@
+        10,
++       109,
++       111,
++       100,
++       117,
++       108,
++       101,
++       115,
++       58,
++       10,
++       32,
++       32,
++       117,
++       110,
++       107,
++       110,
++       111,
++       119,
++       110,
++       45,
++       109,
++       111,
++       100,
++       117,
++       108,
++       101,
++       58,
++       10,
++       32,
++       32,
++       32,
++       32,
++       101,
++       110,
++       97,
++       98,
++       108,
++       101,
++       100,
++       58,
++       32,
++       102,
++       97,
++       108,
++       115,
++       101,
++       10,
+      ],
+@@ -45,5 +91,7 @@
+      "data": {
+-       "error": "unknown integration unknown-module",
++       "integration": null,
++       "ok": true,
++       "reloadProblems": [],
+      },
+-     "status": 404,
++     "status": 200,
+    },
+
+- Expected  - 2
++ Received  + 50
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_reject-unknown-patch-ids-afac069a/packages/server/src/http/registry-api.test.ts:209:65)
+(fail) integrations api > rejects unknown integration PATCH in user scope without writing config [129.48ms]
+
+ 0 pass
+ 23 filtered out
+ 2 fail
+ 4 expect() calls
+Ran 2 tests across 1 file. [1.67s]
+Exit code: 1

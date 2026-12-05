@@ -1,0 +1,4 @@
+- Before: `bun test --ci ./packages/server/src/http/registry-api.test.ts -t "rejects unknown integration PATCH"` — 2 failures reproduced HTTP 200 and YAML writes in project and user scopes ([registry-before.txt](registry-before.txt)).
+- After: `bun test ./packages/server/src/http/registry-api.test.ts ./packages/server/src/http/integration-packs.test.ts` — 29 passed; HTTP 404 and byte-identical YAML in both scopes, plus the project disable response ([registry-after.txt](registry-after.txt)).
+- `bun run check:fast` — lint, format, and typecheck passed; 263 smoke tests passed ([check-fast.txt](check-fast.txt)).
+- `bun run forbidden-paths` — passed ([forbidden-paths.txt](forbidden-paths.txt)).
