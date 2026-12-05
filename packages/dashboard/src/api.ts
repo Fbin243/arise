@@ -211,7 +211,7 @@ export const api = {
   gotoStep: (id: string, step: string, text: string) =>
     unwrap(http().api.quests[":id"].steps[":step"].goto.$post({ param: { id, step }, json: { text } })),
   editFacts: (id: string, facts: Record<string, unknown>) =>
-    unwrap(http().api.quests[":id"].facts.$put({ param: { id }, json: { facts, replace: true } })),
+    unwrap(http().api.quests[":id"].facts.$put({ param: { id }, json: { facts, replace: false } })),
   doctor: () => unwrap(http().api.health.doctor.$get({ query: {} })),
   steer: (id: string, text: string) => unwrap(http().api.quests[":id"].message.$post({ param: { id }, json: { text } })),
   stopAll: () => unwrap(http().api.stop.$post()),
