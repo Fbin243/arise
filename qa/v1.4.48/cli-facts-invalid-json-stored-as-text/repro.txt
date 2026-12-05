@@ -1,0 +1,21 @@
+Arise v1.4.48; arise facts --help describes --set as KEY=JSON.
+
+$ bin/arise-lab facts 6b23c563-9522-4496-af75-8b721b5b7aec --set qa.invalid.c=\{\"ready\":
++qa.invalid.c
+
+exit=0
+
+$ zsh -o pipefail -c bin/lab-api\ GET\ \"\$1\"\ \|\ jq\ --arg\ key\ \"\$2\"\ \".facts\[\\\$key\]\" _ /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec qa.invalid.c
+"{\"ready\":"
+
+exit=0
+
+$ bin/arise-lab facts 6b23c563-9522-4496-af75-8b721b5b7aec --set qa.invalid.d=\{\"ready\":
++qa.invalid.d
+
+exit=0
+
+$ zsh -o pipefail -c bin/lab-api\ GET\ \"\$1\"\ \|\ jq\ --arg\ key\ \"\$2\"\ \".facts\[\\\$key\]\" _ /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec qa.invalid.d
+"{\"ready\":"
+
+exit=0
