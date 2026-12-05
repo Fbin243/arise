@@ -1,0 +1,605 @@
+Worktree: /Users/lap15223/.arise/worktrees/arise/arise_fix-json-help-output-f0361211
+Revision: 320de040c0aed2cc267e8ace6da074fa010ef0f7
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest timeline --help
+Exit code: 0
+stdout:
+Read quest timeline (arise quest timeline)
+
+USAGE arise quest timeline [OPTIONS] <ID>
+
+ARGUMENTS
+
+  ID    Exact full quest id (Required)
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest timeline --help
+Exit code: 0
+stdout:
+{"data":{"help":"Read quest timeline (arise quest timeline)\n\nUSAGE arise quest timeline [OPTIONS] <ID>\n\nARGUMENTS\n\n  ID    Exact full quest id (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest timeline --help --json
+Exit code: 0
+stdout:
+{"data":{"help":"Read quest timeline (arise quest timeline)\n\nUSAGE arise quest timeline [OPTIONS] <ID>\n\nARGUMENTS\n\n  ID    Exact full quest id (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest timeline -h
+Exit code: 0
+stdout:
+Read quest timeline (arise quest timeline)
+
+USAGE arise quest timeline [OPTIONS] <ID>
+
+ARGUMENTS
+
+  ID    Exact full quest id (Required)
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest timeline -h
+Exit code: 0
+stdout:
+{"data":{"help":"Read quest timeline (arise quest timeline)\n\nUSAGE arise quest timeline [OPTIONS] <ID>\n\nARGUMENTS\n\n  ID    Exact full quest id (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest timeline -h --json
+Exit code: 0
+stdout:
+{"data":{"help":"Read quest timeline (arise quest timeline)\n\nUSAGE arise quest timeline [OPTIONS] <ID>\n\nARGUMENTS\n\n  ID    Exact full quest id (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms list --help
+Exit code: 0
+stdout:
+List exact runtime forms for a quest session (forms list)
+
+USAGE forms list [OPTIONS] <ID> --session=<session>
+
+ARGUMENTS
+
+  ID    Exact full quest ID (Required)
+
+OPTIONS
+
+  --session=<session>    Exact session ID (Required)
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest forms list --help
+Exit code: 0
+stdout:
+{"data":{"help":"List exact runtime forms for a quest session (forms list)\n\nUSAGE forms list [OPTIONS] <ID> --session=<session>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms list --help --json
+Exit code: 0
+stdout:
+{"data":{"help":"List exact runtime forms for a quest session (forms list)\n\nUSAGE forms list [OPTIONS] <ID> --session=<session>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms list -h
+Exit code: 0
+stdout:
+List exact runtime forms for a quest session (forms list)
+
+USAGE forms list [OPTIONS] <ID> --session=<session>
+
+ARGUMENTS
+
+  ID    Exact full quest ID (Required)
+
+OPTIONS
+
+  --session=<session>    Exact session ID (Required)
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest forms list -h
+Exit code: 0
+stdout:
+{"data":{"help":"List exact runtime forms for a quest session (forms list)\n\nUSAGE forms list [OPTIONS] <ID> --session=<session>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms list -h --json
+Exit code: 0
+stdout:
+{"data":{"help":"List exact runtime forms for a quest session (forms list)\n\nUSAGE forms list [OPTIONS] <ID> --session=<session>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms reply --help
+Exit code: 0
+stdout:
+Answer an exact runtime form (forms reply)
+
+USAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>
+
+ARGUMENTS
+
+  ID    Exact full quest ID (Required)
+
+OPTIONS
+
+  --session=<session>    Exact session ID (Required)                     
+        --form=<form>    Exact form ID (Required)                        
+      --input=<input>    Full JSON request file or - for stdin (Required)
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest forms reply --help
+Exit code: 0
+stdout:
+{"data":{"help":"Answer an exact runtime form (forms reply)\n\nUSAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)                     \n        --form=<form>    Exact form ID (Required)                        \n      --input=<input>    Full JSON request file or - for stdin (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms reply --help --json
+Exit code: 0
+stdout:
+{"data":{"help":"Answer an exact runtime form (forms reply)\n\nUSAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)                     \n        --form=<form>    Exact form ID (Required)                        \n      --input=<input>    Full JSON request file or - for stdin (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms reply -h
+Exit code: 0
+stdout:
+Answer an exact runtime form (forms reply)
+
+USAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>
+
+ARGUMENTS
+
+  ID    Exact full quest ID (Required)
+
+OPTIONS
+
+  --session=<session>    Exact session ID (Required)                     
+        --form=<form>    Exact form ID (Required)                        
+      --input=<input>    Full JSON request file or - for stdin (Required)
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest forms reply -h
+Exit code: 0
+stdout:
+{"data":{"help":"Answer an exact runtime form (forms reply)\n\nUSAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)                     \n        --form=<form>    Exact form ID (Required)                        \n      --input=<input>    Full JSON request file or - for stdin (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest forms reply -h --json
+Exit code: 0
+stdout:
+{"data":{"help":"Answer an exact runtime form (forms reply)\n\nUSAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>\n\nARGUMENTS\n\n  ID    Exact full quest ID (Required)\n\nOPTIONS\n\n  --session=<session>    Exact session ID (Required)                     \n        --form=<form>    Exact form ID (Required)                        \n      --input=<input>    Full JSON request file or - for stdin (Required)\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --help
+Exit code: 0
+stdout:
+Autonomous quest runner (arise v1.4.33)
+
+USAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume
+
+COMMANDS
+
+       system    Read daemon health and STOP state                                                  
+      metrics    Read JSON or Prometheus metrics                                                    
+         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   
+     sessions    Search daemon sessions                                                             
+    analytics    Read filtered analytics                                                            
+          key    Manage key metadata and private stdin credentials                                  
+      trigger    Inspect compiled triggers                                                          
+      channel    Inspect delivery targets and results                                               
+       events    Observe authenticated activity events as bounded NDJSON                            
+      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval
+     dialogue    Read an already submitted agent advice result without another provider call        
+     pipeline    Explicit pipeline execution; quest submit supports optional repo                   
+    guardrail    Inspect, edit and test guardrails                                                  
+      webhook    Inspect, validate and test webhooks                                                
+     provider    Manage provider connections without exposing private login material                
+      profile    Manage exact provider profiles                                                     
+     registry    Read and author daemon-managed registry entries                                    
+       schema    Read daemon schema catalog                                                         
+   definition    Manage explicitly scoped authoring files over HTTP                                 
+        agent    Offline external-agent setup; no daemon or provider operations                     
+          mcp    Serve the agent tools over stdio                                                   
+       daemon    Run the arise daemon                                                               
+    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       
+       doctor    Check the daemon, database, agent runtime, quests and watchers                     
+      version    Print the arise CLI version                                                        
+         init    Create configVersion 1 folders, config.yaml and editor schemas                     
+       config    Validate arise YAML configuration                                                  
+        quest    Start a quest                                                                      
+       status    List quests                                                                        
+         show    Show a quest timeline                                                              
+        steer    Send guidance to a quest's agent                                                   
+       answer    Answer planning questions ("yes all" accepts every recommendation)                 
+     feedback    Ask for changes to the proposed plan                                               
+         stop    Stop one quest, or everything with --all                                           
+          ask    Ask another agent for bounded advice through the daemon                            
+         repo    Manage repositories                                                                
+     worktree    Inspect or switch a quest's worktree                                               
+  integration    Manage integrations                                                                
+       script    Work with scripts                                                                  
+        route    Inspect request routing                                                            
+         cron    Manage cron jobs                                                                   
+        watch    Start, list and stop watchers (script monitors, background or on demand)           
+         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  
+       skills    Manage local skills                                                                
+        model    List the models you can use                                                        
+        login    List providers or log in to one                                                    
+      approve    Approve a plan, or a quest waiting in the penalty zone                             
+       reject    Reject a quest                                                                     
+        retry    Re-arise a quest from the step that failed or was interrupted                      
+    interrupt    Abort the step a quest is running now (it ends as a timeout)                       
+        pause    Pause a quest: abort the running step and freeze its clock until you resume it     
+      unpause    Resume a paused quest from where it stopped                                        
+         step    Control one step of a quest                                                        
+        facts    Show or edit the facts of a quest                                                  
+       decide    Submit a choice to a waiting quest                                                 
+      message    Send guidance to a quest                                                           
+      restart    Restart a quest from its failed step or the beginning                              
+       resume    Remove the global STOP                                                             
+
+Use arise <command> --help for more information about a command.
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json --help
+Exit code: 0
+stdout:
+{"data":{"help":"Autonomous quest runner (arise v1.4.33)\n\nUSAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume\n\nCOMMANDS\n\n       system    Read daemon health and STOP state                                                  \n      metrics    Read JSON or Prometheus metrics                                                    \n         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   \n     sessions    Search daemon sessions                                                             \n    analytics    Read filtered analytics                                                            \n          key    Manage key metadata and private stdin credentials                                  \n      trigger    Inspect compiled triggers                                                          \n      channel    Inspect delivery targets and results                                               \n       events    Observe authenticated activity events as bounded NDJSON                            \n      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval\n     dialogue    Read an already submitted agent advice result without another provider call        \n     pipeline    Explicit pipeline execution; quest submit supports optional repo                   \n    guardrail    Inspect, edit and test guardrails                                                  \n      webhook    Inspect, validate and test webhooks                                                \n     provider    Manage provider connections without exposing private login material                \n      profile    Manage exact provider profiles                                                     \n     registry    Read and author daemon-managed registry entries                                    \n       schema    Read daemon schema catalog                                                         \n   definition    Manage explicitly scoped authoring files over HTTP                                 \n        agent    Offline external-agent setup; no daemon or provider operations                     \n          mcp    Serve the agent tools over stdio                                                   \n       daemon    Run the arise daemon                                                               \n    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       \n       doctor    Check the daemon, database, agent runtime, quests and watchers                     \n      version    Print the arise CLI version                                                        \n         init    Create configVersion 1 folders, config.yaml and editor schemas                     \n       config    Validate arise YAML configuration                                                  \n        quest    Start a quest                                                                      \n       status    List quests                                                                        \n         show    Show a quest timeline                                                              \n        steer    Send guidance to a quest's agent                                                   \n       answer    Answer planning questions (\"yes all\" accepts every recommendation)                 \n     feedback    Ask for changes to the proposed plan                                               \n         stop    Stop one quest, or everything with --all                                           \n          ask    Ask another agent for bounded advice through the daemon                            \n         repo    Manage repositories                                                                \n     worktree    Inspect or switch a quest's worktree                                               \n  integration    Manage integrations                                                                \n       script    Work with scripts                                                                  \n        route    Inspect request routing                                                            \n         cron    Manage cron jobs                                                                   \n        watch    Start, list and stop watchers (script monitors, background or on demand)           \n         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  \n       skills    Manage local skills                                                                \n        model    List the models you can use                                                        \n        login    List providers or log in to one                                                    \n      approve    Approve a plan, or a quest waiting in the penalty zone                             \n       reject    Reject a quest                                                                     \n        retry    Re-arise a quest from the step that failed or was interrupted                      \n    interrupt    Abort the step a quest is running now (it ends as a timeout)                       \n        pause    Pause a quest: abort the running step and freeze its clock until you resume it     \n      unpause    Resume a paused quest from where it stopped                                        \n         step    Control one step of a quest                                                        \n        facts    Show or edit the facts of a quest                                                  \n       decide    Submit a choice to a waiting quest                                                 \n      message    Send guidance to a quest                                                           \n      restart    Restart a quest from its failed step or the beginning                              \n       resume    Remove the global STOP                                                             \n\nUse arise <command> --help for more information about a command.\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --help --json
+Exit code: 0
+stdout:
+{"data":{"help":"Autonomous quest runner (arise v1.4.33)\n\nUSAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume\n\nCOMMANDS\n\n       system    Read daemon health and STOP state                                                  \n      metrics    Read JSON or Prometheus metrics                                                    \n         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   \n     sessions    Search daemon sessions                                                             \n    analytics    Read filtered analytics                                                            \n          key    Manage key metadata and private stdin credentials                                  \n      trigger    Inspect compiled triggers                                                          \n      channel    Inspect delivery targets and results                                               \n       events    Observe authenticated activity events as bounded NDJSON                            \n      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval\n     dialogue    Read an already submitted agent advice result without another provider call        \n     pipeline    Explicit pipeline execution; quest submit supports optional repo                   \n    guardrail    Inspect, edit and test guardrails                                                  \n      webhook    Inspect, validate and test webhooks                                                \n     provider    Manage provider connections without exposing private login material                \n      profile    Manage exact provider profiles                                                     \n     registry    Read and author daemon-managed registry entries                                    \n       schema    Read daemon schema catalog                                                         \n   definition    Manage explicitly scoped authoring files over HTTP                                 \n        agent    Offline external-agent setup; no daemon or provider operations                     \n          mcp    Serve the agent tools over stdio                                                   \n       daemon    Run the arise daemon                                                               \n    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       \n       doctor    Check the daemon, database, agent runtime, quests and watchers                     \n      version    Print the arise CLI version                                                        \n         init    Create configVersion 1 folders, config.yaml and editor schemas                     \n       config    Validate arise YAML configuration                                                  \n        quest    Start a quest                                                                      \n       status    List quests                                                                        \n         show    Show a quest timeline                                                              \n        steer    Send guidance to a quest's agent                                                   \n       answer    Answer planning questions (\"yes all\" accepts every recommendation)                 \n     feedback    Ask for changes to the proposed plan                                               \n         stop    Stop one quest, or everything with --all                                           \n          ask    Ask another agent for bounded advice through the daemon                            \n         repo    Manage repositories                                                                \n     worktree    Inspect or switch a quest's worktree                                               \n  integration    Manage integrations                                                                \n       script    Work with scripts                                                                  \n        route    Inspect request routing                                                            \n         cron    Manage cron jobs                                                                   \n        watch    Start, list and stop watchers (script monitors, background or on demand)           \n         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  \n       skills    Manage local skills                                                                \n        model    List the models you can use                                                        \n        login    List providers or log in to one                                                    \n      approve    Approve a plan, or a quest waiting in the penalty zone                             \n       reject    Reject a quest                                                                     \n        retry    Re-arise a quest from the step that failed or was interrupted                      \n    interrupt    Abort the step a quest is running now (it ends as a timeout)                       \n        pause    Pause a quest: abort the running step and freeze its clock until you resume it     \n      unpause    Resume a paused quest from where it stopped                                        \n         step    Control one step of a quest                                                        \n        facts    Show or edit the facts of a quest                                                  \n       decide    Submit a choice to a waiting quest                                                 \n      message    Send guidance to a quest                                                           \n      restart    Restart a quest from its failed step or the beginning                              \n       resume    Remove the global STOP                                                             \n\nUse arise <command> --help for more information about a command.\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli -h
+Exit code: 0
+stdout:
+Autonomous quest runner (arise v1.4.33)
+
+USAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume
+
+COMMANDS
+
+       system    Read daemon health and STOP state                                                  
+      metrics    Read JSON or Prometheus metrics                                                    
+         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   
+     sessions    Search daemon sessions                                                             
+    analytics    Read filtered analytics                                                            
+          key    Manage key metadata and private stdin credentials                                  
+      trigger    Inspect compiled triggers                                                          
+      channel    Inspect delivery targets and results                                               
+       events    Observe authenticated activity events as bounded NDJSON                            
+      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval
+     dialogue    Read an already submitted agent advice result without another provider call        
+     pipeline    Explicit pipeline execution; quest submit supports optional repo                   
+    guardrail    Inspect, edit and test guardrails                                                  
+      webhook    Inspect, validate and test webhooks                                                
+     provider    Manage provider connections without exposing private login material                
+      profile    Manage exact provider profiles                                                     
+     registry    Read and author daemon-managed registry entries                                    
+       schema    Read daemon schema catalog                                                         
+   definition    Manage explicitly scoped authoring files over HTTP                                 
+        agent    Offline external-agent setup; no daemon or provider operations                     
+          mcp    Serve the agent tools over stdio                                                   
+       daemon    Run the arise daemon                                                               
+    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       
+       doctor    Check the daemon, database, agent runtime, quests and watchers                     
+      version    Print the arise CLI version                                                        
+         init    Create configVersion 1 folders, config.yaml and editor schemas                     
+       config    Validate arise YAML configuration                                                  
+        quest    Start a quest                                                                      
+       status    List quests                                                                        
+         show    Show a quest timeline                                                              
+        steer    Send guidance to a quest's agent                                                   
+       answer    Answer planning questions ("yes all" accepts every recommendation)                 
+     feedback    Ask for changes to the proposed plan                                               
+         stop    Stop one quest, or everything with --all                                           
+          ask    Ask another agent for bounded advice through the daemon                            
+         repo    Manage repositories                                                                
+     worktree    Inspect or switch a quest's worktree                                               
+  integration    Manage integrations                                                                
+       script    Work with scripts                                                                  
+        route    Inspect request routing                                                            
+         cron    Manage cron jobs                                                                   
+        watch    Start, list and stop watchers (script monitors, background or on demand)           
+         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  
+       skills    Manage local skills                                                                
+        model    List the models you can use                                                        
+        login    List providers or log in to one                                                    
+      approve    Approve a plan, or a quest waiting in the penalty zone                             
+       reject    Reject a quest                                                                     
+        retry    Re-arise a quest from the step that failed or was interrupted                      
+    interrupt    Abort the step a quest is running now (it ends as a timeout)                       
+        pause    Pause a quest: abort the running step and freeze its clock until you resume it     
+      unpause    Resume a paused quest from where it stopped                                        
+         step    Control one step of a quest                                                        
+        facts    Show or edit the facts of a quest                                                  
+       decide    Submit a choice to a waiting quest                                                 
+      message    Send guidance to a quest                                                           
+      restart    Restart a quest from its failed step or the beginning                              
+       resume    Remove the global STOP                                                             
+
+Use arise <command> --help for more information about a command.
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json -h
+Exit code: 0
+stdout:
+{"data":{"help":"Autonomous quest runner (arise v1.4.33)\n\nUSAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume\n\nCOMMANDS\n\n       system    Read daemon health and STOP state                                                  \n      metrics    Read JSON or Prometheus metrics                                                    \n         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   \n     sessions    Search daemon sessions                                                             \n    analytics    Read filtered analytics                                                            \n          key    Manage key metadata and private stdin credentials                                  \n      trigger    Inspect compiled triggers                                                          \n      channel    Inspect delivery targets and results                                               \n       events    Observe authenticated activity events as bounded NDJSON                            \n      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval\n     dialogue    Read an already submitted agent advice result without another provider call        \n     pipeline    Explicit pipeline execution; quest submit supports optional repo                   \n    guardrail    Inspect, edit and test guardrails                                                  \n      webhook    Inspect, validate and test webhooks                                                \n     provider    Manage provider connections without exposing private login material                \n      profile    Manage exact provider profiles                                                     \n     registry    Read and author daemon-managed registry entries                                    \n       schema    Read daemon schema catalog                                                         \n   definition    Manage explicitly scoped authoring files over HTTP                                 \n        agent    Offline external-agent setup; no daemon or provider operations                     \n          mcp    Serve the agent tools over stdio                                                   \n       daemon    Run the arise daemon                                                               \n    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       \n       doctor    Check the daemon, database, agent runtime, quests and watchers                     \n      version    Print the arise CLI version                                                        \n         init    Create configVersion 1 folders, config.yaml and editor schemas                     \n       config    Validate arise YAML configuration                                                  \n        quest    Start a quest                                                                      \n       status    List quests                                                                        \n         show    Show a quest timeline                                                              \n        steer    Send guidance to a quest's agent                                                   \n       answer    Answer planning questions (\"yes all\" accepts every recommendation)                 \n     feedback    Ask for changes to the proposed plan                                               \n         stop    Stop one quest, or everything with --all                                           \n          ask    Ask another agent for bounded advice through the daemon                            \n         repo    Manage repositories                                                                \n     worktree    Inspect or switch a quest's worktree                                               \n  integration    Manage integrations                                                                \n       script    Work with scripts                                                                  \n        route    Inspect request routing                                                            \n         cron    Manage cron jobs                                                                   \n        watch    Start, list and stop watchers (script monitors, background or on demand)           \n         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  \n       skills    Manage local skills                                                                \n        model    List the models you can use                                                        \n        login    List providers or log in to one                                                    \n      approve    Approve a plan, or a quest waiting in the penalty zone                             \n       reject    Reject a quest                                                                     \n        retry    Re-arise a quest from the step that failed or was interrupted                      \n    interrupt    Abort the step a quest is running now (it ends as a timeout)                       \n        pause    Pause a quest: abort the running step and freeze its clock until you resume it     \n      unpause    Resume a paused quest from where it stopped                                        \n         step    Control one step of a quest                                                        \n        facts    Show or edit the facts of a quest                                                  \n       decide    Submit a choice to a waiting quest                                                 \n      message    Send guidance to a quest                                                           \n      restart    Restart a quest from its failed step or the beginning                              \n       resume    Remove the global STOP                                                             \n\nUse arise <command> --help for more information about a command.\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli -h --json
+Exit code: 0
+stdout:
+{"data":{"help":"Autonomous quest runner (arise v1.4.33)\n\nUSAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume\n\nCOMMANDS\n\n       system    Read daemon health and STOP state                                                  \n      metrics    Read JSON or Prometheus metrics                                                    \n         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   \n     sessions    Search daemon sessions                                                             \n    analytics    Read filtered analytics                                                            \n          key    Manage key metadata and private stdin credentials                                  \n      trigger    Inspect compiled triggers                                                          \n      channel    Inspect delivery targets and results                                               \n       events    Observe authenticated activity events as bounded NDJSON                            \n      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval\n     dialogue    Read an already submitted agent advice result without another provider call        \n     pipeline    Explicit pipeline execution; quest submit supports optional repo                   \n    guardrail    Inspect, edit and test guardrails                                                  \n      webhook    Inspect, validate and test webhooks                                                \n     provider    Manage provider connections without exposing private login material                \n      profile    Manage exact provider profiles                                                     \n     registry    Read and author daemon-managed registry entries                                    \n       schema    Read daemon schema catalog                                                         \n   definition    Manage explicitly scoped authoring files over HTTP                                 \n        agent    Offline external-agent setup; no daemon or provider operations                     \n          mcp    Serve the agent tools over stdio                                                   \n       daemon    Run the arise daemon                                                               \n    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       \n       doctor    Check the daemon, database, agent runtime, quests and watchers                     \n      version    Print the arise CLI version                                                        \n         init    Create configVersion 1 folders, config.yaml and editor schemas                     \n       config    Validate arise YAML configuration                                                  \n        quest    Start a quest                                                                      \n       status    List quests                                                                        \n         show    Show a quest timeline                                                              \n        steer    Send guidance to a quest's agent                                                   \n       answer    Answer planning questions (\"yes all\" accepts every recommendation)                 \n     feedback    Ask for changes to the proposed plan                                               \n         stop    Stop one quest, or everything with --all                                           \n          ask    Ask another agent for bounded advice through the daemon                            \n         repo    Manage repositories                                                                \n     worktree    Inspect or switch a quest's worktree                                               \n  integration    Manage integrations                                                                \n       script    Work with scripts                                                                  \n        route    Inspect request routing                                                            \n         cron    Manage cron jobs                                                                   \n        watch    Start, list and stop watchers (script monitors, background or on demand)           \n         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  \n       skills    Manage local skills                                                                \n        model    List the models you can use                                                        \n        login    List providers or log in to one                                                    \n      approve    Approve a plan, or a quest waiting in the penalty zone                             \n       reject    Reject a quest                                                                     \n        retry    Re-arise a quest from the step that failed or was interrupted                      \n    interrupt    Abort the step a quest is running now (it ends as a timeout)                       \n        pause    Pause a quest: abort the running step and freeze its clock until you resume it     \n      unpause    Resume a paused quest from where it stopped                                        \n         step    Control one step of a quest                                                        \n        facts    Show or edit the facts of a quest                                                  \n       decide    Submit a choice to a waiting quest                                                 \n      message    Send guidance to a quest                                                           \n      restart    Restart a quest from its failed step or the beginning                              \n       resume    Remove the global STOP                                                             \n\nUse arise <command> --help for more information about a command.\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version --help
+Exit code: 0
+stdout:
+Print the arise CLI version (arise version v1.4.33)
+
+USAGE arise version 
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json version --help
+Exit code: 0
+stdout:
+{"data":{"help":"Print the arise CLI version (arise version v1.4.33)\n\nUSAGE arise version \n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version --help --json
+Exit code: 0
+stdout:
+{"data":{"help":"Print the arise CLI version (arise version v1.4.33)\n\nUSAGE arise version \n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version -h
+Exit code: 0
+stdout:
+Print the arise CLI version (arise version v1.4.33)
+
+USAGE arise version 
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json version -h
+Exit code: 0
+stdout:
+{"data":{"help":"Print the arise CLI version (arise version v1.4.33)\n\nUSAGE arise version \n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version -h --json
+Exit code: 0
+stdout:
+{"data":{"help":"Print the arise CLI version (arise version v1.4.33)\n\nUSAGE arise version \n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get --help
+Exit code: 0
+stdout:
+Read full editor document (registry get)
+
+USAGE registry get [OPTIONS] <KIND> <ID>
+
+ARGUMENTS
+
+  KIND    Registry kind (Required) 
+    ID    Exact entry id (Required)
+
+OPTIONS
+
+  --scope=<scope>    Explicit user or project scope         
+    --repo=<repo>    Registered repository for project scope
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json registry get --help
+Exit code: 0
+stdout:
+{"data":{"help":"Read full editor document (registry get)\n\nUSAGE registry get [OPTIONS] <KIND> <ID>\n\nARGUMENTS\n\n  KIND    Registry kind (Required) \n    ID    Exact entry id (Required)\n\nOPTIONS\n\n  --scope=<scope>    Explicit user or project scope         \n    --repo=<repo>    Registered repository for project scope\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get --help --json
+Exit code: 0
+stdout:
+{"data":{"help":"Read full editor document (registry get)\n\nUSAGE registry get [OPTIONS] <KIND> <ID>\n\nARGUMENTS\n\n  KIND    Registry kind (Required) \n    ID    Exact entry id (Required)\n\nOPTIONS\n\n  --scope=<scope>    Explicit user or project scope         \n    --repo=<repo>    Registered repository for project scope\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get -h
+Exit code: 0
+stdout:
+Read full editor document (registry get)
+
+USAGE registry get [OPTIONS] <KIND> <ID>
+
+ARGUMENTS
+
+  KIND    Registry kind (Required) 
+    ID    Exact entry id (Required)
+
+OPTIONS
+
+  --scope=<scope>    Explicit user or project scope         
+    --repo=<repo>    Registered repository for project scope
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json registry get -h
+Exit code: 0
+stdout:
+{"data":{"help":"Read full editor document (registry get)\n\nUSAGE registry get [OPTIONS] <KIND> <ID>\n\nARGUMENTS\n\n  KIND    Registry kind (Required) \n    ID    Exact entry id (Required)\n\nOPTIONS\n\n  --scope=<scope>    Explicit user or project scope         \n    --repo=<repo>    Registered repository for project scope\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get -h --json
+Exit code: 0
+stdout:
+{"data":{"help":"Read full editor document (registry get)\n\nUSAGE registry get [OPTIONS] <KIND> <ID>\n\nARGUMENTS\n\n  KIND    Registry kind (Required) \n    ID    Exact entry id (Required)\n\nOPTIONS\n\n  --scope=<scope>    Explicit user or project scope         \n    --repo=<repo>    Registered repository for project scope\n\n"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help
+Exit code: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit --help
+Exit code: 0
+stdout:
+{"data":{"help":"Submit the full request contract (arise quest submit)\n\nUSAGE arise quest submit [OPTIONS] --input=<input>\n\nOPTIONS\n\n  --input=<input>    JSON file or - for stdin (Required)\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help --json
+Exit code: 0
+stdout:
+{"data":{"help":"Submit the full request contract (arise quest submit)\n\nUSAGE arise quest submit [OPTIONS] --input=<input>\n\nOPTIONS\n\n  --input=<input>    JSON file or - for stdin (Required)\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h
+Exit code: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit -h
+Exit code: 0
+stdout:
+{"data":{"help":"Submit the full request contract (arise quest submit)\n\nUSAGE arise quest submit [OPTIONS] --input=<input>\n\nOPTIONS\n\n  --input=<input>    JSON file or - for stdin (Required)\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h --json
+Exit code: 0
+stdout:
+{"data":{"help":"Submit the full request contract (arise quest submit)\n\nUSAGE arise quest submit [OPTIONS] --input=<input>\n\nOPTIONS\n\n  --input=<input>    JSON file or - for stdin (Required)\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)
+
