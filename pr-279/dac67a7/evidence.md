@@ -1,0 +1,4 @@
+- Spawned `bun packages/cli/src/main.ts` against a loopback fixture: 4 misrouted GETs became POSTs; named reads, submit, and help matched before and after. `before-quest-dispatch.txt`, `after-quest-dispatch.txt`.
+- `bun test` for `json-cli.test.ts`, `arguments.test.ts`, and `main.test.ts`: 32 passed; before the fix `json-cli.test.ts` reproduced 4 failures. `before-cli-tests.txt`, `after-cli-tests.txt`.
+- `bun run check:fast`: passed, including 263 smoke tests. `check-fast.txt`.
+- `bun run forbidden-paths`: passed. `forbidden-paths.txt`.
