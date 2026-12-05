@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -84,17 +84,18 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-async function run(args: string[], stdin?: string) {
-  const process = Bun.spawn([Bun.which("bun") ?? Bun.argv[0] ?? "bun", cli, ...args], {
+async function run(args: string[], stdin?: string, cwd = process.cwd()) {
+  const child = Bun.spawn([Bun.which("bun") ?? Bun.argv[0] ?? "bun", cli, ...args], {
+    cwd,
     env,
     stdout: "pipe",
     stderr: "pipe",
     stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
   });
   const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(process.stdout).text(),
-    new Response(process.stderr).text(),
-    process.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
   ]);
   return { stdout, stderr, exitCode };
 }
@@ -238,6 +239,36 @@ test.each([
   });
   const read = await run(["facts", factsQuestId]);
   expect({ ...read, stdout: JSON.parse(read.stdout) }).toEqual({ exitCode: 0, stdout: saved, stderr: "" });
+});
+
+test.each([
+  {
+    file: "--set=fixture.json",
+    flags: ["--file", "--set=fixture.json"],
+    edits: { version: 2, fromFile: true },
+    changes: "version, +fromFile",
+  },
+  {
+    file: "--set=version=9",
+    flags: ["--set=version=3", "--file", "--set=version=9", "--set", "enabled=true"],
+    edits: { version: 3, fromFile: true, enabled: true },
+    changes: "version, +fromFile, +enabled",
+  },
+])("facts treats $file as the --file value", async ({ file, flags, edits, changes }) => {
+  writeFileSync(join(home, file), '{"version":2,"fromFile":true}');
+  const before = calls.length;
+  const result = await run(["facts", factsQuestId, ...flags], undefined, home);
+  expect({
+    ...result,
+    requests: calls.slice(before).filter((call) => call.method !== "GET"),
+  }).toEqual({
+    exitCode: 0,
+    stdout: `${changes}\n`,
+    stderr: "",
+    requests: [{ method: "PUT", path: `${factsQuestPath}/facts`, body: JSON.stringify({ facts: edits, replace: false }) }],
+  });
+  const read = await run(["facts", factsQuestId]);
+  expect({ ...read, stdout: JSON.parse(read.stdout) }).toEqual({ exitCode: 0, stdout: { ...seedFacts, ...edits }, stderr: "" });
 });
 
 test.each([

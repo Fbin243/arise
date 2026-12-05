@@ -83,7 +83,7 @@ function factsCommand(client: AriseApi, resolve: Resolve) {
       const replace = args.replace === true;
       if (replace && file === undefined) throw new Error("--replace requires --file");
       const id = await resolve(String(args.id));
-      const sets = repeatFlagValues(rawArgs, "set");
+      const sets = repeatFlagValues(rawArgs, "set", { file: { type: "string" } });
       if (sets.length === 0 && file === undefined) {
         console.log(JSON.stringify((await client.quest(id)).facts, null, 2));
         return;

@@ -1,4 +1,4 @@
-import { parseArgs } from "node:util";
+import { type ParseArgsConfig, parseArgs } from "node:util";
 import { defineCommand } from "citty";
 import type { AriseApi, ScriptTestBody, ScriptTestResult } from "./api.js";
 import { scriptFileCommand } from "./definition-command.js";
@@ -65,10 +65,10 @@ export function flagValues(value: unknown): string[] {
   return typeof value === "string" ? [value] : [];
 }
 
-export function repeatFlagValues(rawArgs: string[], name: string): string[] {
+export function repeatFlagValues(rawArgs: string[], name: string, options: ParseArgsConfig["options"] = {}): string[] {
   const parsed = parseArgs({
     args: rawArgs,
-    options: { [name]: { type: "string", multiple: true } },
+    options: { ...options, [name]: { type: "string", multiple: true } },
     allowPositionals: true,
     strict: false,
   });
