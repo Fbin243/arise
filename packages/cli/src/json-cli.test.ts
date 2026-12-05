@@ -149,6 +149,9 @@ test.each([
   [[], "USAGE arise "],
   [["version"], "USAGE arise version "],
   [["registry", "get"], "USAGE registry get [OPTIONS] <KIND> <ID>"],
+  [["quest", "timeline"], "USAGE arise quest timeline [OPTIONS] <ID>"],
+  [["quest", "forms", "list"], "USAGE forms list [OPTIONS] <ID> --session=<session>"],
+  [["quest", "forms", "reply"], "USAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>"],
 ] as const)("help for command %j prints the same usage in both formats", async (command, usage) => {
   const before = calls.length;
   for (const flag of ["--help", "-h"]) {

@@ -85,6 +85,7 @@ export function questControlCommands(client: AriseApi): SubCommandsDef {
       meta: { name: "forms", description: "List or answer exact runtime forms" },
       subCommands: {
         list: defineCommand({
+          meta: { name: "list", description: "List exact runtime forms for a quest session" },
           args: { id: questId, session },
           async run({ args }) {
             controlSafety(args);
@@ -93,6 +94,7 @@ export function questControlCommands(client: AriseApi): SubCommandsDef {
           },
         }),
         reply: defineCommand({
+          meta: { name: "reply", description: "Answer an exact runtime form" },
           args: { id: questId, session, form: { type: "string", required: true, description: "Exact form ID" }, input },
           async run({ args }) {
             controlSafety(args);

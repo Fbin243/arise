@@ -21,7 +21,7 @@ import { readInput } from "./input.js";
 import { requestInput } from "./request-input.js";
 import { normalizeArguments } from "./arguments.js";
 import { CliError, jsonMode, outputClient, recordResult, runOutput } from "./output.js";
-import { questDispatchCommands, questSubmitCommand } from "./quest-surface-command.js";
+import { questDispatchCommands } from "./quest-surface-command.js";
 import { operationsCommands } from "./operations-command.js";
 import { registryCommand, schemaCommand } from "./registry-command.js";
 import { agentCommand } from "./agent-command.js";
@@ -46,6 +46,8 @@ function initialClient(): { client: AriseApi; error?: unknown } {
 
 const startup = initialClient();
 const client = outputClient(startup.client);
+const namedQuestCommands = questDispatchCommands(client);
+const questHelp = defineCommand({ meta: { name: "arise quest" }, subCommands: namedQuestCommands });
 const configuredHome = envVar("ARISE_HOME");
 const compiled = Bun.main.startsWith("/$bunfs");
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
@@ -81,7 +83,7 @@ function parseLabels(text: string | undefined): Record<string, string> {
 
 function selectedQuestCommand(prompt: string, rawArgs: string[]): SubCommandsDef[string] | undefined {
   if (rawArgs[0] !== prompt && rawArgs.includes("--")) return;
-  return questDispatchCommands(client)[prompt];
+  return namedQuestCommands[prompt];
 }
 
 const quest = defineCommand({
@@ -438,8 +440,7 @@ function hasHelpFlag(args: string[]): boolean {
   return flag === "--help" || flag === "-h";
 }
 
-async function renderQuestSubmitHelp(): Promise<string> {
-  const usage = await renderUsage(questSubmitCommand(client), { meta: { name: "arise quest" } });
+function withQuestSubmitExamples(usage: string): string {
   return [
     usage,
     "EXAMPLES",
@@ -462,14 +463,13 @@ function writeHelp(help: string, json: boolean): Promise<void> {
 }
 
 async function showHelp(rawArgs: string[], json: boolean): Promise<void> {
-  if (rawArgs[0] === "quest" && rawArgs[1] === "submit") {
-    await writeHelp(await renderQuestSubmitHelp(), json);
-    return;
-  }
-  await runMain(main, {
-    rawArgs,
+  const [group, name] = rawArgs;
+  const namedQuest = group === "quest" && name !== undefined && Object.hasOwn(namedQuestCommands, name);
+  await runMain(namedQuest ? questHelp : main, {
+    rawArgs: namedQuest ? rawArgs.slice(1) : rawArgs,
     async showUsage(command, parent) {
-      await writeHelp(`${await renderUsage(command, parent)}\n`, json);
+      const usage = await renderUsage(command, parent);
+      await writeHelp(namedQuest && name === "submit" ? withQuestSubmitExamples(usage) : `${usage}\n`, json);
     },
   });
 }
