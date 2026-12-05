@@ -1,0 +1,25 @@
+$ bun\ test\ packages/server/src/http/routes-workdir.test.ts\ -t\ rejects\ undo\ in\ another\ worktree
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/routes-workdir.test.ts:
+178 |       expect((await post(ctx, `${quest}/worktree`, { target: b })).status).toBe(200);
+179 |       writeFileSync(join(b, "a.txt"), draftB);
+180 |       const undo = { snapshot, notify: true };
+181 |       const eventsBeforeUndo = ctx.engine.store.questEvents.list(id);
+182 |       const mismatch = await post(ctx, `${workdir}/undo`, undo);
+183 |       expect(mismatch.status).toBe(409);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 409
+Received: 200
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/packages/server/src/http/routes-workdir.test.ts:183:31)
+(fail) workdir routes > rejects undo in another worktree and restores the original worktree on retry [421.14ms]
+
+ 0 pass
+ 11 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [1.99s]
+exit: 1

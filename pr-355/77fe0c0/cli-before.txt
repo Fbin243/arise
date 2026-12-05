@@ -1,0 +1,54 @@
+$ git -c user.name=Preview -c user.email=preview@example.test init -q -b main /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/cli-before
+exit: 0
+$ python3 -c 'import pathlib, sys; pathlib.Path(sys.argv[1]).write_bytes(sys.argv[2].encode())' /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/cli-before/draft.txt 'Release notes
+Original wording
+'
+exit: 0
+$ git -c user.name=Preview -c user.email=preview@example.test -C /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/cli-before add draft.txt
+exit: 0
+$ git -c user.name=Preview -c user.email=preview@example.test -C /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/cli-before commit -qm baseline
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/cli-before"}'
+{"id":"fb5f7566-7753-4a70-8e38-64112f5fd63d","name":"cli-before"}
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT '/api/pipelines/undo-demo?scope=user' '{"value": {"id": "undo-demo", "steps": [{"id": "review", "uses": "approval", "with": {"message": "Preview fixture"}}]}}'
+{"ok":true,"id":"undo-demo","scope":"user","paths":["/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/pipelines/undo-demo.yaml"],"reloadProblems":["base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml","cli-before: agent router needs a model: set model in config.yaml","cli-before: agent ci-fixer needs a model: set model in config.yaml","cli-before: agent implementer needs a model: set model in config.yaml","cli-before: agent planner needs a model: set model in config.yaml","cli-before: agent researcher needs a model: set model in config.yaml","cli-before: agent reviewer needs a model: set model in config.yaml"],"entry":{"id":"undo-demo","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/pipelines/undo-demo.yaml","value":{"id":"undo-demo","description":"","guardrails":[],"deliver":[],"steps":[{"id":"review","uses":"approval","with":{"message":"Preview fixture"},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/pipelines/undo-demo.yaml":"id: undo-demo\nsteps:\n  - id: review\n    uses: approval\n    with:\n      message: Preview fixture\n"},"doc":{"id":"undo-demo","steps":[{"id":"review","uses":"approval","with":{"message":"Preview fixture"}}]}}}
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"repo": "fb5f7566-7753-4a70-8e38-64112f5fd63d", "pipeline": "undo-demo", "source": "http", "text": "Undo checkout preview"}'
+{"id":"f7f1499b-72d8-4187-a3f0-c73552ebb5b3","pipeline":"undo-demo","route":{"by":"explicit","rule":"undo-demo"}}
+exit: 0
+$ git -c user.name=Preview -c user.email=preview@example.test -C /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/cli-before worktree add -q -b draft-a /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a
+exit: 0
+$ git -c user.name=Preview -c user.email=preview@example.test -C /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/cli-before worktree add -q -b draft-b /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/quests/f7f1499b-72d8-4187-a3f0-c73552ebb5b3/worktree '{"target": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a", "confirm": true}'
+{"ok":true,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a","branch":"draft-a"}
+exit: 0
+$ python3 -c 'import pathlib, sys; pathlib.Path(sys.argv[1]).write_bytes(sys.argv[2].encode())' /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a/draft.txt 'Release notes
+Draft from checkout A
+'
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/quests/f7f1499b-72d8-4187-a3f0-c73552ebb5b3/workdir/revert '{"files": [{"path": "draft.txt"}], "to": "head"}'
+{"ok":true,"snapshot":"01796495754252-2a7ae9bf","paths":["draft.txt"]}
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/quests/f7f1499b-72d8-4187-a3f0-c73552ebb5b3/worktree '{"target": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b", "confirm": true}'
+{"ok":true,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b","branch":"draft-b"}
+exit: 0
+$ python3 -c 'import pathlib, sys; pathlib.Path(sys.argv[1]).write_bytes(sys.argv[2].encode())' /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b/draft.txt 'Release notes
+Different unsaved draft from checkout B
+'
+exit: 0
+$ shasum -a 256 /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a/draft.txt /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b/draft.txt
+4fa305a4ce8123464ae50e3800e88436e99408dd76150018bed9e2c06dac2239  /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a/draft.txt
+f6ecbf40afc85f954b5e1cab20ea252a9c1c5d46cb370b202b0f92d426e649a5  /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b/draft.txt
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest undo f7f1499b-72d8-4187-a3f0-c73552ebb5b3 --snapshot 01796495754252-2a7ae9bf
+{"ok":true,"snapshot":{"id":"01796495754252-2a7ae9bf","at":1796495754252,"paths":["draft.txt"]}}
+exit: 0
+$ shasum -a 256 /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a/draft.txt /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b/draft.txt
+4fa305a4ce8123464ae50e3800e88436e99408dd76150018bed9e2c06dac2239  /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/a/draft.txt
+926bbcb020922c5b75b5c0f577ccd723b3f6aea6a1ee94649c62576ae83455f5  /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/29100a077a/home/worktrees/cli-before/b/draft.txt
+exit: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/f7f1499b-72d8-4187-a3f0-c73552ebb5b3/workdir/snapshots
+{"snapshots":[]}
+exit: 0
