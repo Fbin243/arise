@@ -1,0 +1,8 @@
+$ bun test --timeout 15000 ./packages/server/src/http/routes-packs.test.ts ./packages/server/src/http/integration-packs.test.ts ./packages/server/src/packs/manager.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 33 pass
+ 0 fail
+ 233 expect() calls
+Ran 33 tests across 3 files. [15.74s]
+Exit code: 0

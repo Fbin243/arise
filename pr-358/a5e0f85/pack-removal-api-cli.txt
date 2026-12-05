@@ -1,0 +1,76 @@
+Before: origin/main (6509acba)
+Directory: /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/pack-removal-evidence.ItwdAo/main
+$ PACK_EVIDENCE_BEFORE=1 bun test --timeout 15000 ./packages/server/src/http/pack-removal-evidence.test.ts
+bun test v1.4.4 (38afee6c8)
+> POST /api/packs/inspect {"source":"github:acme/lib@v1.0.0","scope":"user","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-3f6lMt/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/lib@1.0.0"],"reloadProblems":[]}
+> POST /api/packs/inspect {"source":"github:acme/app@v1.0.0","scope":"project","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-3f6lMt/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/app@1.0.0"],"reloadProblems":[]}
+Project lock: acme/app dependencies {"acme/lib":"1.0.0"}; project library copy: false
+> DELETE /api/packs/acme/lib
+< HTTP 200 {"ok":true,"removed":["acme/lib"],"reloadProblems":[]}
+User lock unchanged: false; project lock unchanged: true
+> GET /api/packs/acme/lib?repo=%2Fvar%2Ffolders%2F2f%2Ffl21gyts7t1_4qf3p_b4221m0000gn%2FT%2Farise-packs-3f6lMt%2Fproject
+< HTTP 404 {"error":"unknown pack acme/lib"}
+> GET /api/packs/acme/app?repo=%2Fvar%2Ffolders%2F2f%2Ffl21gyts7t1_4qf3p_b4221m0000gn%2FT%2Farise-packs-3f6lMt%2Fproject
+< HTTP 200 {"id":"acme/app","version":"1.0.0","tier":"project","origin":"pack:acme/app@1.0.0","enabled":true,"status":"active","problems":[],"warnings":[],"description":"test pack","arise":">=1.0 <2","permissions":{"network":[],"workspace":"none","repo":false,"secrets":[]},"requires":{"packs":{"acme/lib":"^1.0"},"sources":{},"integrations":[],"env":[],"bins":[]},"configSchema":null,"config":{},"provides":{"agents":[],"pipelines":[],"triggers":[],"cron":[],"actions":[],"watchers":[],"webhooks":[],"channels":[],"guardrails":[],"skills":[],"mcps":[],"events":[]},"source":"github:acme/app@v1.0.0","commit":"d4453f279bf3dcbb682f92ee54c629bd5f436cf0","hash":"sha256:7641799178706a8f7cd9b408bb0830c2d0ddfae5c854cc81e71aa13cbdc94d6d","explicit":true,"dependencies":{"acme/lib":"1.0.0"}}
+> POST /api/packs/inspect {"source":"github:acme/lib@v1.0.0","scope":"user","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-WUgitB/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/lib@1.0.0"],"reloadProblems":[]}
+> POST /api/packs/inspect {"source":"github:acme/app@v1.0.0","scope":"project","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-WUgitB/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/app@1.0.0"],"reloadProblems":[]}
+Project lock: acme/app dependencies {"acme/lib":"1.0.0"}; project library copy: false
+$ ARISE_API_URL=http://127.0.0.1:55096 ARISE_HOME=/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-WUgitB/home ARISE_API_TOKEN=[REDACTED] /Users/lap15223/.bun/bin/bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/pack-removal-evidence.ItwdAo/main/packages/cli/src/main.ts pack remove acme/lib
+removed acme/lib
+Exit code: 0
+
+ 2 pass
+ 0 fail
+ 19 expect() calls
+Ran 2 tests across 1 file. [1327.00ms]
+Exit code: 0
+After: fix (7884a6b2)
+Directory: /Users/lap15223/.arise/worktrees/arise/arise_guard-user-pack-removal-7b0312a3
+$ PACK_EVIDENCE_BEFORE=0 bun test --timeout 15000 ./packages/server/src/http/pack-removal-evidence.test.ts
+bun test v1.4.4 (38afee6c8)
+> POST /api/packs/inspect {"source":"github:acme/lib@v1.0.0","scope":"user","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-adfCTP/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/lib@1.0.0"],"reloadProblems":[]}
+> POST /api/packs/inspect {"source":"github:acme/app@v1.0.0","scope":"project","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-adfCTP/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/app@1.0.0"],"reloadProblems":[]}
+Project lock: acme/app dependencies {"acme/lib":"1.0.0"}; project library copy: false
+> DELETE /api/packs/acme/lib
+< HTTP 422 {"error":"acme/lib is required by acme/app"}
+User lock unchanged: true; project lock unchanged: true
+> GET /api/packs/acme/lib?repo=%2Fvar%2Ffolders%2F2f%2Ffl21gyts7t1_4qf3p_b4221m0000gn%2FT%2Farise-packs-adfCTP%2Fproject
+< HTTP 200 {"id":"acme/lib","version":"1.0.0","tier":"user","origin":"pack:acme/lib@1.0.0","enabled":true,"status":"active","problems":[],"warnings":[],"description":"test pack","arise":">=1.0 <2","permissions":{"network":[],"workspace":"none","repo":false,"secrets":[]},"requires":{"packs":{},"sources":{},"integrations":[],"env":[],"bins":[]},"configSchema":null,"config":{},"provides":{"agents":[],"pipelines":[],"triggers":[],"cron":[],"actions":[],"watchers":[],"webhooks":[],"channels":[],"guardrails":[],"skills":[],"mcps":[],"events":[]},"source":"github:acme/lib@v1.0.0","commit":"370a9a8e4d8c91978d30c79d9c85ded117ebc77a","hash":"sha256:5bd21bea9cee56567157baa431f62990319c07a49c967f4b1d411d80e7fa62fc","explicit":true,"dependencies":{}}
+> GET /api/packs/acme/app?repo=%2Fvar%2Ffolders%2F2f%2Ffl21gyts7t1_4qf3p_b4221m0000gn%2FT%2Farise-packs-adfCTP%2Fproject
+< HTTP 200 {"id":"acme/app","version":"1.0.0","tier":"project","origin":"pack:acme/app@1.0.0","enabled":true,"status":"active","problems":[],"warnings":[],"description":"test pack","arise":">=1.0 <2","permissions":{"network":[],"workspace":"none","repo":false,"secrets":[]},"requires":{"packs":{"acme/lib":"^1.0"},"sources":{},"integrations":[],"env":[],"bins":[]},"configSchema":null,"config":{},"provides":{"agents":[],"pipelines":[],"triggers":[],"cron":[],"actions":[],"watchers":[],"webhooks":[],"channels":[],"guardrails":[],"skills":[],"mcps":[],"events":[]},"source":"github:acme/app@v1.0.0","commit":"8e141e9f8add303dd09872cf5b5ac3d408299806","hash":"sha256:7641799178706a8f7cd9b408bb0830c2d0ddfae5c854cc81e71aa13cbdc94d6d","explicit":true,"dependencies":{"acme/lib":"1.0.0"}}
+> POST /api/packs/inspect {"source":"github:acme/lib@v1.0.0","scope":"user","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-suG29o/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/lib@1.0.0"],"reloadProblems":[]}
+> POST /api/packs/inspect {"source":"github:acme/app@v1.0.0","scope":"project","repo":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-suG29o/project"}
+< HTTP 200, confirmation token [REDACTED]
+> POST /api/packs/install {"token":"[REDACTED]","confirm":"[REDACTED]"}
+< HTTP 200 {"ok":true,"installed":["acme/app@1.0.0"],"reloadProblems":[]}
+Project lock: acme/app dependencies {"acme/lib":"1.0.0"}; project library copy: false
+$ ARISE_API_URL=http://127.0.0.1:55109 ARISE_HOME=/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-suG29o/home ARISE_API_TOKEN=[REDACTED] /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_guard-user-pack-removal-7b0312a3/packages/cli/src/main.ts pack remove acme/lib
+acme/lib is required by acme/app
+Exit code: 1
+
+ 2 pass
+ 0 fail
+ 19 expect() calls
+Ran 2 tests across 1 file. [1055.00ms]
+Exit code: 0

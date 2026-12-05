@@ -1,0 +1,70 @@
+Before reviewer fix (7884a6b2, with regression assertions):
+$ bun test ./packages/server/src/http/routes-packs.test.ts ./packages/server/src/packs/manager.test.ts -t "only locked|has no manifest"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/routes-packs.test.ts:
+257 |     expect(existsSync(projectLib)).toBe(false);
+258 |     const repo = encodeURIComponent(f.project);
+259 |     const available = await ctx.call("GET", `/packs/acme/lib?repo=${repo}`);
+260 |     expect(available).toMatchObject({ status: 200, data: { tier: "user", status: "active" } });
+261 | 
+262 |     expect(await ctx.call("DELETE", "/packs/acme/lib")).toEqual({
+                                                              ^
+error: expect(received).toEqual(expected)
+
+@@ -2,5 +2,9 @@
+    "data": {
+-     "error": "acme/lib is required by acme/app",
++     "ok": true,
++     "reloadProblems": [],
++     "removed": [
++       "acme/lib",
++     ],
+    },
+-   "status": 422,
++   "status": 200,
+  }
+
+- Expected  - 2
++ Received  + 6
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_guard-user-pack-removal-7b0312a3/packages/server/src/http/routes-packs.test.ts:262:57)
+(fail) packs api > user removal protects the fallback library when the project copy is only locked [427.06ms]
+
+packages/server/src/packs/manager.test.ts:
+261 |     const projectLock = lockOf(f, "project");
+262 |     expect(library?.explicit).toBe(false);
+263 |     expect(projectLock.packs["acme/lib"]?.version).toBe("2.1.0");
+264 |     expect(existsSync(projectLib)).toBe(true);
+265 |     expect(projectLock.packs["acme/client"]?.dependencies).toEqual({ "acme/lib": "2.1.0" });
+266 |     expect(f.manager.remove(f.user, "acme/app", false, [f.projectScope])).toEqual(["acme/app"]);
+                                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -2,2 +2,3 @@
+    "acme/app",
++   "acme/lib",
+  ]
+
+- Expected  - 0
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_guard-user-pack-removal-7b0312a3/packages/server/src/packs/manager.test.ts:266:75)
+(fail) remove > preserves an implicit user library during pruning when the locked project copy has no manifest [553.64ms]
+
+ 0 pass
+ 25 filtered out
+ 2 fail
+ 19 expect() calls
+Ran 2 tests across 2 files. [1297.00ms]
+Exit code: 1
+After reviewer fix (6561636d):
+$ bun test ./packages/server/src/http/routes-packs.test.ts ./packages/server/src/packs/manager.test.ts -t "only locked|has no manifest"
+bun test v1.4.4 (38afee6c8)
+
+ 2 pass
+ 25 filtered out
+ 0 fail
+ 27 expect() calls
+Ran 2 tests across 2 files. [1319.00ms]
+Exit code: 0

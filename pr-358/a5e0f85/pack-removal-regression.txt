@@ -1,0 +1,25 @@
+$ bun test ./packages/server/src/http/routes-packs.test.ts -t "user removal protects dependencies locked by a registered project"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/routes-packs.test.ts:
+188 |     const userLockPath = lockPathOf(f.user);
+189 |     const projectLockPath = lockPathOf(f.projectScope);
+190 |     const beforeUser = readFileSync(userLockPath, "utf8");
+191 |     const beforeProject = readFileSync(projectLockPath, "utf8");
+192 |     const rejected = await ctx.call("DELETE", "/packs/acme/lib");
+193 |     expect(rejected.status).toBe(422);
+                                  ^
+error: expect(received).toBe(expected)
+
+Expected: 422
+Received: 200
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_guard-user-pack-removal-7b0312a3/packages/server/src/http/routes-packs.test.ts:193:29)
+(fail) packs api > user removal protects dependencies locked by a registered project [386.95ms]
+
+ 0 pass
+ 9 filtered out
+ 1 fail
+ 10 expect() calls
+Ran 1 test across 1 file. [1222.00ms]
+Exit code: 1

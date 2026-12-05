@@ -1,0 +1,4 @@
+- `bun test -t 'only locked|has no manifest'`: both cases reproduced the deletion before the reviewer fix; both now pass (`pack-lock-only-regression.txt`).
+- Isolated `DELETE /api/packs/acme/lib` and `arise pack remove acme/lib`: before, HTTP 200 / exit 0; fixed, HTTP 422 / exit 1 with the dependent named and both locks unchanged (`pack-lock-only-api-cli.txt`).
+- `bun test` for pack HTTP and manager regressions: 33 passed (`pack-suites.txt`).
+- `bun run check:fast`: 267 passed; `bun run forbidden-paths`: passed (`check-fast.txt`, `forbidden-paths.txt`).
