@@ -153,15 +153,29 @@ test("the diagnostic plugin writes normalized chunk and source edges outside dis
           fileName: "main.js",
           type: "chunk",
           facadeModuleId: source,
-          imports: [],
+          imports: ["dep.js"],
           dynamicImports: [],
-          modules: { [source]: { renderedLength: 5 } },
+          modules: { [source]: { renderedLength: 5 }, [generated]: { renderedLength: 2 } },
         },
+        "logo.svg": { type: "asset" },
+        "dep.js": { fileName: "dep.js", type: "chunk", facadeModuleId: null, imports: [], dynamicImports: [], modules: {} },
       },
     );
     const output = JSON.parse(readFileSync(join(tree, "dashboard-inventory.json"), "utf8"));
     const normalized = "<tree>/packages/dashboard/src/main.ts";
-    expect(output.chunks).toEqual([{ file: "main.js", facade: normalized, imports: [], dynamicImports: [], modules: [[normalized, 5]] }]);
+    expect(output.chunks).toEqual([
+      { file: "dep.js", facade: null, imports: [], dynamicImports: [], modules: [] },
+      {
+        file: "main.js",
+        facade: normalized,
+        imports: ["dep.js"],
+        dynamicImports: [],
+        modules: [
+          [`\0${normalized}?generated`, 2],
+          [normalized, 5],
+        ],
+      },
+    ]);
     expect(output.sources).toContainEqual({ id: normalized, imports: [`\0${normalized}?generated`], dynamicImports: [] });
   } finally {
     rmSync(tree, { recursive: true, force: true });

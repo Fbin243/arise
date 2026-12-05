@@ -37,7 +37,7 @@ export interface Run {
 
 function command(args: string[], cwd: string, env?: Record<string, string>): Buffer {
   process.stderr.write(`$ ${args.join(" ")}\n`);
-  const result = Bun.spawnSync(args, { cwd, env, stderr: "pipe" });
+  const result = Bun.spawnSync(args, { cwd, stderr: "pipe", ...(env === undefined ? {} : { env }) });
   process.stderr.write(result.stdout);
   process.stderr.write(result.stderr);
   process.stderr.write(`exit: ${result.exitCode}\n`);

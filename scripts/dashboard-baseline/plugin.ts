@@ -77,15 +77,20 @@ function sourceGraph(context: GraphContext, normalize: (id: string) => string): 
     });
 }
 
+function compareIds([left]: [string, unknown], [right]: [string, unknown]): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
 function describeChunk(chunk: OutputChunk, normalize: (id: string) => string): Chunk {
   return {
     file: chunk.fileName,
     facade: chunk.facadeModuleId === null ? null : normalize(chunk.facadeModuleId),
     imports: [...chunk.imports].sort(),
     dynamicImports: [...chunk.dynamicImports].sort(),
-    modules: Object.keys(chunk.modules)
-      .sort()
-      .map((id) => [normalize(id), chunk.modules[id].renderedLength]),
+    modules: Object.entries(chunk.modules)
+      .sort(compareIds)
+      .map(([id, module]) => [normalize(id), module.renderedLength]),
   };
 }
 
@@ -103,12 +108,9 @@ export function dashboardInventory() {
       const normalize = (id: string) => normalizeModule(id, tree);
       const inventory: Inventory = {
         settings: buildSettings(config),
-        chunks: Object.keys(bundle)
-          .sort()
-          .flatMap((name) => {
-            const output = bundle[name];
-            return output.type === "chunk" ? [describeChunk(output, normalize)] : [];
-          }),
+        chunks: Object.entries(bundle)
+          .sort(compareIds)
+          .flatMap(([, output]) => (output.type === "chunk" ? [describeChunk(output, normalize)] : [])),
         sources: sourceGraph(this, normalize).sort((a, b) => a.id.localeCompare(b.id, "en")),
       };
       writeFileSync(resolve(tree, "dashboard-inventory.json"), JSON.stringify(inventory));

@@ -20,7 +20,7 @@ async function writeRun(dir: string, result: Run): Promise<void> {
   ]);
 }
 
-async function readRun(dir: string): Promise<Run> {
+export async function readRun(dir: string): Promise<Run> {
   const [metadata, measurement, manifest, compressed] = await Promise.all([
     Bun.file(join(dir, "metadata.json")).json(),
     Bun.file(join(dir, "measurement.json")).json(),
