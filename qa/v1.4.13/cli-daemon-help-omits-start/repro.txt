@@ -1,0 +1,35 @@
+Arise v1.4.13, released macOS arm64 CLI. Working directory: lab root.
+
+$ bin/arise-lab daemon --help
+exit=0
+Run the arise daemon (arise daemon v1.4.13)
+
+USAGE arise daemon restart
+
+COMMANDS
+
+  restart    Restart the connected daemon, not global STOP
+
+Use arise daemon <command> --help for more information about a command.
+
+$ bin/arise-lab daemon --help
+exit=0
+Run the arise daemon (arise daemon v1.4.13)
+
+USAGE arise daemon restart
+
+COMMANDS
+
+  restart    Restart the connected daemon, not global STOP
+
+Use arise daemon <command> --help for more information about a command.
+
+$ bin/arise-lab daemon
+(Existing lab daemon is running; a second start cannot take ownership.)
+exit=1
+arise: another arise daemon (pid <lab-daemon>) already owns <lab>/home
+
+$ grep -n -F "arise daemon" source/docs/setup.md | head -6
+exit=0
+106:arise daemon
+207:The desktop app bundles this binary as a sidecar and starts `arise daemon` with `ARISE_PARENT_PID` set; see [Desktop app](desktop.md). The bundled daemon uses the same `ARISE_HOME` (default `~/.arise`) and `ARISE_PORT` as a daemon you start yourself, so the app attaches to a running daemon instead of starting a second one.
