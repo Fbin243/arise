@@ -6,7 +6,7 @@ import { listWorktrees, switchWorktree } from "../app/worktrees.js";
 import { setup } from "../app/test-support.js";
 import { isAllowedOrigin, defaultOrigins } from "./origin.js";
 import { parseEnv } from "../app/env.js";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStaticHandler } from "./static.js";
@@ -96,6 +96,53 @@ describe("api", () => {
       body,
     });
     expect({ status: response.status, body: await response.json() }).toEqual({ status: 400, body: { error } });
+  });
+
+  it.each(["missing-checkout", "home/config.yaml/checkout"])("rejects missing repository path %s before registration", async (relative) => {
+    const { app, dir, engine, rt } = setup();
+    try {
+      const path = join(dir, relative);
+      const stored = engine.store.repos.all();
+      const listed = await (await app.request("/api/repos")).json();
+      const notifications: string[] = [];
+      engine.onRepoAdded((added) => {
+        notifications.push(added);
+      });
+      expect(stored).toMatchObject([{ id: rt.id }]);
+      const response = await app.request("/api/repos", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path }),
+      });
+      expect({
+        status: response.status,
+        body: await response.json(),
+        listed: await (await app.request("/api/repos")).json(),
+        stored: engine.store.repos.all(),
+        notifications,
+      }).toEqual({ status: 400, body: { error: `Repository path does not exist: ${path}` }, listed, stored, notifications: [] });
+    } finally {
+      engine.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("uses the API error handler for other repository path lookup failures", async () => {
+    const { app, dir, engine } = setup();
+    try {
+      const path = join(dir, "loop");
+      symlinkSync("loop", path);
+      const response = await app.request("/api/repos", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path }),
+      });
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({ error: expect.stringContaining("ELOOP") });
+    } finally {
+      engine.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("creates a quest, parks it on the approval step and exposes detail", async () => {
