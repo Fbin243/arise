@@ -1,0 +1,4 @@
+- API probe (`bun -`): before, mixed PUT returned 200 and removed the disabled pack; after, it returned 400 with unchanged bytes and zero callbacks. Both single-form PUTs returned 200. See `before-config-api.txt` and `after-config-api.txt`.
+- `bun test` for `config-yaml.test.ts` and `registry-api.test.ts`: 28 passed. Before the fix, the project regression failed with HTTP 200. See `before-config-api-tests.txt` and `after-config-api-tests.txt`.
+- `bun run check:fast`: passed, including 263 smoke tests. See `check-fast.txt`.
+- `bun run forbidden-paths`: passed. See `forbidden-paths.txt`.

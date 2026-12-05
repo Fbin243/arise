@@ -1,0 +1,24 @@
+$ bun test packages/server/src/http/config-yaml.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/config-yaml.test.ts:
+69 |   const result = await ctx.call("PUT", `/config?scope=project&repo=${ctx.rt.id}`, {
+70 |     raw: projectRawReplacement,
+71 |     value: { limits: { maxConcurrent: 3 } },
+72 |   });
+73 | 
+74 |   expect(result.status).toBe(400);
+                             ^
+error: expect(received).toBe(expected)
+
+Expected: 400
+Received: 200
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-mixed-config-updates-96b390c3/packages/server/src/http/config-yaml.test.ts:74:25)
+(fail) rejects a mixed project config update without touching the file or notifying about a change [184.32ms]
+
+ 4 pass
+ 1 fail
+ 42 expect() calls
+Ran 5 tests across 1 file. [2.29s]
+Exit code: 1
