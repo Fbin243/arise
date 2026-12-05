@@ -1,0 +1,12 @@
+Arise v1.4.37, Dashboard > Routes > Test route, default SYSTEM theme.
+Request text: QA route 雪
+Pipeline: lab-ok
+Labels field: team=qa, broken
+
+Actual POST /api/routes/test payload excerpt, captured from the browser:
+{"labels":{"team":"qa"}}
+
+Visible result: routed / explicit / lab-ok
+Visible explanation: request named pipeline "lab-ok"
+The invalid entry remains in the field. No inline validation is shown.
+Reproduced at 390×844, 1024×700, and 1440×900.
