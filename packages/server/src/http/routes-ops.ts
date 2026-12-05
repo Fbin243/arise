@@ -16,7 +16,10 @@ export interface OpsRouteDeps {
 }
 
 const level = z.enum(LEVELS, { error: (issue) => `bad level ${String(issue.input)}` });
-const configBody = z.union([z.object({ raw: z.string() }), z.object({ value: z.unknown() })]);
+const configBody = z.union(
+  [z.object({ raw: z.string(), value: z.never().optional() }), z.object({ raw: z.never().optional(), value: z.unknown() })],
+  { error: "Provide exactly one of raw or value" },
+);
 const keyBody = z.object({
   value: z
     .string({ error: (issue) => (issue.input === undefined ? "value (non-empty string) required" : undefined) })
@@ -103,7 +106,7 @@ export function opsRoutes(d: OpsRouteDeps) {
       const q = c.req.valid("query");
       const t = targetOf(engine, q.scope, q.repo);
       const body = c.req.valid("json");
-      const r = "raw" in body ? writeConfigYaml(engine, t, body.raw) : writeConfig(engine, t, body.value);
+      const r = body.raw !== undefined ? writeConfigYaml(engine, t, body.raw) : writeConfig(engine, t, body.value);
       d.onChange?.();
       return c.json({ ok: true, ...r, config: readConfig(engine, t) });
     })
