@@ -1,0 +1,4 @@
+- Before: `bun test ./packages/server/src/app/requests.test.ts` reproduced both missing flags and two merge failures (28 passed, 4 failed): `requests-before.txt`.
+- After: `bun test --coverage` on the request and six related CLI files passed 98 tests and covered all 6 changed executable CLI lines: `targeted-tests.txt`.
+- `bun run check:fast` passed (263 smoke tests); `bun run forbidden-paths` passed: `check-fast.txt`, `forbidden-paths.txt`.
+- Real `arise quest` and `curl` against the HTTP fixture: both missing modes now persist, facts merge correctly, and keyed replay leaves one quest. CLI layout is unchanged: `quest-cli-api-before.txt`, `quest-cli-api-after.txt`.
