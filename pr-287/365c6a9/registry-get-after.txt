@@ -1,0 +1,40 @@
+$ bun test --preload /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/registry-evidence.Aj1GMz/trace.ts packages/cli/src/json-cli.test.ts tests/agent-surface.test.ts --test-name-pattern "registry get"
+bun test v1.4.4 (38afee6c8)
+
+tests/agent-surface.test.ts:
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "scope-fixture" "--scope=project" "--repo=10dbfd9b-4411-406c-98db-347fcd02a476" "--json"
+HTTP GET /api/pipelines/scope-fixture?repo=10dbfd9b-4411-406c-98db-347fcd02a476 -> 200
+stdout: {"data":{"id":"scope-fixture","source":"project","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-agent-surface-6qKPR5/project/.arise/pipelines/scope-fixture.yaml","value":{"id":"scope-fixture","description":"","guardrails":[],"deliver":[],"steps":[{"id":"record","uses":"facts.set","with":{"values":{"scope":"project"}},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-agent-surface-6qKPR5/project/.arise/pipelines/scope-fixture.yaml":"steps:\n  - id: record\n    uses: facts.set\n    with:\n      values:\n        scope: project\nid: scope-fixture\n"},"doc":{"steps":[{"id":"record","uses":"facts.set","with":{"values":{"scope":"project"}}}],"id":"scope-fixture"}}}
+stderr: (empty)
+CLI exit code: 0
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "scope-fixture" "--scope=user" "--json"
+HTTP GET /api/pipelines/scope-fixture -> 200
+stdout: {"data":{"id":"scope-fixture","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-agent-surface-6qKPR5/home/pipelines/scope-fixture.yaml","value":{"id":"scope-fixture","description":"","guardrails":[],"deliver":[],"steps":[{"id":"record","uses":"facts.set","with":{"values":{"scope":"user"}},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-agent-surface-6qKPR5/home/pipelines/scope-fixture.yaml":"steps:\n  - id: record\n    uses: facts.set\n    with:\n      values:\n        scope: user\nid: scope-fixture\n"},"doc":{"steps":[{"id":"record","uses":"facts.set","with":{"values":{"scope":"user"}}}],"id":"scope-fixture"}}}
+stderr: (empty)
+CLI exit code: 0
+
+packages/cli/src/json-cli.test.ts:
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--scope=invalid" "--json"
+stdout: {"error":{"code":"INVALID_ARGUMENT","message":"Scope must be user or project"}}
+stderr: (empty)
+CLI exit code: 1
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--scope=project" "--json"
+stdout: {"error":{"code":"INVALID_ARGUMENT","message":"Project scope requires --repo"}}
+stderr: (empty)
+CLI exit code: 1
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--scope=user" "--repo=fixture-repo" "--json"
+stdout: {"error":{"code":"INVALID_ARGUMENT","message":"User scope cannot include --repo"}}
+stderr: (empty)
+CLI exit code: 1
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--system" "--json"
+stdout: {"error":{"code":"INVALID_ARGUMENT","message":"--system is not supported by the registry GET contract"}}
+stderr: (empty)
+CLI exit code: 1
+
+ 5 pass
+ 33 filtered out
+ 0 fail
+ 14 expect() calls
+Ran 5 tests across 2 files. [1120.00ms]
+
+Test runner exit code: 0

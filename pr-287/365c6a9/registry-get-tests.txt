@@ -1,0 +1,9 @@
+$ bun test packages/cli/src/json-cli.test.ts tests/agent-surface.test.ts tests/agent-cli-parity.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 43 pass
+ 0 fail
+ 338 expect() calls
+Ran 43 tests across 3 files. [7.90s]
+
+Exit code: 0

@@ -1,0 +1,142 @@
+$ bun test --preload /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/registry-evidence.Aj1GMz/trace.ts packages/cli/src/json-cli.test.ts --test-name-pattern "registry get rejects"
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--scope=invalid" "--json"
+HTTP GET /api/pipelines/nightly -> 200
+stdout: {"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+CLI exit code: 0
+116 |   [["--scope=user", "--repo=fixture-repo"], /cannot include --repo/],
+117 |   [["--system"], /--system is not supported/],
+118 | ] as const)("registry get rejects %j before requesting the daemon", async (flags, message) => {
+119 |   const before = calls.length;
+120 |   const result = await run(["registry", "get", "pipelines", "nightly", ...flags, "--json"]);
+121 |   expect({ ...result, stdout: JSON.parse(result.stdout), requests: calls.slice(before) }).toEqual({
+                                                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -1,9 +1,16 @@
+  {
+-   "exitCode": 1,
+-   "requests": [],
++   "exitCode": 0,
++   "requests": [
++     {
++       "body": undefined,
++       "method": "GET",
++       "path": "/api/pipelines/nightly",
++     },
++   ],
+    "stderr": "",
+    "stdout": {
+-     "error": {
+-       "code": "INVALID_ARGUMENT",
+-       "message": StringMatching /user.*project/,
++     "data": {
++       "id": "full-untruncated-quest-id",
++       "items": [],
++       "ok": true,
+      },
+
+- Expected  - 5
++ Received  + 12
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/json-cli.test.ts:121:91)
+(fail) registry get rejects ["--scope=invalid"] before requesting the daemon [141.68ms]
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--scope=project" "--json"
+HTTP GET /api/pipelines/nightly -> 200
+stdout: {"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+CLI exit code: 0
+116 |   [["--scope=user", "--repo=fixture-repo"], /cannot include --repo/],
+117 |   [["--system"], /--system is not supported/],
+118 | ] as const)("registry get rejects %j before requesting the daemon", async (flags, message) => {
+119 |   const before = calls.length;
+120 |   const result = await run(["registry", "get", "pipelines", "nightly", ...flags, "--json"]);
+121 |   expect({ ...result, stdout: JSON.parse(result.stdout), requests: calls.slice(before) }).toEqual({
+                                                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -1,9 +1,16 @@
+  {
+-   "exitCode": 1,
+-   "requests": [],
++   "exitCode": 0,
++   "requests": [
++     {
++       "body": undefined,
++       "method": "GET",
++       "path": "/api/pipelines/nightly",
++     },
++   ],
+    "stderr": "",
+    "stdout": {
+-     "error": {
+-       "code": "INVALID_ARGUMENT",
+-       "message": StringMatching /requires --repo/,
++     "data": {
++       "id": "full-untruncated-quest-id",
++       "items": [],
++       "ok": true,
+      },
+
+- Expected  - 5
++ Received  + 12
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/json-cli.test.ts:121:91)
+(fail) registry get rejects ["--scope=project"] before requesting the daemon [31.84ms]
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--scope=user" "--repo=fixture-repo" "--json"
+HTTP GET /api/pipelines/nightly?repo=fixture-repo -> 200
+stdout: {"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+CLI exit code: 0
+116 |   [["--scope=user", "--repo=fixture-repo"], /cannot include --repo/],
+117 |   [["--system"], /--system is not supported/],
+118 | ] as const)("registry get rejects %j before requesting the daemon", async (flags, message) => {
+119 |   const before = calls.length;
+120 |   const result = await run(["registry", "get", "pipelines", "nightly", ...flags, "--json"]);
+121 |   expect({ ...result, stdout: JSON.parse(result.stdout), requests: calls.slice(before) }).toEqual({
+                                                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -1,9 +1,16 @@
+  {
+-   "exitCode": 1,
+-   "requests": [],
++   "exitCode": 0,
++   "requests": [
++     {
++       "body": undefined,
++       "method": "GET",
++       "path": "/api/pipelines/nightly",
++     },
++   ],
+    "stderr": "",
+    "stdout": {
+-     "error": {
+-       "code": "INVALID_ARGUMENT",
+-       "message": StringMatching /cannot include --repo/,
++     "data": {
++       "id": "full-untruncated-quest-id",
++       "items": [],
++       "ok": true,
+      },
+
+- Expected  - 5
++ Received  + 12
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/json-cli.test.ts:121:91)
+(fail) registry get rejects ["--scope=user","--repo=fixture-repo"] before requesting the daemon [30.47ms]
+$ "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_fix-registry-get-scope-a77616b7/packages/cli/src/main.ts" "registry" "get" "pipelines" "nightly" "--system" "--json"
+stdout: {"error":{"code":"INVALID_ARGUMENT","message":"--system is not supported by the registry GET contract"}}
+stderr: (empty)
+CLI exit code: 1
+
+ 1 pass
+ 25 filtered out
+ 3 fail
+ 4 expect() calls
+Ran 4 tests across 1 file. [376.00ms]
+
+Test runner exit code: 1

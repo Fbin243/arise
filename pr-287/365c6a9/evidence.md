@@ -1,0 +1,4 @@
+- `bun test` (CLI JSON, agent surface, CLI parity): 43 passed, including `--repo` without `--scope`; [test transcript](registry-get-tests.txt).
+- `bun test --test-name-pattern "registry get"`: [before](registry-get-before.txt), 3 invalid combinations sent GETs and exited 0; [after](registry-get-after.txt), 5 passed, including both real HTTP lookups.
+- `bun run check:fast`: lint, formatting, typecheck, and 263 smoke tests passed; [transcript](check-fast.txt).
+- `bun run forbidden-paths`: passed; [transcript](forbidden-paths.txt).
