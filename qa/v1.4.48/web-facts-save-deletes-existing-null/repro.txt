@@ -1,0 +1,40 @@
+Arise v1.4.48. Created three lab-ok quests via POST /api/requests with facts {"qa.null":null}. In each Dashboard Facts form, changed items only and preserved the qa.null line; then saved.
++zsh:1> id=a9bf334a-d52c-4ebc-bb8d-8d27c3e6d0dd
++zsh:1> bin/lab-api GET /api/quests/a9bf334a-d52c-4ebc-bb8d-8d27c3e6d0dd
++zsh:1> jq '{id,items:.facts.items,nullKeyPresent:(.facts|has("qa.null")),events:[.events[]|select(.kind=="facts_edit")|.detail]}'
+{
+  "id": "a9bf334a-d52c-4ebc-bb8d-8d27c3e6d0dd",
+  "items": 25,
+  "nullKeyPresent": false,
+  "events": [
+    "items, -qa.null"
+  ]
+}
++zsh:1> printf 'exit=%d\n' 0
+exit=0
++zsh:1> id=eb79dfba-f560-470c-97d4-d003fd5c88a7
++zsh:1> bin/lab-api GET /api/quests/eb79dfba-f560-470c-97d4-d003fd5c88a7
++zsh:1> jq '{id,items:.facts.items,nullKeyPresent:(.facts|has("qa.null")),events:[.events[]|select(.kind=="facts_edit")|.detail]}'
+{
+  "id": "eb79dfba-f560-470c-97d4-d003fd5c88a7",
+  "items": 26,
+  "nullKeyPresent": false,
+  "events": [
+    "items, -qa.null"
+  ]
+}
++zsh:1> printf 'exit=%d\n' 0
+exit=0
++zsh:1> id=f1f05ad8-abb8-4abe-bd4e-d6589e3bd765
++zsh:1> bin/lab-api GET /api/quests/f1f05ad8-abb8-4abe-bd4e-d6589e3bd765
++zsh:1> jq '{id,items:.facts.items,nullKeyPresent:(.facts|has("qa.null")),events:[.events[]|select(.kind=="facts_edit")|.detail]}'
+{
+  "id": "f1f05ad8-abb8-4abe-bd4e-d6589e3bd765",
+  "items": 27,
+  "nullKeyPresent": false,
+  "events": [
+    "items, -qa.null"
+  ]
+}
++zsh:1> printf 'exit=%d\n' 0
+exit=0
