@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { existsSync, fsyncSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, fsyncSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { homedir } from "node:os";
-import { Store } from "@arise/core";
+import { acquireFileMutex, Store } from "@arise/core";
 import { acquireHomeLock, homeLockPath, processLockDeps } from "../boot/home-lock.js";
 import { createSnapshot, restoreSnapshot, snapshotDir } from "./backup.js";
 import { journalDir } from "./journal.js";
@@ -105,11 +105,11 @@ describe("offline pre-commit recovery", () => {
     expect(sim.state.spawned).toEqual([]);
   });
 
-  test("orphan transaction gates remain an explicit blocker and are never check-then-unlinked", async () => {
+  test("unverifiable transaction gates are preserved even during explicit recovery", async () => {
     const sim = fixture();
     const gate = `${transactionLockPath(sim.home)}.gate`;
-    const evidence = JSON.stringify({ pid: 2 ** 22 + 12345, startId: "dead", token: randomUUID(), operation: sim.plan.id });
-    writeFileSync(gate, evidence);
+    const evidence = JSON.stringify({ pid: 2 ** 22 + 12345, startId: "", token: randomUUID(), operation: sim.plan.id });
+    writeFileSync(gate, evidence, { mode: 0o600 });
     const nonce = sim.plan.nonce;
     await expect(recoverUpgrade(sim.plan, sim.ports)).rejects.toThrow();
     expect(() => acquireTransaction(sim.plan)).toThrow();
@@ -273,11 +273,40 @@ test("internal recovery entry requires explicit home and a fixed operation id, n
 test("explicit recovery preserves live and unverifiable acquisition/transaction locks", () => {
   const sim = fixture();
   const guard = `${homeLockPath(sim.home)}.guard`;
-  writeFileSync(guard, JSON.stringify({ pid: process.pid, startId: processLockDeps.startId(process.pid) }));
+  const live = JSON.stringify({ pid: process.pid, startId: processLockDeps.startId(process.pid) });
+  writeFileSync(guard, live);
   expect(() => recoverHomeAcquisition(sim.home)).toThrow();
+  expect(readFileSync(guard, "utf8")).toBe(live);
+  const uncertain = JSON.stringify({ pid: process.pid, startId: "Sat Dec  5 00:20:41 2026" });
+  writeFileSync(guard, uncertain);
+  expect(() => recoverHomeAcquisition(sim.home)).toThrow("owner is live or cannot be identified");
+  expect(readFileSync(guard, "utf8")).toBe(uncertain);
+  writeFileSync(guard, "unknown evidence");
+  expect(() => recoverHomeAcquisition(sim.home)).toThrow("cannot verify ownership of the home acquisition guard");
+  expect(readFileSync(guard, "utf8")).toBe("unknown evidence");
   const lock = transactionLockPath(sim.home);
   writeFileSync(lock, "unknown evidence");
   expect(() => recoverStaleTransaction(lock, sim.plan.id)).toThrow();
   expect(readFileSync(lock, "utf8")).toBe("unknown evidence");
   expect(() => recoverStaleTransaction(join(sim.home, "config.yaml"), sim.plan.id)).toThrow("unexpected");
+});
+
+test("explicit recovery and daemon startup serialize stale guard removal on the same mutex", () => {
+  const sim = fixture();
+  stale(sim);
+  const guard = `${homeLockPath(sim.home)}.guard`;
+  const evidence = readFileSync(guard, "utf8");
+  const mutex = join(realpathSync(dirname(guard)), `${basename(guard)}.sqlite`);
+  const release = acquireFileMutex(mutex);
+  try {
+    expect(() => recoverHomeAcquisition(sim.home)).toThrow("already held");
+    expect(acquireHomeLock(sim.home, process.pid)).toMatchObject({ ok: false, guard, conflict: { kind: "stale" } });
+    expect(readFileSync(guard, "utf8")).toBe(evidence);
+    expect(existsSync(homeLockPath(sim.home))).toBe(false);
+  } finally {
+    release();
+  }
+  expect(recoverHomeAcquisition(sim.home)).toBe(true);
+  expect(recoverHomeAcquisition(sim.home)).toBe(false);
+  expect(existsSync(guard)).toBe(false);
 });

@@ -251,12 +251,25 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
   mkdirSync(home, { recursive: true, mode: 0o700 });
   await awaitUpgradeLaunch(home, vars);
   const lock = await acquireHomeLockWithin(home, process.pid, 5000);
-  if (!lock.ok) throw new Error(`another arise daemon (pid ${String(lock.holder.pid)}) already owns ${home}`);
+  if (!lock.ok) throw startupLockError(home, lock);
   try {
     return await startOwned(vars, lock, resolveUpgradeBoot(home, vars));
   } catch (error) {
     lock.release();
     throw error;
+  }
+}
+
+function startupLockError(home: string, lock: Extract<Acquired, { ok: false }>): Error {
+  if ("holder" in lock) return new Error(`another arise daemon (pid ${String(lock.holder.pid)}) already owns ${home}`);
+  const { guard, conflict } = lock;
+  switch (conflict.kind) {
+    case "live":
+      return new Error(`another arise daemon (pid ${String(conflict.pid)}) holds the startup guard ${guard}`);
+    case "unverifiable":
+      return new Error(`cannot verify ownership of the daemon startup guard ${guard}`);
+    case "stale":
+      return new Error(`could not safely recover the stale daemon startup guard ${guard}`, { cause: conflict.cause });
   }
 }
 
