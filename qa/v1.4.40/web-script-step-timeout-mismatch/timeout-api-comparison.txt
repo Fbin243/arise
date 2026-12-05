@@ -1,0 +1,14 @@
+Arise 1.4.40 — dashboard script step timeout mismatch
+$ bin/lab-api GET /api/pipelines/qa-timeout -w " HTTP %{http_code}\\n"
+Response: {"id":"qa-timeout","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-175944-v1.4.40/home/pipelines/qa-timeout.yaml","value":{"id":"qa-timeout","description":"","guardrails":[],"deliver":[],"steps":[{"id":"slow-script","uses":"script","with":{"run":"lab-step.py","args":["sleep","100"],"timeout":"65s"},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-175944-v1.4.40/home/pipelines/qa-timeout.yaml":"steps:\n  - id: slow-script\n    uses: script\n    with:\n      run: lab-step.py\n      args:\n        - sleep\n        - \"100\"\n      timeout: 65s\nid: qa-timeout\n"},"doc":{"steps":[{"id":"slow-script","uses":"script","with":{"run":"lab-step.py","args":["sleep","100"],"timeout":"65s"}}],"id":"qa-timeout"}}
+HTTP 200
+lab-api exit: 0
+$ bin/lab-api GET /api/quests/87ce5fb3-5b87-407b-900f-9f1c8cb815f4 -w "\nHTTP %{http_code}\n"
+{"id":"87ce5fb3-5b87-407b-900f-9f1c8cb815f4","status":"needs_input","pipeline":"qa-timeout","steps":[{"id":"slow-script","status":"timeout","detail":"timed out after 65s","timeoutMin":90,"elapsedMs":65023}]}
+HTTP 200
+lab-api exit: 0
+$ bin/lab-api GET /api/quests/5da64ba0-67db-41ef-b832-d278bca2727b -w "\nHTTP %{http_code}\n"
+{"id":"5da64ba0-67db-41ef-b832-d278bca2727b","status":"needs_input","pipeline":"qa-timeout","steps":[{"id":"slow-script","status":"timeout","detail":"timed out after 65s","timeoutMin":90,"elapsedMs":65046}]}
+HTTP 200
+lab-api exit: 0
+Open each quest in the dashboard during execution and expand the slow-script step. Observed “running … of 90 min timeout” on both runs. The script runner enforced the configured 65 s each time.
