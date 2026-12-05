@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { AriseApi } from "./api.js";
 import { main, runCli } from "./main.js";
 
@@ -32,6 +33,34 @@ test("renders submit help from the required input option without running the com
   expect(help).toContain("arise quest submit --input - --json");
   expect(help).toContain("arise quest submit --input request.json --json");
   expect(json.stdout.toString()).toBe(`${JSON.stringify({ data: { help } })}\n`);
+});
+
+test.each([
+  [[], "USAGE arise "],
+  [["registry", "get"], "USAGE registry get [OPTIONS] <KIND> <ID>"],
+  [["quest", "timeline"], "USAGE arise quest timeline [OPTIONS] <ID>"],
+  [["quest", "submit"], "USAGE arise quest submit [OPTIONS] --input=<input>"],
+] as const)("dispatches and renders help in-process for %j", async (command, usage) => {
+  const processForHelp: { exit(code?: number): void } = process;
+  const exit = spyOn(processForHelp, "exit").mockImplementation(() => undefined);
+  const log = spyOn(console, "log").mockImplementation(() => undefined);
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    await runCli([...command, "-h"]);
+    const help = log.mock.calls.flat().join("\n");
+    expect(stripVTControlCharacters(help)).toContain(usage);
+    expect(log.mock.calls).toEqual([[help]]);
+
+    log.mockClear();
+    await runCli(["--json", ...command, "--help"]);
+    expect(log.mock.calls).toEqual([[JSON.stringify({ data: { help } })]]);
+    expect(exit.mock.calls).toEqual([[0], [0]]);
+    expect(error).not.toHaveBeenCalled();
+  } finally {
+    error.mockRestore();
+    log.mockRestore();
+    exit.mockRestore();
+  }
 });
 
 test("submits escaped submit as request text after pipeline flags", async () => {
