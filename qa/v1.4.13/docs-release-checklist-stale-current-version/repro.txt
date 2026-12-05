@@ -1,0 +1,24 @@
+Arise v1.4.13, released macOS arm64 lab. Working directory: lab root.
+
+$ grep -n -F "Latest published release:" source/docs/release-checklist.md
+7:Latest published release: `v1.0.0`. `v1.1.0` is prepared, not tagged or released, as the first signed bootstrap with public pin `arise-release-20261201T033543212Z`. Older empty-trust binaries require explicit direct installation through an independently authenticated channel; they cannot automatically authenticate this bootstrap.
+exit=0
+
+$ grep -n -F "Latest published release:" source/docs/release-checklist.md
+7:Latest published release: `v1.0.0`. `v1.1.0` is prepared, not tagged or released, as the first signed bootstrap with public pin `arise-release-20261201T033543212Z`. Older empty-trust binaries require explicit direct installation through an independently authenticated channel; they cannot automatically authenticate this bootstrap.
+exit=0
+
+$ bin/arise-lab version --json
+{"data":{"version":"1.4.13","summary":"arise 1.4.13 (api 1, config 1)"}}
+exit=0
+
+$ grep -n -F "## [1.4.13]" source/CHANGELOG.md
+7:## [1.4.13] - 2026-12-05
+exit=0
+
+$ jq "{tag,version}" lab.json
+{
+  "tag": "v1.4.13",
+  "version": "1.4.13"
+}
+exit=0
