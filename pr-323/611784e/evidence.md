@@ -1,0 +1,4 @@
+- `gh run view 47514515151 --repo Fbin243/arise --log-failed`: 1 failure, Facts CLI stderr was empty after the subprocess limit (`ci-failed-47514515151.txt`).
+- `bun test --isolate --ci --coverage` for `packages/server/src/app/recovery.test.ts`: 17 passed (`ci-recovery-tests.txt`).
+- `bun run check:fast` and `bun run forbidden-paths`: 263 smoke tests passed; tracked paths clean (`ci-local-checks.txt`).
+- `bun run build` and `bun run --filter @arise/dashboard test:browser`: build passed; 19 Chromium tests passed (`ci-dashboard.txt`). This CI fix changes no visible UI.
