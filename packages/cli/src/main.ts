@@ -75,7 +75,7 @@ function parseLabels(text: string | undefined): Record<string, string> {
 }
 
 function selectedQuestCommand(prompt: string, rawArgs: string[]): SubCommandsDef[string] | undefined {
-  if (rawArgs[0] === "--") return;
+  if (rawArgs[0] !== prompt && rawArgs.includes("--")) return;
   return questDispatchCommands(client)[prompt];
 }
 
