@@ -1,0 +1,4 @@
+- `bun test packages/server/src/app/watch.test.ts` — before: 15 passed, both invalid TTL cases returned 200 instead of 400; after: all 17 passed. Logs: `watch-resume-before.txt`, `watch-resume-after.txt`.
+- `bun test --ci --preload … json-cli.test.ts` with a six-second terminal child delay — before: 16 passed, `repo add` exited 137; after: 17 passed. The isolated CLI and watch coverage run also passed all 34 tests. Logs: `repo-add-before.txt`, `repo-add-after.txt`.
+- `bun run check:fast` — passed, including 263 smoke tests. Log: `check-fast.txt`.
+- `bun run forbidden-paths` — passed. Log: `forbidden-paths.txt`.

@@ -1,0 +1,19 @@
+$ bun test --ci --preload /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-276-delay-pty.js ./packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 17 pass
+ 0 fail
+ 80 expect() calls
+Ran 17 tests across 1 file. [7.02s]
+
+Exit code: 0
+
+$ bun test --isolate --ci --coverage --coverage-reporter=lcov --coverage-dir /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-276-coverage.1Cc11O ./packages/cli/src/json-cli.test.ts ./packages/server/src/app/watch.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 34 pass
+ 0 fail
+ 160 expect() calls
+Ran 34 tests across 2 files. [1.65s]
+
+Exit code: 0

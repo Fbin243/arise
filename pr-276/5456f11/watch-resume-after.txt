@@ -1,0 +1,9 @@
+$ bun test packages/server/src/app/watch.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 17 pass
+ 0 fail
+ 80 expect() calls
+Ran 17 tests across 1 file. [989.00ms]
+
+Exit code: 0

@@ -1,0 +1,48 @@
+Controlled delay preloader (/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-276-delay-pty.js):
+Bun.spawn = new Proxy(Bun.spawn, {
+  apply(spawn, receiver, args) {
+    const child = Reflect.apply(spawn, receiver, args);
+    if (args[1]?.terminal && args[0]?.includes("./fixture-repo")) {
+      child.kill("SIGSTOP");
+      const resume = setTimeout(() => child.kill("SIGCONT"), 6_000);
+      child.exited.finally(() => clearTimeout(resume));
+    }
+    return child;
+  },
+});
+
+$ bun test --ci --preload /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-276-delay-pty.js ./packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+85 |       },
+86 |     },
+87 |   });
+88 |   try {
+89 |     const [exitCode] = await Promise.all([child.exited, drained]);
+90 |     expect({ exitCode, output: output.replaceAll("\r\n", "\n") }).toEqual({
+                                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "exitCode": 0,
+-   "output": 
+- "registered fixture-repo
+- "
+- ,
++   "exitCode": 137,
++   "output": "",
+  }
+
+- Expected  - 5
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_watch-resume-ttl-fix-6aaa8a24/packages/cli/src/json-cli.test.ts:90:67)
+(fail) repo add registers a resolved path without prompting or printing terminal errors [5017.13ms]
+
+ 16 pass
+ 1 fail
+ 79 expect() calls
+Ran 17 tests across 1 file. [5.91s]
+
+Exit code: 1
