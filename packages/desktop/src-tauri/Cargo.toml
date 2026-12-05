@@ -1,6 +1,6 @@
 [package]
 name = "arise-desktop"
-version = "1.4.47"
+version = "1.4.48"
 description = "Arise desktop shell"
 license = "Apache-2.0"
 edition = "2021"

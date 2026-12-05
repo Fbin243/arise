@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.48] - 2026-12-05
+
+### Changed
+
+- fix(ci): repair main (f2c509f) (#323)
+
 ## [1.4.47] - 2026-12-05
 
 ### Changed
