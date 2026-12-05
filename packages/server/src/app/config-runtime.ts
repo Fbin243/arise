@@ -207,8 +207,12 @@ export class ConfigRuntime {
     return rt;
   }
 
+  findRepoByRef(ref: string): RepoRuntime | undefined {
+    return [...this.repos.values()].find((r) => r.id === ref || r.name === ref || r.path === ref);
+  }
+
   repoByRef(ref: string): RepoRuntime {
-    const hit = [...this.repos.values()].find((r) => r.id === ref || r.name === ref || r.path === ref);
+    const hit = this.findRepoByRef(ref);
     if (!hit) throw new Error(`unknown repo ${ref}`);
     return hit;
   }

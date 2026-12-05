@@ -15,6 +15,10 @@ function names(s: ReturnType<typeof setup>): string[] {
   return s.engine.store.events.bus(["request.received", "quest.routed", "request.rejected"], 0).map((e) => e.name);
 }
 
+function postJson(s: ReturnType<typeof setup>, path: string, body: unknown) {
+  return s.app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+}
+
 async function runQuestCli(s: ReturnType<typeof setup>, flags: readonly string[]): Promise<string> {
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: s.rawApp.fetch });
   try {
@@ -202,8 +206,7 @@ describe("request ingress", () => {
 });
 
 describe("request ingress over http", () => {
-  const post = (s: ReturnType<typeof setup>, body: unknown) =>
-    s.app.request("/api/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const post = (s: ReturnType<typeof setup>, body: unknown) => postJson(s, "/api/requests", body);
 
   it("answers 201 with the id and route, 200 for a redelivery and 422 with suggestions for a rejection", async () => {
     const s = setup({}, undefined, config("  - { match: { source: http }, pipeline: chat }\n  - else: reject\n"));
@@ -229,6 +232,49 @@ describe("request ingress over http", () => {
       body: JSON.stringify({ prompt: "x", pipeline: "chat" }),
     });
     expect(legacy.status).toBe(404);
+  });
+
+  it.each(["/api/requests", "/api/routes/test"])("returns 404 for an unknown managed repo on %s without side effects", async (path) => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const repos = s.engine.store.repos.all();
+    const response = await postJson(s, path, { text: "hi", source: "http", pipeline: "chat", repo: "qa-does-not-exist" });
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 404,
+      body: { error: "unknown repo qa-does-not-exist" },
+    });
+    expect(s.engine.store.repos.all()).toEqual(repos);
+    expect(s.engine.store.quests.all()).toHaveLength(0);
+    expect(names(s)).toEqual([]);
+  });
+
+  it.each(["id", "name", "path"] as const)("previews and submits a request using the managed repo %s", async (field) => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const input = { text: "hi", source: "http", pipeline: "chat", repo: s.rt[field] };
+    const route = { by: "explicit", rule: "chat" };
+    const preview = await postJson(s, "/api/routes/test", input);
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({ ok: true, pipeline: "chat", route });
+    expect(s.engine.store.quests.all()).toHaveLength(0);
+    expect(names(s)).toEqual([]);
+
+    const submitted = await post(s, input);
+    expect(submitted.status).toBe(201);
+    const body = (await submitted.json()) as { id: string };
+    expect(s.engine.store.quests.must(body.id)).toMatchObject({ repo_id: s.rt.id, pipeline: "chat" });
+  });
+
+  it("replays an accepted key before looking up an unknown managed repo", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const input = { text: "hi", source: "http", pipeline: "chat", key: "replay", repo: s.rt.id };
+    const original = await post(s, input);
+    expect(original.status).toBe(201);
+    const repos = s.engine.store.repos.all();
+    const replay = await post(s, { ...input, repo: "qa-does-not-exist" });
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(await original.json());
+    expect(s.engine.store.repos.all()).toEqual(repos);
+    expect(s.engine.store.quests.all()).toHaveLength(1);
+    expect(names(s)).toEqual(["request.received", "quest.routed"]);
   });
 });
 
@@ -278,8 +324,7 @@ describe("quest CLI planning flags", () => {
 });
 
 describe("route dry run", () => {
-  const test = (s: ReturnType<typeof setup>, body: unknown) =>
-    s.app.request("/api/routes/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const test = (s: ReturnType<typeof setup>, body: unknown) => postJson(s, "/api/routes/test", body);
 
   it("resolves like a real request without creating a quest, events or metrics", async () => {
     const s = setup(
