@@ -1,0 +1,30 @@
+$ bun test ./scripts/test-phases.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/test-phases.test.ts:
+52 |     for (const [phase, sources] of [[benchmark], subprocess, [regular]].entries()) {
+53 |       for (const source of sources) {
+54 |         expect(
+55 |           reports.flatMap((report, index) => (report.includes(source) ? [index] : [])),
+56 |           source,
+57 |         ).toEqual([phase]);
+               ^
+error: tests/agent-cli-parity-fixture.ts
+
+  [
+-   1,
++   2,
+  ]
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_replay-route-diagnostics-e97abead/scripts/test-phases.test.ts:57:11)
+(fail) benchmark and subprocess suites stay out of the parallel phase and contribute coverage [524.11ms]
+
+ 0 pass
+ 1 fail
+ 28 expect() calls
+Ran 1 test across 1 file. [548.00ms]
+
+Exit code: 1
