@@ -1,0 +1,14 @@
+Arise v1.4.33. Dashboard /#/quests. Open Health checks while the board shows NEED YOU 3.
+Relevant fields only.
+$ bin/lab-api GET /api/quests
+exit: 0
+[{"title": "Lab lab-fail #7", "status": "needs_input"}, {"title": "Lab lab-approval #4", "status": "awaiting_approval"}, {"title": "Lab lab-fail #2", "status": "needs_input"}]
+$ bin/lab-api POST /api/health/doctor/scan
+exit: 0
+{"ok": true, "doctor": "warn"}
+$ bin/lab-api GET /api/health/doctor
+exit: 0
+[{"id": "waiting", "label": "Quests waiting for you", "status": "ok", "detail": "none"}]
+$ bin/lab-api GET /api/health/doctor
+exit: 0
+[{"id": "waiting", "label": "Quests waiting for you", "status": "ok", "detail": "none"}]
