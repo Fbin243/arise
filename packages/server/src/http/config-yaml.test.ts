@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,19 +10,21 @@ import { HttpError } from "../app/registry-store.js";
 import { ModuleHost } from "../app/module-host.js";
 import { opsRoutes } from "./routes-ops.js";
 
+const projectWithDisabledPack = "configVersion: 1\npacks:\n  fixture/disabled: { enabled: false }\n";
+const projectRawReplacement = "# Project replacement\nlimits: { maxConcurrent: 2 }\n";
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-function setup() {
+function setup(projectYaml = "configVersion: 1\n") {
   const dir = mkdtempSync(join(tmpdir(), "arise-config-yaml-"));
   const home = join(dir, "home");
   const repo = join(dir, "project");
   mkdirSync(home, { recursive: true });
   mkdirSync(join(repo, ".arise"), { recursive: true });
   writeFileSync(join(home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
-  writeFileSync(join(repo, ".arise/config.yaml"), "configVersion: 1\n");
+  writeFileSync(join(repo, ".arise/config.yaml"), projectYaml);
   const fake = makeFakePorts();
   const engine = new QuestService({
     home,
@@ -38,6 +40,7 @@ function setup() {
     rmSync(dir, { recursive: true, force: true });
   });
   const rt = engine.config.registerRepo(repo);
+  const onChange = mock(() => undefined);
   const app = new Hono()
     .onError(
       (error) =>
@@ -49,7 +52,7 @@ function setup() {
           { status: error instanceof HttpError ? error.status : 500 },
         ),
     )
-    .route("/", opsRoutes({ engine }));
+    .route("/", opsRoutes({ engine, onChange }));
   const call = async (method: string, path: string, body?: unknown) => {
     const res = await app.request(path, {
       method,
@@ -58,8 +61,52 @@ function setup() {
     });
     return { status: res.status, data: await res.json() };
   };
-  return { home, repo, rt, call };
+  return { home, repo, rt, call, onChange };
 }
+
+test("rejects a mixed project config update without touching the file or notifying about a change", async () => {
+  const ctx = setup(projectWithDisabledPack);
+  const result = await ctx.call("PUT", `/config?scope=project&repo=${ctx.rt.id}`, {
+    raw: projectRawReplacement,
+    value: { limits: { maxConcurrent: 3 } },
+  });
+
+  expect(result.status).toBe(400);
+  expect(result.data).toEqual({ error: "Provide exactly one of raw or value" });
+  expect(readFileSync(join(ctx.repo, ".arise/config.yaml"))).toEqual(Buffer.from(projectWithDisabledPack));
+  expect(ctx.onChange).not.toHaveBeenCalled();
+});
+
+test("requires exactly one update form for user config even when a supplied field is invalid", async () => {
+  const ctx = setup();
+  const path = "/config?scope=user";
+  const configFile = join(ctx.home, "config.yaml");
+  const before = readFileSync(configFile);
+
+  for (const body of [{ raw: "model: test/new\n", value: null }, { raw: null, value: { model: "test/new" } }, {}]) {
+    const result = await ctx.call("PUT", path, body);
+    expect(result.status).toBe(400);
+    expect(result.data).toEqual({ error: "Provide exactly one of raw or value" });
+  }
+  expect(readFileSync(configFile)).toEqual(before);
+  expect(ctx.onChange).not.toHaveBeenCalled();
+});
+
+test("preserves disabled project packs on value-only updates and replaces exact YAML on raw-only updates", async () => {
+  const ctx = setup(projectWithDisabledPack);
+  const path = `/config?scope=project&repo=${ctx.rt.id}`;
+
+  expect((await ctx.call("PUT", path, { value: { limits: { maxConcurrent: 3 } } })).status).toBe(200);
+  expect((await ctx.call("GET", path)).data).toMatchObject({
+    value: { limits: { maxConcurrent: 3 }, packs: { "fixture/disabled": { enabled: false } } },
+  });
+  expect(ctx.rt.config.limits.maxConcurrent).toBe(3);
+
+  expect((await ctx.call("PUT", path, { raw: projectRawReplacement })).status).toBe(200);
+  expect(readFileSync(join(ctx.repo, ".arise/config.yaml"))).toEqual(Buffer.from(projectRawReplacement));
+  expect(ctx.rt.config.limits.maxConcurrent).toBe(2);
+  expect(ctx.onChange).toHaveBeenCalledTimes(2);
+});
 
 test("edits exact scoped YAML without rewriting comments, formatting or pack settings", async () => {
   const ctx = setup();
