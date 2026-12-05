@@ -366,18 +366,30 @@ function logHistory() {
 test("resuming the filtered log tail catches up in order across repeated pauses", async () => {
   const history = logHistory();
   history.emit("snapshot");
-  const { container } = await render(<LogsPage />, async (input) => history.snapshot(String(input)));
+  const pending = Promise.withResolvers<void>();
+  const { container, client } = await render(<LogsPage />, async (input) => {
+    if (new URL(String(input)).searchParams.get("level") === "warn") await pending.promise;
+    return history.snapshot(String(input));
+  });
+  const oldSource = Source.instances[0];
   const level = required<HTMLButtonElement>(container, '[role="combobox"][aria-label="Min level"]');
   await act(async () => level.click());
   await act(async () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent?.endsWith("warn"))?.click());
-  await act(async () => { await Bun.sleep(20); });
+  const toggle = async (value: string) => act(async () => required<HTMLInputElement>(container, `input[value="${value}"]`).click());
+  expect(client.getQueryState(["logs", "warn"])?.fetchStatus).toBe("fetching");
+  await toggle("paused");
+  oldSource?.send("log", JSON.stringify({ id: "stale", ts: 100, level: "info", msg: "obsolete callback", fields: {} }));
+  await flush();
+  expect(required(container, '[role="log"]').textContent).not.toContain("obsolete callback");
+  expect(oldSource?.closed).toBe(true);
+  await act(async () => { pending.resolve(); await Bun.sleep(20); });
+  await toggle("live");
   expect(level.textContent).toContain("warn");
   const search = required<HTMLInputElement>(container, 'input[aria-label="Search logs"]');
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(search, "quest-208");
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const toggle = async (value: string) => act(async () => required<HTMLInputElement>(container, `input[value="${value}"]`).click());
   const rows = () => [...container.querySelectorAll('[role="log"] [data-nav-item]')].map((row) => row.children[2]?.firstChild?.textContent);
   await act(async () => history.emit("before pause"));
   const firstSource = Source.instances.at(-1);

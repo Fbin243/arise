@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
 export const LEVELS = ["trace", "debug", "info", "warn", "error", "fatal"] as const;
@@ -27,20 +27,64 @@ function logFile(path: string): LogFile | undefined {
   return { path, key: `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`, size: Number(stat.size) };
 }
 
+const READ_CHUNK = 64 * 1024;
+
+function readChunk(fd: number, start: number, length: number): Buffer {
+  const bytes = Buffer.allocUnsafe(length);
+  let filled = 0;
+  while (filled < length) {
+    const count = readSync(fd, bytes, { offset: filled, length: length - filled, position: start + filled });
+    if (count === 0) throw new Error("Unexpected end of log file");
+    filled += count;
+  }
+  return bytes;
+}
+
+function decodeLine(prefix: Buffer, fragments: Buffer[]): string {
+  if (fragments.length === 0) return prefix.toString("utf8");
+  fragments.push(prefix);
+  const line = Buffer.concat(fragments.reverse()).toString("utf8");
+  fragments.length = 0;
+  return line;
+}
+
+function* backwardLines(fd: number, size: number, offset: number) {
+  const fragments: Buffer[] = [];
+  let lineEnd = size;
+  for (let end = size; end > offset; ) {
+    const start = Math.max(offset, end - READ_CHUNK);
+    const chunk = readChunk(fd, start, end - start);
+    let stop = chunk.length;
+    while (stop > 0) {
+      const newline = chunk.lastIndexOf(10, stop - 1);
+      if (newline === -1) break;
+      const lineStart = start + newline + 1;
+      if (lineStart < lineEnd) {
+        yield { line: decodeLine(chunk.subarray(newline + 1, stop), fragments), end: lineEnd };
+      }
+      lineEnd = lineStart;
+      stop = newline;
+    }
+    if (stop > 0) fragments.push(chunk.subarray(0, stop));
+    end = start;
+  }
+  if (lineEnd > offset) yield { line: decodeLine(Buffer.alloc(0), fragments), end: lineEnd };
+}
+
 function readTail(file: LogFile, offset: number, limit: number, minLevel: LevelName): PositionedLogEntry[] {
   if (offset === file.size) return [];
-  const bytes = readFileSync(file.path);
   const entries: PositionedLogEntry[] = [];
   const minRank = levelRank(minLevel);
-  let position = bytes.length;
-  while (position > offset && entries.length < limit) {
-    const end = bytes[position - 1] === 10 ? position - 1 : position;
-    const start = end === 0 ? 0 : bytes.lastIndexOf(10, end - 1) + 1;
-    const entry = normalizeLine(bytes.toString("utf8", start, end));
-    if (entry !== null && levelRank(entry.level) >= minRank) {
-      entries.push({ ...entry, id: `${file.key}:${position}` });
+  const fd = openSync(file.path, "r");
+  try {
+    for (const { line, end } of backwardLines(fd, file.size, offset)) {
+      const entry = normalizeLine(line);
+      if (entry === null || levelRank(entry.level) < minRank) continue;
+      entries.push({ ...entry, id: `${file.key}:${end}` });
+      if (entries.length === limit) break;
     }
-    position = start;
+  } finally {
+    closeSync(fd);
   }
   return entries;
 }

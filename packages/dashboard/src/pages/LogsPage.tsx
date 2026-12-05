@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { LogEntry, LogLevel, LogsView } from "../api";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
@@ -144,12 +144,18 @@ export function LogsPage() {
   const [level, setLevel] = useState<LogLevel>("info");
   const [live, setLive] = useState(true);
   const [text, setText] = useState("");
-  const query = useQuery({ queryKey: ["logs", level], queryFn: () => api.logs(level, 300, true), staleTime: "static", gcTime: 0 });
+  const query = useQuery({
+    queryKey: ["logs", level],
+    queryFn: async () => ({ level, snapshot: await api.logs(level, 300, true) }),
+    placeholderData: keepPreviousData,
+    staleTime: "static",
+    gcTime: 0,
+  });
   return (
     <PageLayout>
       <PageTitle
         title="Logs"
-        blurb={query.data?.path ?? undefined}
+        blurb={query.data?.snapshot.path ?? undefined}
         actions={
           <div className="flex flex-wrap gap-2">
             <FilterSelect label="Min level" value={level} options={LEVELS} onChange={setLevel} />
@@ -164,7 +170,8 @@ export function LogsPage() {
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
-        {query.data && <LogTail key={level} level={level} live={live} snapshot={query.data} text={text} setText={setText} />}
+        {query.data && <LogTail key={query.data.level} level={query.data.level} live={live && level === query.data.level}
+          snapshot={query.data.snapshot} text={text} setText={setText} />}
       </Reveal>
     </PageLayout>
   );
