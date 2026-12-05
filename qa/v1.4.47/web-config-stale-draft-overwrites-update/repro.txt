@@ -1,0 +1,30 @@
+Arise v1.4.47, Dashboard #/config, lab-repo (Project scope).
+
+1024x700: edit the dashboard draft to two lines: `# QA screenshot conflict, compact` and `limits: {maxConcurrent: 18}`. Do not save yet.
+$ printf '# QA screenshot disk edit, compact\nworkspace: {keep: false}\n' > data/lab-repo/.arise/config.yaml
+exit=0
+$ sleep 0.6
+exit=0
+$ bin/lab-api GET '/api/config?scope=project&repo=lab-repo' | jq -c '{raw,keep:.effective.workspace.keep,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA screenshot disk edit, compact\nworkspace: {keep: false}\n","keep":false,"max":5}
+exit=0
+Dashboard shows UPDATED, RELOAD, Unsaved changes, and enabled Save. With editor focused, press Control+S. No conflict prompt.
+$ bin/lab-api GET '/api/config?scope=project&repo=lab-repo' | jq -c '{raw,keep:.effective.workspace.keep,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA screenshot conflict, compact\nlimits: {maxConcurrent: 18}\n","keep":true,"max":18}
+exit=0
+
+1440x900: draft is `# QA screenshot conflict, desktop` and `limits: {maxConcurrent: 16}`.
+$ printf '# QA screenshot disk edit, desktop\nworkspace: {keep: false}\n' > data/lab-repo/.arise/config.yaml
+exit=0
+Wait for UPDATED, RELOAD, then click Save. No conflict prompt.
+$ bin/lab-api GET '/api/config?scope=project&repo=lab-repo' | jq -c '{raw,keep:.effective.workspace.keep,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA screenshot conflict, desktop\nlimits: {maxConcurrent: 16}\n","keep":true,"max":16}
+exit=0
+
+390x844: while `# QA race draft three` and `limits: {maxConcurrent: 7}` are in the editor:
+$ printf '# QA newer disk change three\nworkspace: {keep: true}\n' > data/lab-repo/.arise/config.yaml
+exit=0
+Wait for UPDATED, RELOAD. Open that prompt, press Escape to keep the draft, then click Save (enabled). There is no conflict prompt on Save.
+$ bin/lab-api GET '/api/config?scope=project&repo=lab-repo' | jq -c '{raw,keep:.effective.workspace.keep,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA race draft three\nlimits: {maxConcurrent: 7}\n","keep":false,"max":7}
+exit=0
