@@ -1,0 +1,4 @@
+- `bun test` targeted files: 2 expected failures before the fix; 113 passed after, including real Git worktree creation (`before-regression.txt`, `after-regressions.txt`).
+- `bun run check:fast` and `bun run forbidden-paths`: passed, including 263 smoke tests (`check-fast.txt`, `forbidden-paths.txt`).
+- Branch preview `api` and `cli repo add`: missing paths registered before; both commands exited 1 after, with the registry unchanged (`before-preview.txt`, `after-preview.txt`).
+- Branch preview dashboard Project selector: `before-1440x900-project-selector.png`, `after-1440x900-project-selector.png`, `before-390x844-project-selector.png`, `after-390x844-project-selector.png`.

@@ -1,0 +1,8 @@
+$ bun test packages/server/src/http/server.test.ts packages/server/src/http/repo-registration.test.ts packages/cli/src/json-cli.test.ts packages/builtins/src/git/repo.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 113 pass
+ 0 fail
+ 425 expect() calls
+Ran 113 tests across 4 files. [10.84s]
+Exit code: 0

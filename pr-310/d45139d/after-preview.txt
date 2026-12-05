@@ -1,0 +1,43 @@
+Working directory: /Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988
+$ git init -b main /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout
+stdout:
+Initialized empty Git repository in /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout/.git/
+stderr:
+Exit code: 0
+Working directory: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout
+$ git -c user.name=Test -c user.email=test@example.test commit --no-gpg-sign --allow-empty -m 'Initial preview commit'
+stdout:
+[main (root-commit) ed2afff] Initial preview commit
+stderr:
+Exit code: 0
+Working directory: /Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout"}'
+stdout:
+{"id":"4a299f88-bdd9-4883-afb6-34383b55ea29","name":"valid-checkout"}
+stderr:
+Exit code: 0
+Working directory: /Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/repos
+stdout:
+[{"id":"4a299f88-bdd9-4883-afb6-34383b55ea29","path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout","name":"valid-checkout"},{"id":"850362d6-33b4-4120-8567-fdbc73e0d930","path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/home/workspace","name":"workspace"}]
+stderr:
+Exit code: 0
+Working directory: /Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout/missing-api-checkout"}'
+stdout:
+{"error":"Repository path does not exist: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout/missing-api-checkout"}
+stderr:
+Exit code: 1
+Working directory: /Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli repo add /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout/missing-cli-checkout
+stdout:
+stderr:
+Repository path does not exist: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout/missing-cli-checkout
+Exit code: 1
+Working directory: /Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/repos
+stdout:
+[{"id":"4a299f88-bdd9-4883-afb6-34383b55ea29","path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/valid-checkout","name":"valid-checkout"},{"id":"850362d6-33b4-4120-8567-fdbc73e0d930","path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5ea25de3f1/home/workspace","name":"workspace"}]
+stderr:
+Exit code: 0
+Repository list unchanged after both failed registrations.

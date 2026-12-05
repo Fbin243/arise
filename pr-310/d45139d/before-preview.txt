@@ -1,0 +1,26 @@
+Working directory: /Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path": "/Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988"}'
+stdout:
+{"id":"bb35498b-2479-4489-8fba-8641800aa85e","name":"arise-235-before-ffc67988"}
+stderr:
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/repos
+stdout:
+[{"id":"bb35498b-2479-4489-8fba-8641800aa85e","path":"/Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988","name":"arise-235-before-ffc67988"},{"id":"1e39d1bc-00d4-4c51-b04e-35a6400493ee","path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/12fa033f1e/home/workspace","name":"workspace"}]
+stderr:
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path": "/Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988/missing-api-checkout"}'
+stdout:
+{"id":"00f75d48-c4df-4b78-915b-ede8de6a27de","name":"missing-api-checkout"}
+stderr:
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli repo add /Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988/missing-cli-checkout
+stdout:
+registered missing-cli-checkout
+stderr:
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/repos
+stdout:
+[{"id":"bb35498b-2479-4489-8fba-8641800aa85e","path":"/Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988","name":"arise-235-before-ffc67988"},{"id":"00f75d48-c4df-4b78-915b-ede8de6a27de","path":"/Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988/missing-api-checkout","name":"missing-api-checkout"},{"id":"4dc7c3d2-fda5-4b3a-bb27-a6673a31d661","path":"/Users/lap15223/.arise/worktrees/arise/arise-235-before-ffc67988/missing-cli-checkout","name":"missing-cli-checkout"},{"id":"1e39d1bc-00d4-4c51-b04e-35a6400493ee","path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/12fa033f1e/home/workspace","name":"workspace"}]
+stderr:
+Exit code: 0
