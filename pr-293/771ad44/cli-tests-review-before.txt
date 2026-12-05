@@ -1,0 +1,54 @@
+Source revision: 16814587 (with the new regression assertions)
+$ bun test packages/cli/src/json-cli.test.ts packages/cli/src/main.test.ts packages/cli/src/control-command.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+121 | ] as const)("help for command %j prints the same usage in both formats", async (command, usage) => {
+122 |   const before = calls.length;
+123 |   for (const flag of ["--help", "-h"]) {
+124 |     const ordinary = await run([...command, flag]);
+125 |     expect({ stderr: ordinary.stderr, exitCode: ordinary.exitCode }).toEqual({ stderr: "", exitCode: 0 });
+126 |     expect(stripVTControlCharacters(ordinary.stdout)).toContain(usage);
+                                                            ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "USAGE arise quest timeline [OPTIONS] <ID>"
+Received: "Start a quest (arise quest v1.4.33)\n\nUSAGE arise quest [OPTIONS] <PROMPT>\n\nARGUMENTS\n\n  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)\n\nOPTIONS\n\n            --input=<input>    Full request JSON file or - for stdin (quest submit)                          \n            --facts=<facts>    Facts JSON file or - for stdin                                                \n              --mode=<mode>    interactive or autonomous                                                     \n                --key=<key>    Idempotency key                                                               \n          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)\n  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        \n                    --grill    always ask planning questions first                                           \n                   --direct    skip planning questions and plan approval                                     \n        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      \n\n\n"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-review-before-16814587/packages/cli/src/json-cli.test.ts:126:55)
+(fail) help for command ["quest","timeline"] prints the same usage in both formats [33.27ms]
+121 | ] as const)("help for command %j prints the same usage in both formats", async (command, usage) => {
+122 |   const before = calls.length;
+123 |   for (const flag of ["--help", "-h"]) {
+124 |     const ordinary = await run([...command, flag]);
+125 |     expect({ stderr: ordinary.stderr, exitCode: ordinary.exitCode }).toEqual({ stderr: "", exitCode: 0 });
+126 |     expect(stripVTControlCharacters(ordinary.stdout)).toContain(usage);
+                                                            ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "USAGE forms list [OPTIONS] <ID> --session=<session>"
+Received: "Start a quest (arise quest v1.4.33)\n\nUSAGE arise quest [OPTIONS] <PROMPT>\n\nARGUMENTS\n\n  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)\n\nOPTIONS\n\n            --input=<input>    Full request JSON file or - for stdin (quest submit)                          \n            --facts=<facts>    Facts JSON file or - for stdin                                                \n              --mode=<mode>    interactive or autonomous                                                     \n                --key=<key>    Idempotency key                                                               \n          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)\n  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        \n                    --grill    always ask planning questions first                                           \n                   --direct    skip planning questions and plan approval                                     \n        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      \n\n\n"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-review-before-16814587/packages/cli/src/json-cli.test.ts:126:55)
+(fail) help for command ["quest","forms","list"] prints the same usage in both formats [38.21ms]
+121 | ] as const)("help for command %j prints the same usage in both formats", async (command, usage) => {
+122 |   const before = calls.length;
+123 |   for (const flag of ["--help", "-h"]) {
+124 |     const ordinary = await run([...command, flag]);
+125 |     expect({ stderr: ordinary.stderr, exitCode: ordinary.exitCode }).toEqual({ stderr: "", exitCode: 0 });
+126 |     expect(stripVTControlCharacters(ordinary.stdout)).toContain(usage);
+                                                            ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "USAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>"
+Received: "Start a quest (arise quest v1.4.33)\n\nUSAGE arise quest [OPTIONS] <PROMPT>\n\nARGUMENTS\n\n  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)\n\nOPTIONS\n\n            --input=<input>    Full request JSON file or - for stdin (quest submit)                          \n            --facts=<facts>    Facts JSON file or - for stdin                                                \n              --mode=<mode>    interactive or autonomous                                                     \n                --key=<key>    Idempotency key                                                               \n          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)\n  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        \n                    --grill    always ask planning questions first                                           \n                   --direct    skip planning questions and plan approval                                     \n        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      \n\n\n"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-review-before-16814587/packages/cli/src/json-cli.test.ts:126:55)
+(fail) help for command ["quest","forms","reply"] prints the same usage in both formats [48.08ms]
+
+ 59 pass
+ 3 fail
+ 266 expect() calls
+Ran 62 tests across 3 files. [3.43s]
+
+Exit code: 1
