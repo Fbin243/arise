@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createScriptRunner } from "@arise/adapters";
 import { makeFakePorts } from "@arise/core";
 import { API_VERSION } from "@arise/sdk";
@@ -15,7 +15,7 @@ import { type Fixture, fixture, manifestText, remote, runGit, writeTree } from "
 import { createApp } from "./app.js";
 import { ApiAuth } from "./auth.js";
 import { nativeApi, nativeMcp } from "../../../../tests/fixtures/agent-native-semantics.js";
-import { installDir } from "../packs/store.js";
+import { installDir, lockPathOf, readScopeLock } from "../packs/store.js";
 
 const engines: QuestService[] = [];
 afterEach(() => {
@@ -165,6 +165,62 @@ describe("packs api", () => {
     const removed = await ctx.call("DELETE", `/packs/acme/hello?scope=project&repo=${encodeURIComponent(ctx.f.project)}`);
     expect(removed.data["removed"]).toEqual(["acme/hello"]);
     expect((await ctx.call("DELETE", `/packs/acme/hello?scope=project&repo=${encodeURIComponent(ctx.f.project)}`)).status).toBe(422);
+  });
+
+  test("user removal protects dependencies locked by a registered project", async () => {
+    const ctx = setup();
+    const { f } = ctx;
+    const packs = [
+      ["acme/lib", "user"],
+      ["acme/app", "project"],
+    ] as const;
+    for (const [id, scope] of packs) {
+      const requires = scope === "project" ? { packs: { "acme/lib": "^1.0" } } : {};
+      remote(f, id, [{ files: { "arise-pack.yaml": manifestText({ id, requires }) }, tag: "v1.0.0" }]);
+      const inspected = await ctx.call("POST", "/packs/inspect", { source: `github:${id}@v1.0.0`, scope, repo: f.project });
+      expect(inspected.status).toBe(200);
+      const token = inspected.data["token"];
+      const installed = await ctx.call("POST", "/packs/install", { token, confirm: token });
+      expect(installed.status).toBe(200);
+      expect(installed.data["installed"]).toEqual([`${id}@1.0.0`]);
+    }
+    const projectLock = readScopeLock(f.projectScope);
+    expect(projectLock.packs["acme/app"]?.dependencies).toEqual({ "acme/lib": "1.0.0" });
+    expect(projectLock.packs["acme/lib"]).toBeUndefined();
+    expect(existsSync(installDir(f.projectScope, "acme/lib", "1.0.0"))).toBe(false);
+
+    const userLockPath = lockPathOf(f.user);
+    const projectLockPath = lockPathOf(f.projectScope);
+    const beforeUser = readFileSync(userLockPath, "utf8");
+    const beforeProject = readFileSync(projectLockPath, "utf8");
+    const rejected = await ctx.call("DELETE", "/packs/acme/lib");
+    expect(rejected.status).toBe(422);
+    expect(rejected.data["error"]).toBe("acme/lib is required by acme/app");
+    const otherRepo = join(f.root, "other");
+    writeTree(join(otherRepo, ".arise"), { "config.yaml": "configVersion: 1\n" });
+    ctx.engine.config.registerRepo(otherRepo);
+    expect(await ctx.call("DELETE", `/packs/acme/lib?repo=${encodeURIComponent(otherRepo)}`)).toEqual(rejected);
+
+    for (const [id, tier] of packs) {
+      const found = await ctx.call("GET", `/packs/${id}?repo=${encodeURIComponent(f.project)}`);
+      expect(found.status).toBe(200);
+      expect(found.data).toMatchObject({ id, version: "1.0.0", tier, status: "active" });
+    }
+    expect(readFileSync(userLockPath, "utf8")).toBe(beforeUser);
+    expect(readFileSync(projectLockPath, "utf8")).toBe(beforeProject);
+
+    expect((await addHello(ctx)).done.status).toBe(200);
+    const removed = await ctx.call("DELETE", "/packs/acme/hello");
+    expect(removed.status).toBe(200);
+    expect(removed.data["removed"]).toEqual(["acme/hello"]);
+    expect(readFileSync(userLockPath, "utf8")).toBe(beforeUser);
+    expect(readFileSync(projectLockPath, "utf8")).toBe(beforeProject);
+
+    const forced = await ctx.call("DELETE", "/packs/acme/lib?force=true");
+    expect(forced.status).toBe(200);
+    expect(forced.data["removed"]).toEqual(["acme/lib"]);
+    expect((await ctx.call("GET", `/packs/acme/lib?repo=${encodeURIComponent(f.project)}`)).status).toBe(404);
+    expect(readFileSync(projectLockPath, "utf8")).toBe(beforeProject);
   });
 
   test("update and restore return an inspection for the user to confirm", async () => {
