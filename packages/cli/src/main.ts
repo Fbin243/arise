@@ -209,7 +209,10 @@ const stop = defineCommand({
   },
   async run({ args }) {
     const id = typeof args.id === "string" ? args.id : "";
-    if (args.all || !id) await client.stopAll();
+    if (!args.all && !id) {
+      throw new CliError("INVALID_ARGUMENT", "Use arise stop <id> to stop one quest or arise stop --all to stop everything.");
+    }
+    if (args.all) await client.stopAll();
     else await client.stopQuest(await resolveId(id), args.reason);
     console.log("ok");
   },
