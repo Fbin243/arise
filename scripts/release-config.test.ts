@@ -49,10 +49,10 @@ interface Workflow {
   jobs: Record<string, WorkflowJob>;
 }
 
-test("release checksums allows thirty minutes for artifact transfer without bypassing validation or signing", async () => {
+test("release checksums validates, signs and uploads artifacts on GitHub-hosted Ubuntu", async () => {
   const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
   const job = workflow.jobs["checksums"];
-  expect(job?.["timeout-minutes"]).toBe(30);
+  expect(job?.["runs-on"]).toBe("ubuntu-latest");
   expect(job?.needs).toEqual(["verify", "cli", "desktop"]);
   expect(job?.environment).toBe("release-signing");
   const steps = job?.steps ?? [];
@@ -60,11 +60,27 @@ test("release checksums allows thirty minutes for artifact transfer without bypa
   const inventory = steps.findIndex((step) => step.run === "bun scripts/release-config.ts validate-assets");
   const signing = steps.findIndex((step) => step.run === 'bun scripts/release-signing.ts release "$TAG"');
   const checksum = steps.findIndex((step) => step.name === "checksums");
+  const upload = steps.findIndex((step) => step.uses?.startsWith("actions/upload-artifact@"));
   expect(download).toBeGreaterThanOrEqual(0);
   expect(inventory).toBeGreaterThan(download);
   expect(signing).toBeGreaterThan(inventory);
   expect(checksum).toBeGreaterThan(signing);
-  for (const index of [download, inventory, signing, checksum]) expect(steps[index]?.if).toBeUndefined();
+  expect(upload).toBeGreaterThan(checksum);
+  for (const index of [download, inventory, signing, checksum, upload]) expect(steps[index]?.if).toBeUndefined();
+  expect(steps[upload]?.with?.["name"]).toBe("release-assets");
+});
+
+test("release publication downloads the signed assets on GitHub-hosted Ubuntu", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+  const job = workflow.jobs["release"];
+  expect(job?.["runs-on"]).toBe("ubuntu-latest");
+  expect(job?.needs).toEqual(["verify", "checksums", "provenance"]);
+  const steps = job?.steps ?? [];
+  const download = steps.findIndex((step) => step.uses?.startsWith("actions/download-artifact@"));
+  const publish = steps.findIndex((step) => step.name === "publish");
+  expect(download).toBeGreaterThanOrEqual(0);
+  expect(publish).toBeGreaterThan(download);
+  expect(steps[download]?.with?.["name"]).toBe("release-assets");
 });
 
 test("release verification composes upstream path policy with full security gates", async () => {
@@ -239,7 +255,9 @@ test("Linux needs exact explicit opt-in even when optional desktop ARM is enable
 
 test("runner override accepts hosted labels and rejects malformed or injectable values", () => {
   expect(macRunner('["macos-15"]')).toEqual(["macos-15"]);
-  expect(releaseConfig({ ARISE_MAC_RUNNER: '["macos-15"]' }, "1.0.0")["mac_runner"]).toBe('["macos-15"]');
+  const config = releaseConfig({ ARISE_MAC_RUNNER: '["macos-15"]' }, "1.0.0");
+  expect(config["cli_matrix"]).toContain('"os":["macos-15"]');
+  expect(config["desktop_matrix"]).toContain('"os":["macos-15"]');
   for (const value of ['"macos-15"', "[]", "[1]", "null", '["bad\\nlabel"]', "invalid"]) {
     expect(() => macRunner(value)).toThrow();
   }

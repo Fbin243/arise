@@ -27,7 +27,6 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       desktop_matrix: ${{ steps.meta.outputs.desktop_matrix }}
       cli_matrix: ${{ steps.meta.outputs.cli_matrix }}
-      mac_runner: ${{ steps.meta.outputs.mac_runner }}
       expected_assets: ${{ steps.meta.outputs.expected_assets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -236,7 +235,7 @@ jobs:
   checksums:
     needs: [verify, cli, desktop]
     environment: release-signing
-    runs-on: ${{ fromJSON(needs.verify.outputs.mac_runner) }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -265,7 +264,7 @@ jobs:
       - name: checksums
         run: |
           ls -l release
-          (cd release && shasum -a 256 -- * > ../SHA256SUMS)
+          (cd release && sha256sum -- * > ../SHA256SUMS)
           mv SHA256SUMS release/SHA256SUMS
           cat release/SHA256SUMS
       - name: private repository provenance limitation
@@ -300,7 +299,7 @@ jobs:
       always() && !cancelled() && needs.checksums.result == 'success' &&
       (needs.provenance.result == 'success' || (github.event.repository.private && needs.provenance.result == 'skipped')) &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
-    runs-on: ${{ fromJSON(needs.verify.outputs.mac_runner) }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
