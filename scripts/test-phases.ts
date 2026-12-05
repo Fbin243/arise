@@ -19,6 +19,8 @@ const subprocessFiles = [
   "packages/cli/src/json-cli.test.ts",
   "packages/dashboard/src/pages/ConfigPage.test.tsx",
   "packages/dashboard/src/pages/NewQuest.test.tsx",
+  "packages/dashboard/src/pages/QuestDetail.test.tsx",
+  "packages/dashboard/src/pages/quest-detail-content.test.tsx",
   "packages/dashboard/src/pages/quest-repository.test.tsx",
   "packages/dashboard/src/pages/quest-running.test.tsx",
   "packages/server/src/app/quest-crash.test.ts",

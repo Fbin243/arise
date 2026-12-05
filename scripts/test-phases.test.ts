@@ -8,6 +8,8 @@ const BENCHMARK = "packages/core/src/jobs/bench.test.ts";
 const SUBPROCESS_TESTS = [
   "packages/adapters/src/runtime-opencode/server.test.ts",
   "packages/adapters/src/script-runner.test.ts",
+  "packages/dashboard/src/pages/QuestDetail.test.tsx",
+  "packages/dashboard/src/pages/quest-detail-content.test.tsx",
   "packages/server/src/app/quest-crash.test.ts",
   "packages/server/src/boot/daemon.test.ts",
   "packages/server/src/boot/registry-reload.test.ts",
@@ -21,7 +23,7 @@ const SUBPROCESS_TESTS = [
 
 function fixture(cwd: string, file: string): string {
   const path = join(cwd, file);
-  const name = `${basename(file, ".test.ts")}-fixture`;
+  const name = `${basename(file).replace(/\.test\.tsx?$/, "")}-fixture`;
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(join(dirname(path), `${name}.ts`), "export function value() { return true; }\n");
   writeFileSync(
