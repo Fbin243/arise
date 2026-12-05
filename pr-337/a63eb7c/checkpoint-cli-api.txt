@@ -1,0 +1,33 @@
+$ bun test /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/checkpoint-evidence.test.ts
+bun test v1.4.4 (38afee6c8)
+CLI environment: isolated HOME and ARISE_HOME, loopback ARISE_API_URL, ARISE_API_TOKEN=[redacted]
+$ "bun" "packages/cli/src/main.ts" "pack" "test" "/Users/lap15223/.arise/worktrees/arise/arise_pack-approval-tests-f4a771d4/examples/packs/support-triage"
+pass  high-priority.yaml  (1641 ms)
+pass  routine-ticket.yaml  (1361 ms)
+Exit code: 0
+
+curl config on stdin: Authorization: Bearer [redacted]
+$ "curl" "--silent" "--show-error" "--fail-with-body" "--config" "-" "--header" "Content-Type: application/json" "--data" "{\"path\":\"/Users/lap15223/.arise/worktrees/arise/arise_pack-approval-tests-f4a771d4/examples/packs/support-triage\"}" "--write-out" "\nHTTP %{http_code}\n" "http://127.0.0.1:58661/api/packs/test"
+{"ok":true,"results":[{"name":"high-priority.yaml","ok":true,"failures":[],"durationMs":1537},{"name":"routine-ticket.yaml","ok":true,"failures":[],"durationMs":1444}],"problems":[]}
+HTTP 200
+Exit code: 0
+
+$ "bun" "packages/cli/src/main.ts" "pack" "test" "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-qkP9wR/wrong-expectation"
+FAIL  high-priority.yaml  (1426 ms)
+      high-priority.yaml: checkpoint at action 2: quest #1 (ticket-triage): completed is false
+pass  routine-ticket.yaml  (1456 ms)
+Exit code: 1
+
+curl config on stdin: Authorization: Bearer [redacted]
+$ "curl" "--silent" "--show-error" "--fail-with-body" "--config" "-" "--header" "Content-Type: application/json" "--data" "{\"path\":\"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-packs-qkP9wR/wrong-expectation\"}" "--write-out" "\nHTTP %{http_code}\n" "http://127.0.0.1:58661/api/packs/test"
+{"ok":false,"results":[{"name":"high-priority.yaml","ok":false,"failures":["high-priority.yaml: checkpoint at action 2: quest #1 (ticket-triage): completed is false"],"durationMs":1473},{"name":"routine-ticket.yaml","ok":true,"failures":[],"durationMs":1470}],"problems":[]}
+HTTP 200
+Exit code: 0
+
+
+ 1 pass
+ 0 fail
+ 14 expect() calls
+Ran 1 test across 1 file. [12.46s]
+
+Exit code: 0

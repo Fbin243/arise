@@ -1,0 +1,9 @@
+$ bun test packages/server/src/packs/tools.test.ts packages/server/src/http/routes-packs.test.ts packages/cli/src/pack-command.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 40 pass
+ 0 fail
+ 172 expect() calls
+Ran 40 tests across 3 files. [15.93s]
+
+Exit code: 0

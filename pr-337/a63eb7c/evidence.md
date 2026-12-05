@@ -1,0 +1,4 @@
+- `bun test` (pack runner, pack HTTP routes, pack CLI): 40 passed, including checkpoint regressions and both support-triage YAML scenarios. [checkpoint-focused.txt](checkpoint-focused.txt)
+- `bun run check:fast`: lint, format and typecheck passed; 263 smoke tests passed. [checkpoint-fast.txt](checkpoint-fast.txt)
+- `bun run forbidden-paths`: passed. [checkpoint-paths.txt](checkpoint-paths.txt)
+- `arise pack test` and `POST /api/packs/test` on loopback: both sample scenarios passed; an intentional checkpoint mismatch reported the filename and action, with CLI exit 1 and the existing API report shape. [checkpoint-cli-api.txt](checkpoint-cli-api.txt)
