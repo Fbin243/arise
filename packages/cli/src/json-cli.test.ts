@@ -174,11 +174,34 @@ test("connection initialization errors produce one redacted JSON error before tr
   expect(stdout + stderr).not.toContain("fixture-password");
 });
 
-test("literal quest prompts can escape names reserved by the new read subcommands", async () => {
-  const result = await run(["--json", "quest", "--", "steps"]);
+test.each([
+  ["activity", ["--pipeline", "lab-ok"], "lab-ok"],
+  ["steps", ["--pipeline", "lab-ok"], "lab-ok"],
+  ["timeline", ["--pipeline", "lab-ok"], "lab-ok"],
+  ["steps", [], undefined],
+  ["timeline", ["-p", "lab-ok"], "lab-ok"],
+] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
+  const before = calls.length;
+  const result = await run(["--json", "quest", ...flags, "--", prompt]);
   expect(result.exitCode).toBe(0);
-  expect(String(calls.at(-1)?.body)).toContain("steps");
-  expect(calls.at(-1)?.method).toBe("POST");
+  const requests = calls.slice(before);
+  expect(requests).toEqual([{ method: "POST", path: "/api/requests", body: expect.any(String) }]);
+  const body = JSON.parse(String(requests[0]?.body));
+  expect(body.text).toBe(prompt);
+  expect(body.pipeline).toBe(pipeline);
+});
+
+test.each([
+  ["activity", []],
+  ["steps", []],
+  ["timeline", []],
+  ["steps", ["--"]],
+] as const)("quest reads %s with separator %j", async (command, separator) => {
+  const id = "full-untruncated-quest-id";
+  const before = calls.length;
+  const result = await run(["--json", "quest", command, ...separator, id]);
+  expect(result.exitCode).toBe(0);
+  expect(calls.slice(before)).toEqual([{ method: "GET", path: `/api/quests/${id}/${command}`, body: undefined }]);
 });
 
 test("new subcommands preserve their own read output without running the parent", async () => {
