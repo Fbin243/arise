@@ -220,10 +220,13 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const { sidebarCollapsed } = useSettings();
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [palette, setPalette] = useState<{ returnFocus: HTMLElement | null } | null>(null);
   const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openPalette = useCallback(() => {
+    const focused = document.activeElement;
+    setPalette({ returnFocus: focused instanceof HTMLElement ? focused : null });
+  }, []);
   const openModels = useCallback(() => setAccountsOpen(true), []);
   const hint = useKeymap({ onHelp: toggleHelp, onCloseHelp: closeHelp, onPalette: openPalette, onModels: openModels });
   useListMemory(route);
@@ -277,7 +280,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               icon="search"
               label="Open command palette"
               shortcutAction="palette"
-              onClick={openPalette}
+              onClick={(event) => setPalette({ returnFocus: event.currentTarget })}
             />
             <ModelsButton onOpen={openModels} />
             <UsageStatus onOpen={openModels} />
@@ -291,7 +294,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </main>
       </div>
       {hint !== null && <WhichKey hint={hint} />}
-      <Presence show={paletteOpen}><CommandPalette onClose={() => setPaletteOpen(false)} onPick={pick} /></Presence>
+      <Presence show={palette !== null}>
+        <CommandPalette returnFocus={palette?.returnFocus ?? null} onClose={() => setPalette(null)} onPick={pick} />
+      </Presence>
       <Presence show={helpOpen}><KeymapHelp onClose={() => setHelpOpen(false)} /></Presence>
       <Presence show={accountsOpen}><AccountsPanel onClose={() => setAccountsOpen(false)} /></Presence>
       <IconTooltip />
