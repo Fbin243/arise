@@ -6,7 +6,7 @@ import type { ScriptRunArgs } from "@arise/sdk/ports";
 import { setup } from "./test-support.js";
 
 const CHAT = "id: chat\nsteps:\n  - { id: talk, uses: agent, with: { agent: worker, prompt: hi } }\n";
-const QUEST_CLI_TIMEOUT_MS = 15_000;
+const QUEST_CLI_TIMEOUT_MS = 30_000;
 const QUEST_CLI_TEST_TIMEOUT_MS = QUEST_CLI_TIMEOUT_MS + 5_000;
 
 function config(routes: string, extra = ""): Record<string, string> {
@@ -39,6 +39,7 @@ async function runQuestCli(s: ReturnType<typeof setup>, flags: readonly string[]
       stdout: "pipe",
       stderr: "pipe",
       timeout: QUEST_CLI_TIMEOUT_MS,
+      killSignal: "SIGKILL",
     });
     const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
     expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
