@@ -38,7 +38,7 @@ export async function clickDecision(control: HTMLButtonElement) {
   await act(async () => { await Bun.sleep(30); });
 }
 
-export async function decisionView(data: QuestDetail, post: (request: Request) => Promise<Response>) {
+export async function decisionView(data: QuestDetail, post: (request: Request) => Promise<Response>, refetch?: () => QuestDetail) {
   const { createRoot } = await import("react-dom/client");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   let refreshes = 0;
@@ -52,7 +52,7 @@ export async function decisionView(data: QuestDetail, post: (request: Request) =
     if (request.url.endsWith("/forms")) return Response.json({ forms: [] });
     if (request.url.endsWith("/timeline")) return Response.json({ transitions: [], costs: [] });
     refreshes += 1;
-    return Response.json(client.getQueryData(["quest", "q"]));
+    return Response.json(refetch?.() ?? client.getQueryData(["quest", "q"]));
   }));
   const host = document.createElement("div");
   document.body.append(host);

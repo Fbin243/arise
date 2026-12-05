@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { memo, type ReactNode, useId, useRef, useState } from "react";
+import { memo, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ExternalLink } from "./components/ExternalLink";
 import { ActionLabel } from "./components/Icon";
 import { Markdown } from "./components/Markdown";
@@ -104,6 +105,11 @@ type Controls = ReturnType<typeof useDecisionSubmission>;
 function DecisionFooter({ decision, controls, feedback }: { decision: Decision; controls: Controls; feedback: Feedback }) {
   const rejectHint = useId();
   const approveHint = useId();
+  const rejectButton = useRef<HTMLButtonElement>(null);
+  const [confirmation, setConfirmation] = useState<"closed" | "open" | "canceled">("closed");
+  useLayoutEffect(() => {
+    if (confirmation === "canceled") rejectButton.current?.focus({ preventScroll: true });
+  }, [confirmation]);
   return (
     <footer>
       {decision.kind === "plan" && (
@@ -122,8 +128,8 @@ function DecisionFooter({ decision, controls, feedback }: { decision: Decision; 
           onClick={() => controls.submit(decision.kind === "questions" ? { kind: "answer", text: "yes all" } : { kind: "approve" })}>
           <ActionLabel icon="approve" label="Approve" showLabel />
         </button>
-        <button type="button" className={ghostButton} aria-describedby={rejectHint} disabled={controls.busy}
-          onClick={() => controls.submit({ kind: "reject" })}>
+        <button ref={rejectButton} type="button" className={ghostButton} aria-describedby={rejectHint} disabled={controls.busy}
+          aria-haspopup="dialog" onClick={() => setConfirmation("open")}>
           <ActionLabel icon="close" label="Reject" showLabel />
         </button>
         {decision.kind === "plan" && (
@@ -142,6 +148,21 @@ function DecisionFooter({ decision, controls, feedback }: { decision: Decision; 
         {controls.status === "success" && "Decision submitted. Waiting for the quest to update…"}
       </p>
       {controls.error !== undefined && <p role="alert" className={`${reason} wrap-anywhere`}>{controls.error}</p>}
+      {confirmation === "open" && (
+        <ConfirmDialog
+          title="Reject quest?"
+          confirmLabel="Reject quest"
+          danger
+          disabled={controls.busy}
+          onCancel={() => setConfirmation("canceled")}
+          onConfirm={() => {
+            setConfirmation("closed");
+            controls.submit({ kind: "reject" });
+          }}
+        >
+          <p className="text-sm text-muted">Rejecting will terminate this quest.</p>
+        </ConfirmDialog>
+      )}
     </footer>
   );
 }

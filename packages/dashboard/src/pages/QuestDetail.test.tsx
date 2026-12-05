@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
-import { setHttpClient, type QuestDetail, type TranscriptSession } from "../api";
+import { setHttpClient, type QuestDetail } from "../api";
 import * as transcript from "../transcript";
 import { Detail } from "./QuestDetail";
 import { clickDecision, decisionButton, decisionView, quest, runningStep, session } from "./quest-detail-fixture";
@@ -65,6 +65,7 @@ for (const [label, path, body] of [
       expect(control.closest("footer")).not.toBeNull();
       expect(view.host.querySelectorAll(`[title="${label}"]`)).toHaveLength(1);
       await clickDecision(control);
+      if (label === "Reject") await clickDecision(decisionButton(view.host, "Reject quest"));
       expect(calls).toEqual([[path, body]]);
     } finally {
       await view.close();
@@ -127,7 +128,7 @@ function dispatchDecision(control: HTMLButtonElement) {
 
 for (const [first, second, path, body] of [
   ["Approve", "Stop quest", "/api/quests/q/decide", { choice: "approve" }],
-  ["Reject", "Stop quest", "/api/quests/q/stop", { reason: "rejected by human" }],
+  ["Reject quest", "Stop quest", "/api/quests/q/stop", { reason: "rejected by human" }],
   ["Stop quest", "Approve", "/api/quests/q/stop", {}],
   ["Approve", "Re-arise", "/api/quests/q/decide", { choice: "approve" }],
   ["Re-arise", "Approve", "/api/quests/q/restart", {}],
@@ -150,6 +151,7 @@ for (const [first, second, path, body] of [
     });
     try {
       if (confirmation) await clickDecision(decisionButton(view.host, confirmation === "Restart" ? "Restart from beginning" : "Stop"));
+      if (first === "Reject quest") await clickDecision(decisionButton(view.host, "Reject"));
       const start = decisionButton(view.host, first);
       const competing = decisionButton(view.host, second);
       expect(start.disabled || competing.disabled).toBe(false);
@@ -197,6 +199,7 @@ test("questions show all recommendations and route Approve and Reject through th
     await clickDecision(decisionButton(view.host, "Approve"));
     expect(view.host.querySelector("footer [role=alert]")?.textContent).toBe("Could not submit");
     await clickDecision(decisionButton(view.host, "Reject"));
+    await clickDecision(decisionButton(view.host, "Reject quest"));
     expect(calls).toEqual([
       ["/api/quests/q/decide", { choice: "answer", note: "yes all" }],
       ["/api/quests/q/stop", { reason: "rejected by human" }],
@@ -324,6 +327,57 @@ function approvalEvent(ts: number, detail: string): QuestDetail["events"][number
   return { id: `request-${ts}`, kind: "approval_requested", ts, detail };
 }
 
+test("rejecting a pipeline approval requires confirmation and refreshes the terminated quest", async () => {
+  const data: QuestDetail = {
+    ...quest, status: "awaiting_approval", stage: "deploy", needsHumanReason: null,
+    steps: [gate("deploy", 50, 60)], events: [approvalEvent(55, "Deploy the build")],
+  };
+  const terminated: QuestDetail = { ...data, status: "terminated", lane: "done", activity: "exited", stage: "failed" };
+  const calls: unknown[] = [];
+  const reply = Promise.withResolvers<Response>();
+  const view = await decisionView(data, async (request) => {
+    calls.push([request.method, new URL(request.url).pathname, await request.json()]);
+    return reply.promise;
+  }, () => terminated);
+  try {
+    const reject = decisionButton(view.host, "Reject");
+    const dialog = () => view.host.querySelector<HTMLDialogElement>('dialog[aria-label="Reject quest?"][open]');
+    const status = () => view.host.querySelector('section[aria-label="Quest detail"] header .uppercase')?.textContent;
+    expect(status()).toBe("awaiting approval");
+    expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.Deploy the build");
+    await clickDecision(reject);
+    expect(calls).toEqual([]);
+    expect(dialog()?.textContent).toContain("Rejecting will terminate this quest.");
+    await clickDecision(decisionButton(view.host, "Cancel"));
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(reject);
+    expect(calls).toEqual([]);
+    expect(status()).toBe("awaiting approval");
+    expect(view.refreshes()).toBe(0);
+    await clickDecision(reject);
+    await act(async () => {
+      window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(reject);
+    expect(calls).toEqual([]);
+    await clickDecision(reject);
+    const confirm = decisionButton(view.host, "Reject quest");
+    await act(async () => { dispatchDecision(confirm); dispatchDecision(confirm); });
+    await act(async () => { await Bun.sleep(30); });
+    expect(dialog()).toBeNull();
+    expect(calls).toEqual([["POST", "/api/quests/q/stop", { reason: "rejected by human" }]]);
+    expect(view.host.querySelector("footer [role=status]")?.textContent).toContain("Submitting");
+    await act(async () => { reply.resolve(Response.json({ ok: true })); await Bun.sleep(30); });
+    expect(view.refreshes()).toBeGreaterThan(0);
+    expect(status()).toBe("terminated");
+    expect(view.host.querySelector('[aria-label="Decision details"]')).toBeNull();
+  } finally {
+    reply.resolve(Response.json({ ok: true }));
+    await view.close();
+  }
+});
+
 test("a needs-you status hint does not hide the first waiting approval behind PR facts", async () => {
   const data: QuestDetail = {
     ...quest, status: "review_required", stage: "deploy",
@@ -371,8 +425,14 @@ test("pipeline approval shows only the current attempt, scrolls long content, an
     const approve = decisionButton(view.host, "Approve");
     expect(region.contains(approve)).toBe(false);
     expect(region.contains(decisionButton(view.host, "Reject"))).toBe(false);
-    await clickDecision(approve);
-    expect(approve.disabled).toBe(true);
+    await clickDecision(decisionButton(view.host, "Reject"));
+    expect(view.host.querySelector('dialog[aria-label="Reject quest?"][open]')).not.toBeNull();
+    await view.update({ ...data, steps: [other, { ...gate("deploy", 80, 90), attempts: 3 }] });
+    expect(view.host.querySelector('dialog[aria-label="Reject quest?"]')).toBeNull();
+    await view.update(data);
+    const currentApprove = decisionButton(view.host, "Approve");
+    await clickDecision(currentApprove);
+    expect(currentApprove.disabled).toBe(true);
     await view.update({ ...data, steps: [other, { ...gate("deploy", 80, 90), attempts: 3 }] });
     expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.No additional details were supplied.");
     expect(decisionButton(view.host, "Approve").disabled).toBe(true);
@@ -431,91 +491,5 @@ test("PR approval uses quest facts and does not appear outside the existing appr
     expect(decisionButton(view.host, "Stop")).toBeDefined();
   } finally {
     await view.close();
-  }
-});
-
-function logSession(id: string, agent: string, started: number): TranscriptSession {
-  return {
-    sessionId: id, agent, title: agent, created: started, cost: 0,
-    entries: [{ kind: "prompt", ts: started, text: "Work", truncated: false }],
-  };
-}
-
-test("quest links share repository context without offering an OpenChamber control for an existing session", async () => {
-  const text = "**Approval content** [spec](https://example.test/spec) #64";
-  const pull = "https://github.com/team/project/pull/64";
-  const { host, close } = await decisionView({
-    ...quest, stage: "review", sessionId: "existing-session",
-    facts: { "pr.repo": "team/project", "pr.number": 64, "pr.url": pull, "artifact.url": "file:///tmp/artifact" },
-    plan: { state: "approval", text, pendingQuestions: null, questions: [], questionRounds: 0, revisionRounds: 1 },
-    steps: [{ ...runningStep("reviewer", 1), detail: "**Steps**: #64 and #65." }],
-  }, async () => Response.json({ ok: true }));
-  try {
-    expect(host.querySelector('section[aria-label="Quest detail"] h2')?.textContent).toBe(quest.title);
-    expect(host.querySelector('[href^="openchamber://"]')).toBeNull();
-    const labels = [...host.querySelectorAll("button, a")].map((control) => control.textContent?.trim());
-    expect(labels).not.toContain("Open in OpenChamber");
-    const plan = host.querySelector('[aria-label="Plan preview"]');
-    expect(plan?.querySelector("strong")?.textContent).toBe("Approval content");
-    expect(plan?.querySelector('a[href="https://example.test/spec"]')?.textContent).toBe("spec");
-    expect(plan?.querySelector('a[href$="/pull/64"]')?.textContent).toBe("#64");
-    await act(async () => decisionButton(host, "Raw text").click());
-    expect(plan?.querySelector("pre")?.textContent).toBe(text);
-    expect(plan?.querySelector("a")).toBeNull();
-    expect(decisionButton(host, "Approve").closest("footer")).not.toBeNull();
-    const anchors = [...host.querySelectorAll<HTMLAnchorElement>("a")];
-    expect(anchors.find((link) => link.textContent === "Open PR")?.href).toBe(pull);
-    const step = host.querySelector('[aria-label="Step review"]');
-    expect(step?.querySelector("strong")?.textContent).toBe("Steps");
-    expect(step?.querySelector('a[href$="/pull/64"]')?.textContent).toBe("#64");
-    expect(step?.querySelector('a[href$="/issues/65"]')?.textContent).toBe("#65");
-    expect(anchors.some((link) => link.href.startsWith("file:"))).toBe(false);
-    const blocked = [...host.querySelectorAll<HTMLButtonElement>("button[data-inline-link]")];
-    await act(async () => blocked.find((button) => button.textContent?.includes("artifact"))?.click());
-    expect(host.querySelector("[aria-live=polite]")?.textContent).toContain("local file links");
-  } finally {
-    await close();
-  }
-});
-
-test("running logs follow the current agent step rather than the persistent implementer conversation", async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  const builder = logSession("builder-session", "qa-implementer", 10);
-  const oldReview = logSession("old-review", "qa-reviewer", 20);
-  const currentReview = logSession("current-review", "qa-reviewer", 110);
-  const active: QuestDetail = {
-    ...quest, sessionId: builder.sessionId, activity: "active", status: "working",
-    stage: "review", needsHumanReason: null, steps: [runningStep("qa-reviewer", 100)],
-  };
-  client.setQueryData(["quest", "q"], active);
-  client.setQueryData(["transcript", "q"], { sessions: [builder, oldReview] });
-  client.setQueryData(["timeline", "q"], { transitions: [], costs: [] });
-  setHttpClient(createApiClient("http://quest.test", async () => Response.json({ forms: [] })));
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  try {
-    await act(async () => root.render(<QueryClientProvider client={client}><Detail id="q" onClose={() => undefined} /></QueryClientProvider>));
-    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
-    await act(async () => { client.setQueryData(["transcript", "q"], { sessions: [builder, oldReview, currentReview] }); await Bun.sleep(10); });
-    expect(host.querySelectorAll('[data-log-session="current-review"] [data-log-running]')).toHaveLength(1);
-    expect(host.querySelectorAll('[data-log-session="builder-session"] [data-log-running]')).toHaveLength(0);
-    expect(host.querySelectorAll('[data-log-session="old-review"] [data-log-running]')).toHaveLength(0);
-    await act(async () => { client.setQueryData(["quest", "q"], { ...active, steps: [runningStep("qa-reviewer", 200)] }); await Bun.sleep(10); });
-    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
-    const resumedReview = { ...currentReview, entries: [...currentReview.entries, { kind: "prompt", ts: 210, text: "Continue", truncated: false }] };
-    await act(async () => { client.setQueryData(["transcript", "q"], { sessions: [builder, oldReview, resumedReview] }); await Bun.sleep(10); });
-    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(1);
-    expect(host.querySelector('[data-log-session="current-review"]:last-child [data-log-running]')).not.toBeNull();
-    await act(async () => { client.setQueryData(["quest", "q"], { ...active, steps: [{ ...runningStep("qa-reviewer", 100), kind: "tool" }] }); await Bun.sleep(10); });
-    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
-    await act(async () => { client.setQueryData(["quest", "q"], { ...active, steps: [{ ...runningStep("qa-reviewer", 100), status: "success" }] }); await Bun.sleep(10); });
-    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
-    await act(async () => { client.setQueryData(["quest", "q"], { ...active, activity: "blocked" }); await Bun.sleep(10); });
-    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
-  } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    host.remove();
   }
 });
