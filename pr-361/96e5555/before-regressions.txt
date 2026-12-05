@@ -1,0 +1,128 @@
+$ bun test packages/core/src/recovery/controls.test.ts packages/server/src/app/recovery.test.ts --test-name-pattern "facts|reserved keys"
+bun test v1.4.4 (38afee6c8)
+
+packages/core/src/recovery/controls.test.ts:
+114 | 
+115 |   it("rejects reserved keys with null even when nothing would change", async () => {
+116 |     const { t, controls } = await rig();
+117 |     const before = t.store.facts.all(t.questId);
+118 |     const events = t.kinds();
+119 |     expect(() => controls.editFacts(t.questId, { pause: null })).toThrow('fact "pause" is reserved');
+                                                                       ^
+error: expect(received).toThrow(expected)
+
+Expected substring: "fact \"pause\" is reserved"
+
+Received function did not throw
+Received value: []
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_atomic-quest-fact-edits-3afe481c/packages/core/src/recovery/controls.test.ts:119:66)
+(fail) QuestControls > rejects reserved keys with null even when nothing would change [38.78ms]
+136 |       throw new Error("audit insert failed");
+137 |     });
+138 |     try {
+139 |       expect(() => controls.editFacts(t.questId, { existing: 3, fresh: 4, drop: null }, replace)).toThrow("audit insert failed");
+140 |       expect(add).toHaveBeenCalledWith(t.questId, "facts_edit", replace ? "existing, +fresh, -drop, -omitted" : "existing, +fresh, -drop");
+141 |       expect(t.store.facts.all(t.questId)).toEqual(before);
+                                                 ^
+error: expect(received).toEqual(expected)
+
+@@ -1,4 +1,4 @@
+  {
+-   "drop": true,
+-   "existing": 1,
++   "existing": 3,
++   "fresh": 4,
+    "omitted": 2,
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_atomic-quest-fact-edits-3afe481c/packages/core/src/recovery/controls.test.ts:141:44)
+(fail) QuestControls > rolls back facts merge when audit insertion fails [30.28ms]
+136 |       throw new Error("audit insert failed");
+137 |     });
+138 |     try {
+139 |       expect(() => controls.editFacts(t.questId, { existing: 3, fresh: 4, drop: null }, replace)).toThrow("audit insert failed");
+140 |       expect(add).toHaveBeenCalledWith(t.questId, "facts_edit", replace ? "existing, +fresh, -drop, -omitted" : "existing, +fresh, -drop");
+141 |       expect(t.store.facts.all(t.questId)).toEqual(before);
+                                                 ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "drop": true,
+-   "existing": 1,
+-   "omitted": 2,
++   "existing": 3,
++   "fresh": 4,
+  }
+
+- Expected  - 3
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_atomic-quest-fact-edits-3afe481c/packages/core/src/recovery/controls.test.ts:141:44)
+(fail) QuestControls > rolls back facts replace when audit insertion fails [38.21ms]
+
+packages/server/src/app/recovery.test.ts:
+197 |     expect(before.json["facts"]).toMatchObject({ existing: 1 });
+198 |     const edits = () => s.engine.store.questEvents.list(s.id).filter((e) => e.kind === "facts_edit");
+199 |     const events = edits();
+200 |     const response = await s.api("PUT", `${path}/facts`, { facts: { fresh: "x", pause: "invalid" }, replace });
+201 |     const after = await s.api("GET", path);
+202 |     expect({ response, facts: after.json["facts"], events: edits() }).toEqual({
+                                                                            ^
+error: expect(received).toEqual(expected)
+
+@@ -4,2 +4,3 @@
+      "existing": 1,
++     "fresh": "x",
+    },
+@@ -7,5 +8,5 @@
+      "json": {
+-       "error": StringContaining "pause",
++       "error": "fact "pause" is reserved for engine state",
+      },
+-     "status": 400,
++     "status": 500,
+    },
+
+- Expected  - 2
++ Received  + 3
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_atomic-quest-fact-edits-3afe481c/packages/server/src/app/recovery.test.ts:202:71)
+(fail) recovery API > rejects a reserved key without applying the facts merge [79.52ms]
+197 |     expect(before.json["facts"]).toMatchObject({ existing: 1 });
+198 |     const edits = () => s.engine.store.questEvents.list(s.id).filter((e) => e.kind === "facts_edit");
+199 |     const events = edits();
+200 |     const response = await s.api("PUT", `${path}/facts`, { facts: { fresh: "x", pause: "invalid" }, replace });
+201 |     const after = await s.api("GET", path);
+202 |     expect({ response, facts: after.json["facts"], events: edits() }).toEqual({
+                                                                            ^
+error: expect(received).toEqual(expected)
+
+@@ -4,2 +4,3 @@
+      "existing": 1,
++     "fresh": "x",
+    },
+@@ -7,5 +8,5 @@
+      "json": {
+-       "error": StringContaining "pause",
++       "error": "fact "pause" is reserved for engine state",
+      },
+-     "status": 400,
++     "status": 500,
+    },
+
+- Expected  - 2
++ Received  + 3
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_atomic-quest-fact-edits-3afe481c/packages/server/src/app/recovery.test.ts:202:71)
+(fail) recovery API > rejects a reserved key without applying the facts replace [136.61ms]
+
+ 6 pass
+ 23 filtered out
+ 5 fail
+ 41 expect() calls
+Ran 11 tests across 2 files. [7.96s]
+
+Exit code: 1

@@ -1,0 +1,97 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "API merge evidence", "source": "http", "pipeline": "agent-dialogue", "facts": {"existing": 1}}'
+{"id":"094e471a-9352-495b-98c3-0ac8216e9843","pipeline":"agent-dialogue","route":{"by":"explicit","rule":"agent-dialogue"}}
+
+Exit code: 0
+
+$ curl --silent --show-error --fail-with-body --write-out '
+HTTP %{http_code}
+' -X GET -H 'Authorization: Bearer [REDACTED]' -H 'Content-Type: application/json' http://127.0.0.1:7952/api/quests/094e471a-9352-495b-98c3-0ac8216e9843
+{"id":"094e471a-9352-495b-98c3-0ac8216e9843","repoId":null,"title":"API merge evidence","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5bfadfc38c/home/workspaces/094e471a-9352-495b-98c3-0ac8216e9843","slug":null,"stage":"answer","activity":"idle","status":"running","lane":"working","needsHumanReason":null,"pause":null,"progress":[{"id":"answer","status":"running"}],"fixLoops":0,"costUsd":0,"facts":{"existing":1,"route":{"by":"explicit","rule":"agent-dialogue","request":"e290390e-d12a-4be5-a2da-e1486e82109d"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796500312576,"startedAt":1796500312577,"updatedAt":1796500312579,"sessions":[],"prompt":"API merge evidence","sessionId":null,"pipeline":"agent-dialogue","route":{"by":"explicit","rule":"agent-dialogue"},"events":[{"id":"9fc0adfe-3a70-4ee0-a902-3996749e63fa","kind":"queued","detail":"API merge evidence","ts":1796500312576},{"id":"f41dac37-bcb2-4bcc-a27e-942086a21748","kind":"stage","detail":"answer","ts":1796500312577},{"id":"31a2863b-971f-4955-97c2-b70185269e9e","kind":"stage","detail":"answer","ts":1796500312579}],"costs":[],"steps":[{"id":"answer","kind":"agent","stage":"answer","bot":"{{ dialogue.agent }}","needs":[],"on":{},"status":"running","attempts":1,"detail":null,"outputFile":null,"updatedAt":1796500312579,"enteredAt":1796500312579,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":2,"maxWaitMin":null}]}
+HTTP 200
+
+Exit code: 0
+
+$ curl --silent --show-error --fail-with-body --write-out '
+HTTP %{http_code}
+' -X PUT -H 'Authorization: Bearer [REDACTED]' -H 'Content-Type: application/json' --data '{"facts": {"fresh": "x", "pause": "invalid"}, "replace": false}' http://127.0.0.1:7952/api/quests/094e471a-9352-495b-98c3-0ac8216e9843/facts
+{"error":"fact \"pause\" is reserved for engine state"}
+HTTP 500
+curl: (22) The requested URL returned error: 500
+
+Exit code: 22
+
+$ curl --silent --show-error --fail-with-body --write-out '
+HTTP %{http_code}
+' -X GET -H 'Authorization: Bearer [REDACTED]' -H 'Content-Type: application/json' http://127.0.0.1:7952/api/quests/094e471a-9352-495b-98c3-0ac8216e9843
+{"id":"094e471a-9352-495b-98c3-0ac8216e9843","repoId":null,"title":"API merge evidence","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5bfadfc38c/home/workspaces/094e471a-9352-495b-98c3-0ac8216e9843","slug":null,"stage":"answer","activity":"blocked","status":"needs_input","lane":"needs_you","needsHumanReason":"error: unknown agent {{ dialogue.agent }}","pause":null,"progress":[{"id":"answer","status":"fail"}],"fixLoops":0,"costUsd":0,"facts":{"existing":1,"fresh":"x","route":{"by":"explicit","rule":"agent-dialogue","request":"e290390e-d12a-4be5-a2da-e1486e82109d"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796500312576,"startedAt":1796500312577,"updatedAt":1796500312623,"sessions":[],"prompt":"API merge evidence","sessionId":null,"pipeline":"agent-dialogue","route":{"by":"explicit","rule":"agent-dialogue"},"events":[{"id":"9fc0adfe-3a70-4ee0-a902-3996749e63fa","kind":"queued","detail":"API merge evidence","ts":1796500312576},{"id":"f41dac37-bcb2-4bcc-a27e-942086a21748","kind":"stage","detail":"answer","ts":1796500312577},{"id":"31a2863b-971f-4955-97c2-b70185269e9e","kind":"stage","detail":"answer","ts":1796500312579},{"id":"f51848e4-5901-45a3-8689-ddad9bec5fac","kind":"workspace.range","detail":"{\"stepId\":\"answer\",\"runId\":\"812f155b-04c7-4d38-8fec-4a73607c164b\",\"before\":null,\"after\":null}","ts":1796500312619},{"id":"38290402-e60c-4ac9-8545-b6681118e8db","kind":"quest.blocked","detail":"error: unknown agent {{ dialogue.agent }}","ts":1796500312623}],"costs":[],"steps":[{"id":"answer","kind":"agent","stage":"answer","bot":"{{ dialogue.agent }}","needs":[],"on":{},"status":"fail","attempts":1,"detail":"unknown agent {{ dialogue.agent }}","outputFile":null,"updatedAt":1796500312623,"enteredAt":1796500312579,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":2,"maxWaitMin":null}]}
+HTTP 200
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "API replace evidence", "source": "http", "pipeline": "agent-dialogue", "facts": {"existing": 1}}'
+{"id":"2f6379b0-bf37-4d06-aab2-2485e2d0cf44","pipeline":"agent-dialogue","route":{"by":"explicit","rule":"agent-dialogue"}}
+
+Exit code: 0
+
+$ curl --silent --show-error --fail-with-body --write-out '
+HTTP %{http_code}
+' -X GET -H 'Authorization: Bearer [REDACTED]' -H 'Content-Type: application/json' http://127.0.0.1:7952/api/quests/2f6379b0-bf37-4d06-aab2-2485e2d0cf44
+{"id":"2f6379b0-bf37-4d06-aab2-2485e2d0cf44","repoId":null,"title":"API replace evidence","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5bfadfc38c/home/workspaces/2f6379b0-bf37-4d06-aab2-2485e2d0cf44","slug":null,"stage":"answer","activity":"idle","status":"running","lane":"working","needsHumanReason":null,"pause":null,"progress":[{"id":"answer","status":"running"}],"fixLoops":0,"costUsd":0,"facts":{"existing":1,"route":{"by":"explicit","rule":"agent-dialogue","request":"432c8d33-8e75-4c56-b3e7-d3b7968ea369"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796500312699,"startedAt":1796500312700,"updatedAt":1796500312701,"sessions":[],"prompt":"API replace evidence","sessionId":null,"pipeline":"agent-dialogue","route":{"by":"explicit","rule":"agent-dialogue"},"events":[{"id":"1eeecc50-07e1-4a3c-9220-107a509bc28a","kind":"queued","detail":"API replace evidence","ts":1796500312699},{"id":"1272c870-3392-4379-971f-b6aedf9a4049","kind":"stage","detail":"answer","ts":1796500312700},{"id":"c5410215-2416-42e8-b0a2-441cd02404c6","kind":"stage","detail":"answer","ts":1796500312701}],"costs":[],"steps":[{"id":"answer","kind":"agent","stage":"answer","bot":"{{ dialogue.agent }}","needs":[],"on":{},"status":"running","attempts":1,"detail":null,"outputFile":null,"updatedAt":1796500312701,"enteredAt":1796500312701,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":2,"maxWaitMin":null}]}
+HTTP 200
+
+Exit code: 0
+
+$ curl --silent --show-error --fail-with-body --write-out '
+HTTP %{http_code}
+' -X PUT -H 'Authorization: Bearer [REDACTED]' -H 'Content-Type: application/json' --data '{"facts": {"fresh": "x", "pause": "invalid"}, "replace": true}' http://127.0.0.1:7952/api/quests/2f6379b0-bf37-4d06-aab2-2485e2d0cf44/facts
+{"error":"fact \"pause\" is reserved for engine state"}
+HTTP 500
+curl: (22) The requested URL returned error: 500
+
+Exit code: 22
+
+$ curl --silent --show-error --fail-with-body --write-out '
+HTTP %{http_code}
+' -X GET -H 'Authorization: Bearer [REDACTED]' -H 'Content-Type: application/json' http://127.0.0.1:7952/api/quests/2f6379b0-bf37-4d06-aab2-2485e2d0cf44
+{"id":"2f6379b0-bf37-4d06-aab2-2485e2d0cf44","repoId":null,"title":"API replace evidence","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5bfadfc38c/home/workspaces/2f6379b0-bf37-4d06-aab2-2485e2d0cf44","slug":null,"stage":"answer","activity":"blocked","status":"needs_input","lane":"needs_you","needsHumanReason":"error: unknown agent {{ dialogue.agent }}","pause":null,"progress":[{"id":"answer","status":"fail"}],"fixLoops":0,"costUsd":0,"facts":{"existing":1,"fresh":"x","route":{"by":"explicit","rule":"agent-dialogue","request":"432c8d33-8e75-4c56-b3e7-d3b7968ea369"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796500312699,"startedAt":1796500312700,"updatedAt":1796500312734,"sessions":[],"prompt":"API replace evidence","sessionId":null,"pipeline":"agent-dialogue","route":{"by":"explicit","rule":"agent-dialogue"},"events":[{"id":"1eeecc50-07e1-4a3c-9220-107a509bc28a","kind":"queued","detail":"API replace evidence","ts":1796500312699},{"id":"1272c870-3392-4379-971f-b6aedf9a4049","kind":"stage","detail":"answer","ts":1796500312700},{"id":"c5410215-2416-42e8-b0a2-441cd02404c6","kind":"stage","detail":"answer","ts":1796500312701},{"id":"8d0060b5-72d3-4ab8-a31e-ff1e7f3bf7b1","kind":"workspace.range","detail":"{\"stepId\":\"answer\",\"runId\":\"e3c4a10e-d4eb-4f38-8c99-3065c4130250\",\"before\":null,\"after\":null}","ts":1796500312730},{"id":"80f18a47-b035-42ff-a7b1-35292940337d","kind":"quest.blocked","detail":"error: unknown agent {{ dialogue.agent }}","ts":1796500312734}],"costs":[],"steps":[{"id":"answer","kind":"agent","stage":"answer","bot":"{{ dialogue.agent }}","needs":[],"on":{},"status":"fail","attempts":1,"detail":"unknown agent {{ dialogue.agent }}","outputFile":null,"updatedAt":1796500312733,"enteredAt":1796500312701,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":2,"maxWaitMin":null}]}
+HTTP 200
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "CLI merge evidence", "source": "http", "pipeline": "agent-dialogue", "facts": {"existing": 1}}'
+{"id":"ab687045-c9e9-42c3-a4f4-904e3731ba49","pipeline":"agent-dialogue","route":{"by":"explicit","rule":"agent-dialogue"}}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli facts ab687045-c9e9-42c3-a4f4-904e3731ba49
+{
+  "existing": 1,
+  "route": {
+    "by": "explicit",
+    "rule": "agent-dialogue",
+    "request": "40f1295a-b733-4bc7-bfa3-3bd820b2ef30"
+  },
+  "route.with": {}
+}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli facts ab687045-c9e9-42c3-a4f4-904e3731ba49 --set 'fresh="x"' --set 'pause="invalid"'
+fact "pause" is reserved for engine state
+
+Exit code: 1
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli facts ab687045-c9e9-42c3-a4f4-904e3731ba49
+{
+  "existing": 1,
+  "fresh": "x",
+  "route": {
+    "by": "explicit",
+    "rule": "agent-dialogue",
+    "request": "40f1295a-b733-4bc7-bfa3-3bd820b2ef30"
+  },
+  "route.with": {}
+}
+
+Exit code: 0
+
