@@ -1,0 +1,62 @@
+Arise v1.4.47. Existing healthy fixtures: qa-cron-ui and qa-cron-empty.
+$ bin/lab-api GET /api/cron/qa-cron-bad-zone -w \\nHTTP\ %\{http_code\}\\n
+{"id":"qa-cron-bad-zone","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-bad-zone.yaml","value":{"id":"qa-cron-bad-zone","description":"","schedule":"daily at 09:00","timezone":"Invalid/Timezone","enabled":true,"then":{"uses":"event.emit","with":{"event":"custom.qa.invalid"}},"concurrency":"skip","catchUp":false,"deliver":["local"],"params":[],"instances":[]},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-bad-zone.yaml":"then:\n  uses: event.emit\n  with:\n    event: custom.qa.invalid\nschedule: daily at 09:00\ntimezone: Invalid/Timezone\nid: qa-cron-bad-zone\n"},"doc":{"then":{"uses":"event.emit","with":{"event":"custom.qa.invalid"}},"schedule":"daily at 09:00","timezone":"Invalid/Timezone","id":"qa-cron-bad-zone"}}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron -w \\nHTTP\ %\{http_code\}\\n
+{"error":"CronDate: Failed to convert date to timezone 'Invalid/Timezone'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Invalid/Timezone' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Invalid/Timezone"}
+HTTP 500
+exit=0
+$ bin/lab-api DELETE /api/cron/qa-cron-bad-zone\?scope=user -w \\nHTTP\ %\{http_code\}\\n -o data/cron-qa/delete-zone-response.json
+
+HTTP 200
+exit=0
+$ bin/lab-api PUT /api/cron/qa-cron-bad-zone-b\?scope=user -w \\nHTTP\ %\{http_code\}\\n --data \{\"value\":\{\"then\":\{\"uses\":\"event.emit\"\,\"with\":\{\"event\":\"custom.qa.invalid\"\}\}\,\"schedule\":\"daily\ at\ 14:00\"\,\"timezone\":\"Europe/NotACity\"\}\}
+{"error":"CronDate: Failed to convert date to timezone 'Europe/NotACity'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Europe/NotACity' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Europe/NotACity"}
+HTTP 500
+exit=0
+$ bin/lab-api GET /api/cron/qa-cron-bad-zone-b -w \\nHTTP\ %\{http_code\}\\n
+{"id":"qa-cron-bad-zone-b","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-bad-zone-b.yaml","value":{"id":"qa-cron-bad-zone-b","description":"","schedule":"daily at 14:00","timezone":"Europe/NotACity","enabled":true,"then":{"uses":"event.emit","with":{"event":"custom.qa.invalid"}},"concurrency":"skip","catchUp":false,"deliver":["local"],"params":[],"instances":[]},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-bad-zone-b.yaml":"then:\n  uses: event.emit\n  with:\n    event: custom.qa.invalid\nschedule: daily at 14:00\ntimezone: Europe/NotACity\nid: qa-cron-bad-zone-b\n"},"doc":{"then":{"uses":"event.emit","with":{"event":"custom.qa.invalid"}},"schedule":"daily at 14:00","timezone":"Europe/NotACity","id":"qa-cron-bad-zone-b"}}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron -w \\nHTTP\ %\{http_code\}\\n
+{"error":"CronDate: Failed to convert date to timezone 'Europe/NotACity'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Europe/NotACity' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Europe/NotACity"}
+HTTP 500
+exit=0
+$ bin/lab-api DELETE /api/cron/qa-cron-bad-zone-b\?scope=user -w \\nHTTP\ %\{http_code\}\\n -o data/cron-qa/delete-zone-response.json
+
+HTTP 200
+exit=0
+$ bin/lab-api PUT /api/cron/qa-cron-bad-zone\?scope=user -w \\nHTTP\ %\{http_code\}\\n --data \{\"value\":\{\"then\":\{\"uses\":\"event.emit\"\,\"with\":\{\"event\":\"custom.qa.invalid\"\}\}\,\"schedule\":\"daily\ at\ 09:00\"\,\"timezone\":\"Invalid/Timezone\"\}\}
+{"error":"CronDate: Failed to convert date to timezone 'Invalid/Timezone'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Invalid/Timezone' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Invalid/Timezone"}
+HTTP 500
+exit=0
+$ bin/lab-api GET /api/cron/qa-cron-bad-zone -w \\nHTTP\ %\{http_code\}\\n
+{"id":"qa-cron-bad-zone","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-bad-zone.yaml","value":{"id":"qa-cron-bad-zone","description":"","schedule":"daily at 09:00","timezone":"Invalid/Timezone","enabled":true,"then":{"uses":"event.emit","with":{"event":"custom.qa.invalid"}},"concurrency":"skip","catchUp":false,"deliver":["local"],"params":[],"instances":[]},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-bad-zone.yaml":"then:\n  uses: event.emit\n  with:\n    event: custom.qa.invalid\nschedule: daily at 09:00\ntimezone: Invalid/Timezone\nid: qa-cron-bad-zone\n"},"doc":{"then":{"uses":"event.emit","with":{"event":"custom.qa.invalid"}},"schedule":"daily at 09:00","timezone":"Invalid/Timezone","id":"qa-cron-bad-zone"}}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron -w \\nHTTP\ %\{http_code\}\\n
+{"error":"CronDate: Failed to convert date to timezone 'Invalid/Timezone'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Invalid/Timezone' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Invalid/Timezone"}
+HTTP 500
+exit=0
+$ bin/lab-api DELETE /api/cron/qa-cron-bad-zone\?scope=user -w \\nHTTP\ %\{http_code\}\\n -o data/cron-qa/delete-zone-response.json
+
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron | jq --arg id qa-cron-ui .items\[\]\ \|\ select\(.id==\$id\)\ \|\ \{id\,timezone\,enabled\,schedule\,nextRunAt\,upcoming\,running\,lastRun:.lastRun.status\,problems\}
+{
+  "id": "qa-cron-ui",
+  "timezone": null,
+  "enabled": true,
+  "schedule": "every 4h",
+  "nextRunAt": 1796492856108,
+  "upcoming": [
+    1796492953404,
+    1796507353404,
+    1796521753404
+  ],
+  "running": false,
+  "lastRun": "success",
+  "problems": []
+}
+exit=0
