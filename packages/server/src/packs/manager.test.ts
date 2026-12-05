@@ -250,14 +250,18 @@ describe("remove", () => {
     expect(existsSync(installDir(f.projectScope, "acme/lib", "2.1.0"))).toBe(true);
   });
 
-  test("preserves an implicit user library during pruning while its project dependent is installed", async () => {
+  test("preserves an implicit user library during pruning when the locked project copy has no manifest", async () => {
     const f = removalFixture();
     await install(f, "github:acme/app@v1.0.0");
+    await install(f, "github:acme/lib@v2.1.0", f.projectScope);
     await install(f, "github:acme/client@v1.0.0", f.projectScope);
+    const projectLib = installDir(f.projectScope, "acme/lib", "2.1.0");
+    rmSync(join(projectLib, "arise-pack.yaml"));
     const library = lockOf(f).packs["acme/lib"];
     const projectLock = lockOf(f, "project");
     expect(library?.explicit).toBe(false);
-    expect(projectLock.packs["acme/lib"]).toBeUndefined();
+    expect(projectLock.packs["acme/lib"]?.version).toBe("2.1.0");
+    expect(existsSync(projectLib)).toBe(true);
     expect(projectLock.packs["acme/client"]?.dependencies).toEqual({ "acme/lib": "2.1.0" });
     expect(f.manager.remove(f.user, "acme/app", false, [f.projectScope])).toEqual(["acme/app"]);
     const userLock = lockOf(f);

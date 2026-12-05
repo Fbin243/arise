@@ -143,10 +143,11 @@ function dependentsOf(lock: Lock, id: string): string[] {
 function projectDependents(scopes: readonly PackScope[]): Map<string, Set<string>> {
   const byDependency = new Map<string, Set<string>>();
   for (const scope of scopes) {
-    const { packs } = readScopeLock(scope);
-    for (const [id, entry] of Object.entries(packs)) {
+    const packs = installedPacks(scope);
+    const supplied = new Set(packs.filter((pack) => pack.manifest !== undefined && pack.problems.length === 0).map((pack) => pack.id));
+    for (const { id, entry } of packs) {
       for (const dependency of Object.keys(entry.dependencies)) {
-        if (dependency in packs) continue;
+        if (supplied.has(dependency)) continue;
         const dependents = byDependency.get(dependency) ?? new Set<string>();
         dependents.add(id);
         byDependency.set(dependency, dependents);
