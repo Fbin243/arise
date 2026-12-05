@@ -1,0 +1,19 @@
+$ gh run view 47526490619 --repo Fbin243/arise --log-failed
+
+Exit code: 0 (no output)
+
+$ gh api repos/Fbin243/arise/actions/jobs/145695870688/logs --allow-escape-sequences (smoke step excerpt)
+2026-12-05T13:49:53.6432950Z ##[group]Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup --confirm-high-rss
+2026-12-05T13:49:53.6433610Z bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup --confirm-high-rss
+2026-12-05T13:49:53.6522110Z shell: /bin/bash -e {0}
+2026-12-05T13:49:53.6522300Z ##[endgroup]
+2026-12-05T13:49:53.6888350Z $ bun scripts/binary-smoke.ts --no-build "--idle=10" "--startup-ms=5000" --confirm-slow-startup --confirm-high-rss
+2026-12-05T13:49:57.5355660Z arise 1.4.47 (api 1, config 1)
+2026-12-05T13:50:10.2919850Z binary 98.7 MB, startup 2707 ms, rss 259.4 MB after 10s idle
+2026-12-05T13:50:10.3849360Z confirming smoke budgets with fresh daemon (1/2)
+2026-12-05T13:50:23.2309160Z binary 98.7 MB, startup 2809 ms, rss 260.5 MB after 10s idle
+2026-12-05T13:50:23.2987970Z binary smoke failed: rss 260.5MB exceeds the budget of 250MB
+2026-12-05T13:50:23.2998510Z error: script "binary:smoke" exited with code 1
+2026-12-05T13:50:23.3016610Z ##[error]Process completed with exit code 1.
+
+Exit code: 0

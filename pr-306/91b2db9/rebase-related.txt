@@ -1,0 +1,9 @@
+$ bun test packages/dashboard/src/upgrade-ui.test.ts packages/server/src/http/server.test.ts packages/server/src/http/static.test.ts packages/server/src/http/auth.test.ts scripts/binary-metrics.test.ts scripts/binary-smoke.test.ts scripts/release-config.test.ts scripts/smoke-process.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 140 pass
+ 0 fail
+ 574 expect() calls
+Ran 140 tests across 8 files. [30.03s]
+
+Exit code: 0
