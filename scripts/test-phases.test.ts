@@ -16,6 +16,7 @@ const SUBPROCESS_TESTS = [
   "packages/server/src/boot/registry-reload.test.ts",
   "packages/server/src/packs/tools.test.ts",
   "packages/server/src/upgrade/worker-ports.test.ts",
+  "scripts/check.test.ts",
   "scripts/install.test.ts",
   "tests/packs-research.test.ts",
   "tests/packs-support-triage.test.ts",

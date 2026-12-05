@@ -34,6 +34,7 @@ const subprocessFiles = [
   "packages/server/src/upgrade/backup.test.ts",
   "packages/server/src/upgrade/native-mutex.test.ts",
   "packages/server/src/upgrade/worker-ports.test.ts",
+  "scripts/check.test.ts",
   "scripts/install.test.ts",
   "scripts/local-linux-process.test.ts",
   "scripts/upgrade-worker-ordering.test.ts",
