@@ -15,6 +15,16 @@ const doctor: DoctorReport = {
     { id: "runtime", label: "Runtime", status: "fail", detail: "Runtime is unavailable" },
   ],
 };
+const healthy: DoctorReport = {
+  at: Date.UTC(2025, 0, 1, 12),
+  status: "ok",
+  checks: [{ id: "daemon", label: "Daemon", status: "ok", detail: "Initial daemon check" }],
+};
+const recovered: DoctorReport = {
+  ...healthy,
+  at: Date.UTC(2025, 0, 1, 13),
+  checks: [{ id: "daemon", label: "Daemon", status: "ok", detail: "Fresh daemon check" }],
+};
 
 let server: PreviewServer;
 test.beforeAll(async () => {
@@ -42,6 +52,10 @@ async function openPage(page: Page, area: "quests" | "config", report = doctor) 
     const json = replies.get(path);
     return json === undefined ? route.fulfill({ status: 404 }) : route.fulfill({ json });
   });
+  return visitDashboard(page, area);
+}
+
+async function visitDashboard(page: Page, area: "quests" | "config") {
   const address = server.httpServer.address();
   if (address === null || typeof address === "string") throw new Error("Missing dashboard preview address");
   await page.goto(`http://127.0.0.1:${address.port}/#/${area}`);
@@ -203,3 +217,98 @@ for (const viewport of [desktop, compactDesktop]) {
     });
   });
 }
+
+async function openHealthyDoctor(page: Page) {
+  const header = await openPage(page, "config", healthy);
+  const trigger = healthButton(header);
+  await expect(trigger).toHaveAccessibleDescription("System Online");
+  await expect(trigger).toHaveAttribute("data-tone", "success");
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Health checks" });
+  await expect(dialog.getByText("Initial daemon check")).toBeVisible();
+  return { trigger, dialog };
+}
+
+for (const viewport of [desktop, compactDesktop]) {
+  test(`browser disconnect and automatic recovery at ${viewport.width}×${viewport.height}`, async ({ page, context }) => {
+    await page.setViewportSize(viewport);
+    const { trigger, dialog } = await openHealthyDoctor(page);
+    const checked = await dialog.getByText(/^checked /).innerText();
+    const statusReply = Promise.withResolvers<void>();
+    const doctorReply = Promise.withResolvers<void>();
+    await page.route("**/api/status", async (route) => {
+      await statusReply.promise;
+      await route.fulfill({ json: { stop: false } });
+    });
+    await page.route("**/api/health/doctor", async (route) => {
+      await doctorReply.promise;
+      await route.fulfill({ json: recovered });
+    });
+    try {
+      await context.setOffline(true);
+      await expect(trigger).toHaveAccessibleDescription("System Offline");
+      await expect(trigger).not.toHaveAttribute("data-tone", "success");
+      await dialog.getByRole("button", { name: "Re-check" }).click();
+      await expect(dialog.getByRole("status")).toHaveText("Could not re-check: the browser is offline");
+      const stale = dialog.getByText(/^Last successful check · Stale/);
+      await expect(stale).toContainText(checked);
+      await expect(dialog.getByText("Initial daemon check")).toBeVisible();
+      await expect(dialog.getByText("ok", { exact: true })).toHaveCount(1);
+      await context.setOffline(false);
+      await expect(trigger).toHaveAccessibleDescription("System Unavailable");
+      await expect(stale).toBeVisible();
+      statusReply.resolve();
+      await expect(trigger).toHaveAccessibleDescription("System Online");
+      await expect(stale).toBeVisible();
+      doctorReply.resolve();
+      await expect(dialog.getByText("Fresh daemon check")).toBeVisible();
+      await expect(stale).toBeHidden();
+      await expect(dialog.getByText(/^checked /)).not.toHaveText(checked);
+      await expect(dialog.getByRole("status")).toBeEmpty();
+    } finally {
+      statusReply.resolve();
+      doctorReply.resolve();
+    }
+  });
+}
+
+test("a failed Doctor request stales the report even when status is healthy", async ({ page }) => {
+  const { trigger, dialog } = await openHealthyDoctor(page);
+  await page.route("**/api/health/doctor", (route) => route.fulfill({ status: 503, json: { error: "Doctor is unavailable" } }));
+  await dialog.getByRole("button", { name: "Re-check" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Doctor is unavailable");
+  await expect(trigger).toHaveAccessibleDescription("System Online");
+  await expect(trigger).toHaveAttribute("data-tone", "neutral");
+  await expect(dialog.getByText(/^Last successful check · Stale/)).toBeVisible();
+});
+
+test("status polling recovers from daemon failures without a browser reconnect", async ({ page }) => {
+  const { trigger, dialog } = await openHealthyDoctor(page);
+  let daemonDown = true;
+  const doctorReply = Promise.withResolvers<void>();
+  await page.route("**/api/status", (route) => daemonDown
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: { stop: true } }));
+  await page.route("**/api/health/doctor", async (route) => {
+    if (daemonDown) return route.fulfill({ status: 503, json: { error: "Doctor is unavailable" } });
+    await doctorReply.promise;
+    return route.fulfill({ json: recovered });
+  });
+  try {
+    await expect(trigger).toHaveAccessibleDescription("System Unavailable", { timeout: 10_000 });
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    const stale = dialog.getByText(/^Last successful check · Stale/);
+    await expect(stale).toBeVisible();
+    await dialog.getByRole("button", { name: "Re-check" }).click();
+    await expect(dialog.getByRole("status")).toContainText("Doctor is unavailable");
+    daemonDown = false;
+    await expect(trigger).toHaveAccessibleDescription("System Halted", { timeout: 10_000 });
+    await expect(stale).toBeVisible();
+    doctorReply.resolve();
+    await expect(dialog.getByText("Fresh daemon check")).toBeVisible();
+    await expect(stale).toBeHidden();
+    await expect(dialog.getByRole("status")).toBeEmpty();
+  } finally {
+    doctorReply.resolve();
+  }
+});
