@@ -1,0 +1,16 @@
+Arise v1.4.40; quest Files link #/quests/6bae57e5-06e0-4867-aa47-0d2745761e91/files?path=README.md
+The dashboard remained on this URL across switches. At 1440 the branch label is qa-switch-alpha while the diff says QA SWITCH beta. At 1024 and 390 the branch label is qa-switch-beta while the diff says QA SWITCH alpha. A subsequent automatic refresh aligned the preview with the selected branch. The API reads below show the content selected by each switch.
+
+$ bin/arise-lab worktree use 6bae57e5-06e0-4867-aa47-0d2745761e91 qa-switch-alpha
+switched to /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-alpha (qa-switch-alpha)
+[exit 0]
+$ bin/lab-api GET /api/quests/6bae57e5-06e0-4867-aa47-0d2745761e91/workdir/diff?path=README.md
+["QA SWITCH alpha"]
+[exit 0]
+
+$ bin/arise-lab worktree use 6bae57e5-06e0-4867-aa47-0d2745761e91 qa-switch-beta
+switched to /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-beta (qa-switch-beta)
+[exit 0]
+$ bin/lab-api GET /api/quests/6bae57e5-06e0-4867-aa47-0d2745761e91/workdir/diff?path=README.md
+["QA SWITCH beta"]
+[exit 0]
