@@ -10,6 +10,31 @@ import { decisionButton, decisionView, quest, runningStep } from "./quest-detail
 await registryTestDom();
 const { createRoot } = await import("react-dom/client");
 
+test.each([
+  { worktree: "/fixture/worktree", branch: null },
+  { worktree: null, branch: "fixture" },
+])("workspace detail provides a continuous fill chain for %o", async (workspace) => {
+  const { host, close } = await decisionView({ ...quest, ...workspace }, async () => Response.json({ ok: true }));
+  try {
+    const reveal = host.querySelector("section[data-quest-detail-workspace] > [data-quest-detail-body] > [data-reveal]");
+    expect(reveal?.querySelector(":scope > [data-reveal-content] > header h2")?.textContent).toBe(quest.title);
+    expect(reveal?.querySelector(":scope > [data-reveal-content] > [data-workdir-browser] > .quest-workspace > .workspace-quest"))
+      .not.toBeNull();
+  } finally {
+    await close();
+  }
+});
+
+test("quest detail without a worktree or branch keeps the normal layout", async () => {
+  const { host, close } = await decisionView(quest, async () => Response.json({ ok: true }));
+  try {
+    expect(host.querySelector('section[aria-label="Quest detail"] h2')?.textContent).toBe(quest.title);
+    expect(host.querySelector("[data-quest-detail-workspace], .quest-workspace")).toBeNull();
+  } finally {
+    await close();
+  }
+});
+
 test("quest links share repository context without offering an OpenChamber control for an existing session", async () => {
   const text = "**Approval content** [spec](https://example.test/spec) #64";
   const pull = "https://github.com/team/project/pull/64";

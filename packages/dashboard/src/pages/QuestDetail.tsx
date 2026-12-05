@@ -284,10 +284,11 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
 
 export function Detail({ id, onClose, initialPath }: { id: string; onClose: () => void; initialPath?: string | null | undefined }) {
   const { data, error } = useQuery({ ...questDetailOptions(id), ...useQuestFallback() });
+  const hasWorkspace = data !== undefined && (data.worktree !== null || data.branch !== null);
   return (
-    <section aria-label="Quest detail" className="min-w-0">
+    <section aria-label="Quest detail" data-quest-detail-workspace={hasWorkspace ? "" : undefined} className="min-w-0">
       <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>
-      <div className="flex min-w-0 flex-col pb-5">
+      <div data-quest-detail-body="" className="flex min-w-0 flex-col pb-5">
         {error && <p role="alert" className={reason}>{error.message}</p>}
         <Reveal loading={!data && !error} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
         {data && <>
@@ -299,7 +300,7 @@ export function Detail({ id, onClose, initialPath }: { id: string; onClose: () =
             </h2>
           </div>
         </header>
-        {(data.worktree !== null || data.branch !== null) ?
+        {hasWorkspace ?
           <WorkdirBrowser key={data.id} questId={data.id} live={data.activity === "active"} initialPath={initialPath}>
             <DetailBody data={data} />
           </WorkdirBrowser> : <DetailBody key={data.id} data={data} />}

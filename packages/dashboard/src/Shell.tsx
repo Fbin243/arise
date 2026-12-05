@@ -242,6 +242,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   return (
     <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
     <div
+      data-dashboard-shell=""
       className={`grid min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
     >
       <button
@@ -267,7 +268,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </div>
         <Sidebar route={route} />
       </aside>
-      <div className="@container/page min-w-0">
+      <div data-shell-page="" className="@container/page min-w-0">
         <RuntimeBanner />
         <UpgradeBanner actions={upgrade} />
         <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
@@ -290,7 +291,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </header>
         <ScopeBanner />
         <main id="main" data-nav-page={route.tab} tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
-          <div key={route.tab} className="motion-fade">{children}</div>
+          <div key={route.tab} data-route-content="" className="motion-fade">{children}</div>
         </main>
       </div>
       {hint !== null && <WhichKey hint={hint} />}

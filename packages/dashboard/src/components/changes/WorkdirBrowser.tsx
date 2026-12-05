@@ -152,7 +152,7 @@ function Preview({ browser: b }: { browser: Browser }) {
 export function WorkdirBrowser({ questId, live, initialPath = null, children }: Props) {
   const b = useBrowser(questId, live, initialPath);
   const [open, setOpen] = useState(true);
-  return <div className="min-w-0">
+  return <div data-workdir-browser="" className="min-w-0">
     <div className="mb-2 flex items-center justify-end gap-2">
       {b.restored && !b.readOnly && <UndoBanner questId={questId} restored={b.restored} onDismiss={() => b.setRestored(null)} />}
       <button type="button" className={iconButton} aria-pressed={open} onClick={() => setOpen(!open)}><ActionLabel icon="folder" label={open ? "Hide file explorer" : "Show file explorer"} /></button>

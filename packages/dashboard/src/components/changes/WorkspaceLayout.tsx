@@ -33,7 +33,7 @@ function ResizeHandle({ root, target, name }: ResizeProps) {
   const [value, setValue] = useState(280);
   const [stacked, setStacked] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 1099px)");
+    const query = window.matchMedia("(width < 1100px)");
     const sync = () => setStacked(query.matches);
     sync();
     query.addEventListener("change", sync);

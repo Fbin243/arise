@@ -20,6 +20,6 @@ export function Reveal({ loading, fallback, className = "", children, ref }: {
   return <div ref={ref} aria-busy={loading} data-reveal={animated ? "animated" : "static"}
     className={`${pending ? "min-h-24" : ""} ${className}`.trim()}>
     {pending ? <div data-loading-placeholder="" aria-hidden={!waiting} className={waiting ? "motion-fade" : "invisible"}>{fallback}</div> :
-      <div className={`grid gap-4 ${animated ? "motion-fade" : ""}`.trim()}>{loading ? content.current : children}</div>}
+      <div data-reveal-content="" className={`grid gap-4 ${animated ? "motion-fade" : ""}`.trim()}>{loading ? content.current : children}</div>}
   </div>;
 }

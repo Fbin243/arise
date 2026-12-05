@@ -1,6 +1,36 @@
 @import "tailwindcss";
 @import "./motion.css";
 
+@media (width >= 1100px) {
+  [data-dashboard-shell]:has([data-quest-detail-workspace]) {
+    height: 100dvh;
+    grid-template-rows: minmax(0, 1fr);
+
+    & > [data-shell-page],
+    & > [data-shell-page] > main,
+    & [data-route-content] {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+    }
+
+    & > [data-shell-page] > :not(main) {
+      flex: none;
+    }
+
+    & > [data-shell-page] > main,
+    & [data-route-content] {
+      flex: 1;
+    }
+
+    & [data-route-content] > [data-page-layout] {
+      min-height: 0;
+      flex: 1;
+      grid-template-rows: minmax(0, 1fr);
+    }
+  }
+}
+
 @font-face {
   font-family: "Chakra Petch";
   font-style: normal;
