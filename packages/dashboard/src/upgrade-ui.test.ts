@@ -59,6 +59,14 @@ async function tick() {
   await act(async () => { await Bun.sleep(25); });
 }
 
+async function waitForUi(ready: () => boolean, label: string) {
+  const deadline = Date.now() + 2000;
+  while (!ready()) {
+    if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label}`);
+    await act(async () => { await Bun.sleep(10); });
+  }
+}
+
 function required<T>(value: T | null | undefined): T {
   if (value == null) throw new Error("Missing fixture element");
   return value;
@@ -432,22 +440,34 @@ test("operation storage rejects invalid ids and never clears a different operati
 test("a version change reloads catalog eligibility before offering Upgrade again", async () => {
   let version = "1.1.0";
   let reads = 0;
+  const refreshedCatalog = Promise.withResolvers<Response>();
   const { container, client } = await mount(h(Surface), (url) => {
     if (url.endsWith("/version")) return Response.json({ ...identityFixture(), productVersion: version });
     if (url.includes("/upgrade/versions")) {
       reads += 1;
-      return Response.json({ status: "fresh", checkedAt: null, versions: [version === "1.1.0" ? newer : { ...newer, relation: "older" }] });
+      if (version !== "1.1.0") return refreshedCatalog.promise;
+      return Response.json({ status: "fresh", checkedAt: null, versions: [newer] });
     }
     return defaultResponse(url);
   });
-  await click(container, "v1.1.0");
-  expect(findButton(container, "Upgrade")).toBeDefined();
+  await waitForUi(() => findButton(container, "v1.1.0") !== undefined, "initial daemon version");
+  await act(async () => required(findButton(container, "v1.1.0")).click());
+  await waitForUi(() => findButton(container, "Upgrade") !== undefined, "initial Upgrade button");
+
   version = "1.3.0";
   await act(async () => { await client.refetchQueries({ queryKey: ["version"] }); });
-  await tick();
+  await waitForUi(() => reads >= 2 && findButton(container, "v1.3.0") !== undefined, "refreshed catalog request");
+  expect(findButton(container, "Upgrade")).toBeUndefined();
+
+  await act(async () => {
+    refreshedCatalog.resolve(Response.json({
+      status: "fresh", checkedAt: null, versions: [{ ...newer, relation: "older" }],
+    }));
+  });
+  const releaseRow = () => container.querySelector(`[role="dialog"] select option[value="${newer.version}"]`);
+  await waitForUi(() => releaseRow()?.textContent?.endsWith(" · older") === true, "refreshed release eligibility");
   expect(reads).toBe(2);
   expect(findButton(container, "Upgrade")).toBeUndefined();
-  expect(options(container).querySelector(`option[value="${newer.version}"]`)).toBeDefined();
 });
 
 test("acknowledging a pruned operation restores the version picker without verifying the result", async () => {
