@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { makeFakePorts } from "@arise/core";
 import { parse } from "yaml";
+import { extractInvocations } from "../../../../scripts/docs-commands.js";
 import { ModuleHost } from "../app/module-host.js";
 import { createEnv } from "../app/env.js";
 import { QuestService } from "../app/quest-service.js";
@@ -62,7 +64,7 @@ function setup(config: string) {
     });
     return { status: res.status, data: (await res.json()) as Record<string, unknown> };
   };
-  return { home, call };
+  return { app, dir, home, call };
 }
 
 interface PackRow {
@@ -81,6 +83,109 @@ function packsKey(home: string): Record<string, unknown> {
   const packs = typeof doc === "object" && doc !== null && "packs" in doc ? doc.packs : undefined;
   return typeof packs === "object" && packs !== null ? (packs as Record<string, unknown>) : {};
 }
+
+const repoExample = "/absolute/path/to/repo";
+const guides = [
+  {
+    file: "docs/setup.md",
+    examples: [
+      "integration list --scope user",
+      "integration enable code --scope user",
+      "integration disable code --scope user",
+      `repo add ${repoExample}`,
+      `integration list --scope project --repo ${repoExample}`,
+      `integration enable code --scope project --repo ${repoExample}`,
+      `integration disable code --scope project --repo ${repoExample}`,
+    ],
+  },
+  {
+    file: "docs/packs.md",
+    examples: ["integration enable code --scope user", "integration disable code --scope user", "integration list --scope user"],
+  },
+];
+
+function guideExamples(file: string) {
+  const source = readFileSync(new URL(`../../../../${file}`, import.meta.url), "utf8");
+  return extractInvocations(file, source).filter(
+    ({ words }) => words[0] === "integration" || words.join(" ") === `repo add ${repoExample}`,
+  );
+}
+
+function fixtureCli(ctx: ReturnType<typeof setup>, origin: string) {
+  const cli = fileURLToPath(new URL("../../../cli/src/main.ts", import.meta.url));
+  return async (words: string[]) => {
+    const child = Bun.spawn({
+      cmd: [process.execPath, cli, ...words],
+      cwd: ctx.dir,
+      env: {
+        HOME: ctx.dir,
+        ARISE_HOME: ctx.home,
+        ARISE_API_URL: origin,
+        ARISE_API_TOKEN: "test-api-token",
+        ARISE_TUNNEL: "none",
+      },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 5_000,
+    });
+    const [exitCode, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return { exitCode, stdout, stderr };
+  };
+}
+
+function checkIntegrationExample(words: string[], configs: { user: string; project: string }) {
+  const project = words.includes("project");
+  const selected = project ? configs.project : configs.user;
+  const other = project ? configs.user : configs.project;
+  const selectedBefore = readFileSync(selected, "utf8");
+  const otherBefore = readFileSync(other, "utf8");
+  return (stdout: string) => {
+    expect(readFileSync(other, "utf8")).toBe(otherBefore);
+    const selectedAfter = readFileSync(selected, "utf8");
+    if (words[1] === "list") {
+      expect(selectedAfter).toBe(selectedBefore);
+      expect(JSON.parse(stdout)).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ id: "code" })]) });
+    } else {
+      expect(selectedAfter).not.toBe(selectedBefore);
+      expect(parse(selectedAfter)).toMatchObject({ modules: { code: { enabled: words[1] === "enable" } } });
+    }
+  };
+}
+
+it("runs the documented integration commands through the CLI", async () => {
+  const config = "configVersion: 1\nmodel: test/default\nmodules:\n  code: { enabled: false }\n";
+  const ctx = setup(config);
+  const repo = join(ctx.dir, "example repo");
+  mkdirSync(join(repo, ".arise"), { recursive: true });
+  expect(Bun.spawnSync(["git", "init", "-q", repo]).exitCode).toBe(0);
+  const configs = { user: join(ctx.home, "config.yaml"), project: join(repo, ".arise", "config.yaml") };
+  writeFileSync(configs.project, config);
+  const server = Bun.serve({ fetch: ctx.app.fetch, port: 0, hostname: "127.0.0.1" });
+  try {
+    const run = fixtureCli(ctx, server.url.origin);
+    for (const { file, examples } of guides) {
+      const invocations = guideExamples(file);
+      for (const { line, words } of invocations) {
+        const check = checkIntegrationExample(words, configs);
+        const { exitCode, stdout, stderr } = await run(words.map((word) => (word === repoExample ? repo : word)));
+        expect({ command: `${file}:${line}: arise ${words.join(" ")}`, exitCode, stderr }).toEqual({
+          command: `${file}:${line}: arise ${words.join(" ")}`,
+          exitCode: 0,
+          stderr: "",
+        });
+        if (words[0] === "integration") check(stdout);
+      }
+      expect(invocations.map(({ words }) => words.join(" "))).toEqual(examples);
+    }
+  } finally {
+    await server.stop(true);
+  }
+}, 30_000);
 
 describe("bundled packs follow their integration", () => {
   it("a disabled integration disables its bundled pack even when the pack entry only has config", async () => {

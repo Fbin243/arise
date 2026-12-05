@@ -281,7 +281,24 @@ Secrets are loaded at startup from the environment and home `.env`. `GITHUB_TOKE
 
 ## Built-in integrations
 
-Configure built-ins under `modules.<id>`, or use the Extensions page and `arise integration list`, `arise integration enable <id>`, `arise integration disable <id>`. Invalid integration settings disable that integration with reported problems; dependent pipelines cannot run.
+Configure built-ins under `modules.<id>`, or use the Extensions page or CLI. Invalid integration settings disable that integration with reported problems; dependent pipelines cannot run.
+
+`--scope user` selects the user configuration and cannot be combined with `--repo`:
+
+```sh
+arise integration list --scope user
+arise integration enable code --scope user
+arise integration disable code --scope user
+```
+
+`--scope project` selects one registered repository and requires `--repo` on every integration command, including `list`. Register the repository with `arise repo add` as shown below and replace `/absolute/path/to/repo` throughout with its absolute path (quote the path if it contains spaces):
+
+```sh
+arise repo add /absolute/path/to/repo
+arise integration list --scope project --repo /absolute/path/to/repo
+arise integration enable code --scope project --repo /absolute/path/to/repo
+arise integration disable code --scope project --repo /absolute/path/to/repo
+```
 
 The code planner uses `modules.code.plan.mode`: `auto`, `grill`, `direct`. Override per quest with `--grill` or `--direct`. Answer with `arise answer <id> "..."`, approve with `arise approve <id>`, request revisions with `arise feedback <id> "..."`.
 
