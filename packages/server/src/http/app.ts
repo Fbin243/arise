@@ -1,5 +1,6 @@
 import { dirname } from "node:path";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ProviderAuthPort as AccountsHost, RuntimeFormsPort, TranscriptPort, TranscriptPagesPort } from "@arise/sdk/ports";
 import type { ModuleHost } from "../app/module-host.js";
@@ -213,6 +214,7 @@ export function createApp(d: HttpDeps): Hono {
       const body = e.problems.length > 0 ? { error: e.message, problems: e.problems } : { error: e.message };
       return c.json(body, e.status as ContentfulStatusCode);
     }
+    if (e instanceof HTTPException && e.status === 400) return c.json({ error: e.message }, 400);
     return c.json({ error: e.message }, 500);
   });
   app.get("*", async (c) => {
