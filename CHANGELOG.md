@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.45] - 2026-12-05
+
+### Changed
+
+- #230 [Dashboard] Tab moves focus behind the open Doctor dialog (#307)
+- docs(integrations): document explicit CLI scopes (#308)
+- #213 [CLI] Help prints nothing when JSON mode is enabled (#293)
+- #229 [CLI] Facts silently drops all but the last --set (#302)
+- fix(server): reject unknown integration IDs before PATCH writes (#300)
+
 ## [1.4.40] - 2026-12-05
 
 ### Changed

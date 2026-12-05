@@ -1,6 +1,6 @@
 {
   "name": "@arise/e2e",
-  "version": "1.4.40",
+  "version": "1.4.45",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
