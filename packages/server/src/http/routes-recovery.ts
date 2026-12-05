@@ -1,3 +1,4 @@
+import { ReservedFactKeyError } from "@arise/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { QuestService } from "../app/quest-service.js";
@@ -45,8 +46,14 @@ export function recoveryRoutes(d: RecoveryRouteDeps) {
     })
     .put("/quests/:id/facts", valid("json", factsBody), (c) => {
       const body = c.req.valid("json");
-      const changed = controls(c.req.param("id")).editFacts(c.req.param("id"), body.facts, body.replace === true);
-      return c.json({ ok: true, changed });
+      const id = c.req.param("id");
+      try {
+        const changed = controls(id).editFacts(id, body.facts, body.replace === true);
+        return c.json({ ok: true, changed });
+      } catch (error) {
+        if (error instanceof ReservedFactKeyError) return c.json({ error: error.message }, 400);
+        throw error;
+      }
     })
     .post("/quests/:id/pause", valid("json", reason), guard, (c) => {
       controls(c.req.param("id")).pause(c.req.param("id"), present(c.req.valid("json").reason));

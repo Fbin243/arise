@@ -1,6 +1,6 @@
 import type { Db } from "./db.js";
 import { parseJson } from "./json.js";
-import { isReservedFactKey } from "./reserved-keys.js";
+import { assertFactKeyAllowed } from "./reserved-keys.js";
 import type { OutputsRepo } from "./outputs.js";
 
 interface OutputKey {
@@ -56,7 +56,7 @@ export class FactsRepo {
   }
 
   set(questId: string, key: string, value: unknown): void {
-    if (isReservedFactKey(key)) throw new Error(`fact "${key}" is reserved for engine state`);
+    assertFactKeyAllowed(key);
     const out = this.outputKeys.has(key) ? split(key) : undefined;
     if (out !== undefined) {
       this.outputs.set(questId, out.step, { attempt: this.attempt(questId, out.step), field: out.field, value });

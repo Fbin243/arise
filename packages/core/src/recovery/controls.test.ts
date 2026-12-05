@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { parsePause } from "./policy.js";
 import { BUILD, setup } from "./test-support.js";
 
@@ -102,8 +102,47 @@ describe("QuestControls", () => {
     expect(controls.editFacts(t.questId, { a: null, ghost: null })).toEqual(["-a"]);
     expect(controls.editFacts(t.questId, { c: true }, true)).toEqual(["+c", "-b"]);
     expect(t.store.facts.all(t.questId)).toEqual({ c: true });
-    expect(t.store.questEvents.list(t.questId).filter((e) => e.kind === "facts_edit")).toHaveLength(4);
     expect(controls.editFacts(t.questId, { c: true })).toEqual([]);
+    expect(controls.editFacts(t.questId, { c: true }, true)).toEqual([]);
+    expect(
+      t.store.questEvents
+        .list(t.questId)
+        .filter((e) => e.kind === "facts_edit")
+        .map((e) => e.detail),
+    ).toEqual(["+a, +b", "b", "-a", "+c, -b"]);
+  });
+
+  it("rejects reserved keys with null even when nothing would change", async () => {
+    const { t, controls } = await rig();
+    const before = t.store.facts.all(t.questId);
+    const events = t.kinds();
+    expect(() => controls.editFacts(t.questId, { pause: null })).toThrow('fact "pause" is reserved');
+    expect(() => controls.editFacts(t.questId, { fresh: 1, "retry.build": null }, true)).toThrow('fact "retry.build" is reserved');
+    expect(t.store.facts.all(t.questId)).toEqual(before);
+    expect(t.kinds()).toEqual(events);
+  });
+
+  it.each([
+    ["merge", false],
+    ["replace", true],
+  ] as const)("rolls back facts %s when audit insertion fails", async (_mode, replace) => {
+    const { t, controls } = await rig();
+    t.store.facts.set(t.questId, "existing", 1);
+    t.store.facts.set(t.questId, "drop", true);
+    t.store.facts.set(t.questId, "omitted", 2);
+    const before = t.store.facts.all(t.questId);
+    const events = t.kinds();
+    const add = spyOn(t.store.questEvents, "add").mockImplementation(() => {
+      throw new Error("audit insert failed");
+    });
+    try {
+      expect(() => controls.editFacts(t.questId, { existing: 3, fresh: 4, drop: null }, replace)).toThrow("audit insert failed");
+      expect(add).toHaveBeenCalledWith(t.questId, "facts_edit", replace ? "existing, +fresh, -drop, -omitted" : "existing, +fresh, -drop");
+      expect(t.store.facts.all(t.questId)).toEqual(before);
+      expect(t.kinds()).toEqual(events);
+    } finally {
+      add.mockRestore();
+    }
   });
 
   it("pauses by hand once, then resumes", async () => {
