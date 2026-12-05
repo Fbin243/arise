@@ -104,6 +104,7 @@ export {
 export { type StepFacts, stepFactsOf } from "./step-facts.js";
 export { type BudgetState, type BudgetVerdict, checkBudget } from "./budget.js";
 export { type StoreOptions, Store } from "./store/index.js";
+export { ReservedFactKeyError } from "./store/reserved-keys.js";
 export type { StorePort } from "./store/port.js";
 export { JobWorker, type JobHandler, type WorkerOptions } from "./jobs/worker.js";
 export { Outbox } from "./jobs/outbox.js";

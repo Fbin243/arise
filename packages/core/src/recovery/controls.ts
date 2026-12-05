@@ -3,6 +3,7 @@ import { dependentsOf } from "../exec/graph.js";
 import type { QuestExecutor } from "../quest-executor.js";
 import type { Step } from "../registry/schemas/pipeline.js";
 import type { Store } from "../store/index.js";
+import { assertFactKeyAllowed } from "../store/reserved-keys.js";
 import type { ContinueOpts } from "./continue.js";
 import { type PauseInfo, parsePause } from "./policy.js";
 
@@ -76,22 +77,23 @@ export class QuestControls {
 
   editFacts(questId: string, facts: Record<string, unknown>, replace = false): string[] {
     const { store, life } = this.d;
-    store.quests.must(questId);
-    const before = store.facts.all(questId);
-    const changed: string[] = [];
-    for (const [key, value] of Object.entries(facts)) {
-      const mark = this.applyFact(questId, key, value, before);
-      if (mark !== undefined) changed.push(mark);
-    }
-    if (replace) {
-      for (const key of Object.keys(before)) {
-        if (key in facts) continue;
+    return store.withTx(() => {
+      store.quests.must(questId);
+      for (const key of Object.keys(facts)) assertFactKeyAllowed(key);
+      const before = store.facts.all(questId);
+      const changed: string[] = [];
+      for (const [key, value] of Object.entries(facts)) {
+        const mark = this.applyFact(questId, key, value, before);
+        if (mark !== undefined) changed.push(mark);
+      }
+      const omitted = replace ? Object.keys(before).filter((key) => !(key in facts)) : [];
+      for (const key of omitted) {
         store.facts.remove(questId, key);
         changed.push(`-${key}`);
       }
-    }
-    if (changed.length > 0) life.event(questId, "facts_edit", changed.join(", "));
-    return changed;
+      if (changed.length > 0) life.event(questId, "facts_edit", changed.join(", "));
+      return changed;
+    });
   }
 
   pause(questId: string, note = "paused by hand"): void {

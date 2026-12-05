@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { QUEST_SCOPE, isReservedFactKey } from "./reserved-keys.js";
+import { QUEST_SCOPE, ReservedFactKeyError, assertFactKeyAllowed } from "./reserved-keys.js";
 
 test("flags control keys and leaves business facts alone", () => {
   for (const key of [
@@ -15,8 +15,12 @@ test("flags control keys and leaves business facts alone", () => {
     "remind.c",
     "alert.d",
   ]) {
-    expect(isReservedFactKey(key)).toBe(true);
+    expect(() => assertFactKeyAllowed(key)).toThrow(ReservedFactKeyError);
   }
-  for (const key of ["plan.text", "ticket", "retrying"]) expect(isReservedFactKey(key)).toBe(false);
+  for (const key of ["plan.text", "ticket", "retrying"]) expect(() => assertFactKeyAllowed(key)).not.toThrow();
   expect(QUEST_SCOPE).toBe("@quest");
+});
+
+test("identifies the offending key", () => {
+  expect(() => assertFactKeyAllowed("pause")).toThrow(expect.objectContaining({ key: "pause" }));
 });

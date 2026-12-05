@@ -183,7 +183,27 @@ describe("recovery API", () => {
     expect(r.json["changed"]).toEqual(["-old", "+fresh"]);
     expect(s.engine.store.facts.get(s.id, "fresh")).toBe("x");
     expect((await s.api("PUT", `/quests/${s.id}/facts`, { facts: [] })).status).toBe(400);
-    expect((await s.api("PUT", `/quests/nope/facts`, { facts: {} })).status).toBe(500);
+    expect((await s.api("PUT", `/quests/nope/facts`, { facts: { pause: null } })).status).toBe(500);
+  });
+
+  it.each([
+    ["merge", false],
+    ["replace", true],
+  ] as const)("rejects a reserved key without applying the facts %s", async (_mode, replace) => {
+    const s = await failedQuest();
+    s.engine.store.facts.set(s.id, "existing", 1);
+    const path = `/quests/${s.id}`;
+    const before = await s.api("GET", path);
+    expect(before.json["facts"]).toMatchObject({ existing: 1 });
+    const edits = () => s.engine.store.questEvents.list(s.id).filter((e) => e.kind === "facts_edit");
+    const events = edits();
+    const response = await s.api("PUT", `${path}/facts`, { facts: { fresh: "x", pause: "invalid" }, replace });
+    const after = await s.api("GET", path);
+    expect({ response, facts: after.json["facts"], events: edits() }).toEqual({
+      response: { status: 400, json: { error: expect.stringContaining("pause") } },
+      facts: before.json["facts"],
+      events,
+    });
   });
 
   it("refuses controls on a finished quest", async () => {
