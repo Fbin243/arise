@@ -1,0 +1,8 @@
+$ bun test packages/builtins/src/git/workdir.test.ts packages/server/src/http/routes-workdir.test.ts packages/dashboard/src/components/changes/UndoBanner.test.tsx 
+bun test v1.4.4 (38afee6c8)
+
+ 27 pass
+ 0 fail
+ 179 expect() calls
+Ran 27 tests across 3 files. [8.45s]
+exit: 0

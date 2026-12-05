@@ -1,0 +1,509 @@
+$ bun test --rerun-each 20 packages/dashboard/src/components/changes/UndoBanner.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #1)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #2)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #3)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #4)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #5)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #6)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #7)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #8)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #9)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #10)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #11)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #12)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #13)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #14)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #15)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #16)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #17)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #18)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #19)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx: (run #20)
+
+# Unhandled error between tests
+-------------------------------
+23913 |     function resolveEventType() {
+23914 |       var event = window.event;
+23915 |       return event && event !== schedulerEvent ? event.type : null;
+23916 |     }
+23917 |     function resolveEventTimeStamp() {
+23918 |       var event = window.event;
+                          ^
+ReferenceError: window is not defined
+      at resolveEventTimeStamp (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:23918:19)
+      at startUpdateTimerByLane (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:6031:19)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8628:12)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:68:6)
+      at notifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:17:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:35:6)
+      at forEach (1:11)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:34:19)
+      at batchNotifyFn (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:20:3)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/node_modules/.bun/@tanstack+query-core@5.108.4/node_modules/@tanstack/query-core/build/modern/notifyManager.js:33:4)
+-------------------------------
+
+
+ 20 pass
+ 0 fail
+ 20 errors
+ 120 expect() calls
+Ran 20 tests across 1 file. [505.00ms]
+exit: 1
