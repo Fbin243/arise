@@ -1,0 +1,8 @@
+$ bun test packages/server/src/http/worktree-switch.test.ts packages/server/src/http/server.test.ts packages/builtins/src/git/switch.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 85 pass
+ 0 fail
+ 197 expect() calls
+Ran 85 tests across 3 files. [2.51s]
+Exit code: 0
