@@ -20,12 +20,22 @@ function configValue(raw: string): Record<string, unknown> {
   }
 }
 
+function revisionConflict(path: string, expectedRevision: string | undefined) {
+  if (expectedRevision === undefined) return;
+  const { revision } = configSnapshot(path);
+  return revision === expectedRevision ? undefined : { currentRevision: revision };
+}
+
 export function writeConfigYaml(
   engine: QuestService,
   target: Target,
   raw: string,
   expectedRevision?: string,
 ): { path: string; reloadProblems: string[] } | { currentRevision: string } {
+  const path = configPathOf(target);
+  const conflict = revisionConflict(path, expectedRevision);
+  if (conflict !== undefined) return conflict;
+
   const value = configValue(raw);
   const parsed = ConfigSchema.safeParse(withoutPacks(value));
   if (!parsed.success) {
@@ -44,13 +54,10 @@ export function writeConfigYaml(
         packs.error.issues.map((issue) => `packs.${issue.path.join(".")} ${issue.message}`),
       );
   }
-  const path = configPathOf(target);
   assertWritable(path);
   if (expectedRevision === undefined || expectedRevision === missingConfigRevision) mkdirSync(dirname(path), { recursive: true });
-  if (expectedRevision !== undefined) {
-    const { revision } = configSnapshot(path);
-    if (revision !== expectedRevision) return { currentRevision: revision };
-  }
+  const latestConflict = revisionConflict(path, expectedRevision);
+  if (latestConflict !== undefined) return latestConflict;
   writeFileSync(path, raw);
   return { path, reloadProblems: engine.reloadAll() };
 }

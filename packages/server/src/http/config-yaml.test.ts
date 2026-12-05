@@ -197,6 +197,31 @@ test("rejects stale project YAML and requires a fresh revision after a second ex
   expect(ctx.onChange).toHaveBeenCalledTimes(1);
 });
 
+test("reports a stale revision before validating malformed YAML or an invalid config", async () => {
+  const ctx = setup();
+  const url = "/config?scope=user";
+  const file = join(ctx.home, "config.yaml");
+  const original = revisionBody.parse((await ctx.call("GET", url)).data).revision;
+  const external = Buffer.from("# External edit\r\nmodel: test/new\r\n");
+  writeFileSync(file, external);
+  const current = revisionBody.parse((await ctx.call("GET", url)).data).revision;
+
+  for (const [raw, error] of [
+    ["model: [", "invalid config YAML"],
+    ["limits: { maxConcurrent: -1 }\n", "config validation failed"],
+  ]) {
+    const stale = await ctx.call("PUT", url, { raw, expectedRevision: original });
+    expect(stale).toEqual({
+      status: 409,
+      data: { error: "Config YAML changed on disk", code: "config_conflict", currentRevision: current },
+    });
+    const matching = await ctx.call("PUT", url, { raw, expectedRevision: current });
+    expect(matching).toMatchObject({ status: 422, data: { error, problems: expect.any(Array) } });
+    expect(readFileSync(file)).toEqual(external);
+    expect(ctx.onChange).not.toHaveBeenCalled();
+  }
+});
+
 test("distinguishes missing user config from creation and deletion of an empty file", async () => {
   const ctx = setup();
   const url = "/config?scope=user";
