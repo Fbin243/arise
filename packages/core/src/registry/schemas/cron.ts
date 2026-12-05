@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTimezone } from "../../cron/schedule.js";
 import { DESCRIPTION, ENABLED, minutes, duration } from "./common.js";
 import type { JobParam } from "./watcher.js";
 import { ThenSchema, type Then } from "./then.js";
@@ -16,7 +17,7 @@ export const CronSchema = z.strictObject({
   id: z.string().optional(),
   description: DESCRIPTION,
   schedule: z.string().optional(),
-  timezone: z.string().optional(),
+  timezone: z.string().refine(isValidTimezone, "expected a valid timezone").optional(),
   catchUp: z.boolean().default(false),
   concurrency: z.enum(["skip", "parallel"]).default("skip"),
   ["then"]: ThenSchema,
