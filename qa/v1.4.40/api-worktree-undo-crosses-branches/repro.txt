@@ -1,0 +1,111 @@
+Arise v1.4.40; lab cwd; fixture-only edits
+$ bin/lab-api POST /api/requests --data '{"repo":"fbc298b3-cee3-4897-a23e-9290266aa159","pipeline":"lab-approval","source":"http","text":"QA switch snapshot 1"}' -w '
+HTTP %{http_code}
+'
+{"id":"a01ba9dd-5c69-410a-9168-2c3299fc49ff","pipeline":"lab-approval","route":{"by":"explicit","rule":"lab-approval"}}
+HTTP 201
+[exit 0]
+$ bin/lab-api GET /api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff
+{"status":"awaiting_approval","activity":"idle","branch":"arise/a01ba9dd","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_a01ba9dd","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"lab-approval","request":"27f99795-41e7-40e5-9ec6-74a4324e8d8c"},"route.with":{}},"steps":[{"id":"report","status":"success","attempts":1,"detail":""},{"id":"review","status":"wait","attempts":1,"detail":"awaiting approval"},{"id":"done","status":"pending","attempts":0,"detail":null}]}
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-snapshot-a /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-snapshot-a main
+Preparing worktree (new branch 'qa-switch-snapshot-a')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ sh -c 'printf "%s" "$1" > "$2/README.md"' sh 'Synthetic edit in old worktree 1
+' /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_a01ba9dd
+[exit 0]
+$ bin/lab-api GET '/api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff/workdir/file?path=README.md&rev=work'
+{"text":"Synthetic edit in old worktree 1\n"}
+[exit 0]
+$ bin/lab-api POST /api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff/workdir/revert --data '{"files":[{"path":"README.md"}],"to":"head"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"snapshot":"01796475140419-60870af0","paths":["README.md"]}
+HTTP 200
+[exit 0]
+$ bin/lab-api POST /api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff/worktree --data '{"target":"qa-switch-snapshot-a"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-snapshot-a","branch":"qa-switch-snapshot-a"}
+HTTP 200
+[exit 0]
+$ sh -c 'printf "%s" "$1" > "$2/README.md"' sh 'Unsaved new-worktree draft 1
+' home/worktrees/lab-repo/qa-switch-snapshot-a
+[exit 0]
+$ bin/lab-api GET '/api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff/workdir/file?path=README.md&rev=work'
+{"text":"Unsaved new-worktree draft 1\n"}
+[exit 0]
+$ bin/lab-api GET /api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff/workdir/snapshots -w '
+HTTP %{http_code}
+'
+{"snapshots":[{"id":"01796475140419-60870af0","at":1796475140419,"paths":["README.md"]}]}
+HTTP 200
+[exit 0]
+$ bin/lab-api POST /api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff/workdir/undo --data '{"snapshot":"01796475140419-60870af0"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"snapshot":{"id":"01796475140419-60870af0","at":1796475140419,"paths":["README.md"]}}
+HTTP 200
+[exit 0]
+$ bin/lab-api GET '/api/quests/a01ba9dd-5c69-410a-9168-2c3299fc49ff/workdir/file?path=README.md&rev=work'
+{"text":"Synthetic edit in old worktree 1\n"}
+[exit 0]
+$ tail -1 /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_a01ba9dd/README.md
+Fixture project for Arise QA.
+[exit 0]
+$ bin/lab-api POST /api/requests --data '{"repo":"fbc298b3-cee3-4897-a23e-9290266aa159","pipeline":"lab-approval","source":"http","text":"QA switch snapshot 2"}' -w '
+HTTP %{http_code}
+'
+{"id":"cd0451e8-d009-41a3-8da7-793e960f0dfd","pipeline":"lab-approval","route":{"by":"explicit","rule":"lab-approval"}}
+HTTP 201
+[exit 0]
+$ bin/lab-api GET /api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd
+{"status":"awaiting_approval","activity":"idle","branch":"arise/cd0451e8","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_cd0451e8","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"lab-approval","request":"78cde89f-3b58-449c-8fe6-9cb60944a00e"},"route.with":{}},"steps":[{"id":"report","status":"success","attempts":1,"detail":""},{"id":"review","status":"wait","attempts":1,"detail":"awaiting approval"},{"id":"done","status":"pending","attempts":0,"detail":null}]}
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-snapshot-b /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-snapshot-b main
+Preparing worktree (new branch 'qa-switch-snapshot-b')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ sh -c 'printf "%s" "$1" > "$2/README.md"' sh 'Synthetic edit in old worktree 2
+' /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_cd0451e8
+[exit 0]
+$ bin/lab-api GET '/api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd/workdir/file?path=README.md&rev=work'
+{"text":"Synthetic edit in old worktree 2\n"}
+[exit 0]
+$ bin/lab-api POST /api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd/workdir/revert --data '{"files":[{"path":"README.md"}],"to":"head"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"snapshot":"01796475141187-509197c1","paths":["README.md"]}
+HTTP 200
+[exit 0]
+$ bin/lab-api POST /api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd/worktree --data '{"target":"qa-switch-snapshot-b"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-snapshot-b","branch":"qa-switch-snapshot-b"}
+HTTP 200
+[exit 0]
+$ sh -c 'printf "%s" "$1" > "$2/README.md"' sh 'Unsaved new-worktree draft 2
+' home/worktrees/lab-repo/qa-switch-snapshot-b
+[exit 0]
+$ bin/lab-api GET '/api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd/workdir/file?path=README.md&rev=work'
+{"text":"Unsaved new-worktree draft 2\n"}
+[exit 0]
+$ bin/lab-api GET /api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd/workdir/snapshots -w '
+HTTP %{http_code}
+'
+{"snapshots":[{"id":"01796475141187-509197c1","at":1796475141187,"paths":["README.md"]}]}
+HTTP 200
+[exit 0]
+$ bin/lab-api POST /api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd/workdir/undo --data '{"snapshot":"01796475141187-509197c1"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"snapshot":{"id":"01796475141187-509197c1","at":1796475141187,"paths":["README.md"]}}
+HTTP 200
+[exit 0]
+$ bin/lab-api GET '/api/quests/cd0451e8-d009-41a3-8da7-793e960f0dfd/workdir/file?path=README.md&rev=work'
+{"text":"Synthetic edit in old worktree 2\n"}
+[exit 0]
+$ tail -1 /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_cd0451e8/README.md
+Fixture project for Arise QA.
+[exit 0]
