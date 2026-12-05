@@ -182,15 +182,6 @@ describe("request ingress", () => {
     expect(names(s)).toEqual(["request.received", "quest.routed"]);
   });
 
-  it("answers a redelivered rejected key with the same rejection", async () => {
-    const s = setup({}, undefined, config("  - else: reject\n"));
-    const first = await s.engine.requests.submit({ text: "x", source: "telegram", key: "k1" });
-    const again = await s.engine.requests.submit({ text: "x", source: "telegram", key: "k1" });
-    expect(first.ok).toBe(false);
-    expect(again).toEqual(first);
-    expect(names(s)).toEqual(["request.received", "request.rejected"]);
-  });
-
   it("refuses a request that names a repository it does not know", async () => {
     const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
     await expect(s.engine.requests.submit({ text: "x", source: "cli", repo: "nope" })).rejects.toThrow("unknown repo nope");
@@ -222,6 +213,51 @@ describe("request ingress over http", () => {
     const rejected = await post(s, { text: "hi", source: "cli" });
     expect(rejected.status).toBe(422);
     expect(await rejected.json()).toMatchObject({ error: expect.stringContaining("no matching route"), suggestions: ["chat", "simple"] });
+  });
+
+  it("replays a keyed rejection with the original route diagnostics without rerunning the script", async () => {
+    let calls = 0;
+    const s = setup({ script: () => ({ exitCode: ++calls, stderr: "boom" }) }, undefined, {
+      ...config("  - { id: pick, match: { source: http }, route: scripts/pick.sh }\n  - else: reject\n"),
+      "scripts/pick.sh": "#!/bin/sh\n",
+    });
+    const input = { text: "x", source: "http", key: "failed-route" };
+    const first = await post(s, input);
+    const body = await first.json();
+    expect(first.status).toBe(422);
+    expect(body).toEqual({
+      error: "no matching route; pipelines: chat, simple",
+      suggestions: ["chat", "simple"],
+      problems: ["route script failed (pick): exit 1: boom"],
+    });
+    const replay = await post(s, input);
+    expect(replay.status).toBe(422);
+    expect(await replay.json()).toEqual(body);
+    expect(calls).toBe(1);
+    expect(names(s)).toEqual(["request.received", "request.rejected"]);
+  });
+
+  it("returns empty problems on both attempts for a plain keyed rejection", async () => {
+    const s = setup({}, undefined, config("  - else: reject\n"));
+    const input = { text: "x", source: "http", key: "plain-rejection" };
+    const body = { error: "no matching route; pipelines: chat, simple", suggestions: ["chat", "simple"], problems: [] };
+    for (const response of [await post(s, input), await post(s, input)]) {
+      expect(response.status).toBe(422);
+      expect(await response.json()).toEqual(body);
+    }
+    expect(names(s)).toEqual(["request.received", "request.rejected"]);
+  });
+
+  it("replays a legacy keyed rejection with empty problems", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const input = { text: "x", source: "http", key: "legacy-rejection" };
+    const payload = { request: "original-request", error: "original error", suggestions: ["old-pipeline"] };
+    const event = s.engine.bus.emit("request.rejected", payload, { source: "ingress:http", key: input.key });
+    expect(event?.payload).toEqual(payload);
+    const replay = await post(s, input);
+    expect(replay.status).toBe(422);
+    expect(await replay.json()).toEqual({ error: payload.error, suggestions: payload.suggestions, problems: [] });
+    expect(names(s)).toEqual(["request.rejected"]);
   });
 
   it("validates the body and the removed create route is gone", async () => {

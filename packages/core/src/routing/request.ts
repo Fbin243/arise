@@ -38,6 +38,7 @@ export const RejectedSchema = z.strictObject({
   request: z.string().min(1),
   error: z.string().min(1),
   suggestions: z.array(z.string()),
+  problems: z.array(z.string()).default([]),
 });
 
 export type RequestPayload = z.output<typeof RequestSchema>;
