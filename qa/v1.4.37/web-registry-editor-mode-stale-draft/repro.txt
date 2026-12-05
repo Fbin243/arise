@@ -1,0 +1,6 @@
+Arise v1.4.37 macOS arm64 QA lab, dashboard /#/cron, New job, ID qa-web-cron.
+Trial 1: in Form set Schedule to 0 9 * * *. Click Raw YAML. It shows schedule: "0 * * * *".
+Trial 2: click Form, set Schedule to 0 10 * * *. Click Raw YAML. It again shows schedule: "0 * * * *".
+No dialog or warning was displayed. The job ID stayed the same across both modes.
+Version-pinned source packages/dashboard/src/components/RegistryEditor.tsx:284–306: mode switch updates the mode only, and Save selects the draft for the current mode.
+The two trials did not persist the template job.
