@@ -1,0 +1,33 @@
+$ git worktree add --detach /Users/lap15223/.arise/worktrees/arise/quest-404-before-17967b14 origin/main
+Preparing worktree (detached HEAD e5d77e77)
+HEAD is now at e5d77e77 fix(server): return 404 for missing quest controls (#240)
+exit=0
+
+From the detached worktree:
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py start
+Preview ready at 127.0.0.1:7952 (isolated daemon; state JSON excerpt)
+exit=0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[one-time login URL redacted]
+exit=0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT /api/pipelines/preview-approval\?scope=user \{\"value\":\{\"steps\":\[\{\"id\":\"hold\",\"uses\":\"approval\",\"with\":\{\"message\":\"Preview\ fixture\"\}\}\]\}\}
+{"ok":true,"id":"preview-approval","scope":"user","paths":["/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/96b278748a/home/pipelines/preview-approval.yaml"],"reloadProblems":["base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml"],"entry":{"id":"preview-approval","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/96b278748a/home/pipelines/preview-approval.yaml","value":{"id":"preview-approval","description":"","guardrails":[],"deliver":[],"steps":[{"id":"hold","uses":"approval","with":{"message":"Preview fixture"},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/96b278748a/home/pipelines/preview-approval.yaml":"steps:\n  - id: hold\n    uses: approval\n    with:\n      message: Preview fixture\nid: preview-approval\n"},"doc":{"steps":[{"id":"hold","uses":"approval","with":{"message":"Preview fixture"}}],"id":"preview-approval"}}}
+exit=0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests \{\"text\":\"Quest\ board\ preview\ fixture\",\"source\":\"cli\",\"pipeline\":\"preview-approval\"\}
+{"id":"d4240caf-e34e-4e9b-b8ad-e318c119fe26","pipeline":"preview-approval","route":{"by":"explicit","rule":"preview-approval"}}
+exit=0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/26edc94b-956b-4534-b4e7-c27dd5884ac5
+{"error":"not found"}
+exit=1
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+exit=0
+
+From the branch worktree:
+$ git worktree remove /Users/lap15223/.arise/worktrees/arise/quest-404-before-17967b14
+exit=0

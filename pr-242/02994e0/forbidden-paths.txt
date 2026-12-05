@@ -1,0 +1,8 @@
++zsh:1> bun run forbidden-paths
+$ bun scripts/forbidden-paths.ts
+forbidden-paths: tracked paths clean; no content or secret scan performed
++zsh:1> code=0 
++zsh:1> printf '\nexit=%s\n' 0
+
+exit=0
++zsh:1> exit 0

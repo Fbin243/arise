@@ -1,0 +1,29 @@
+chrome-iso live-browser transcript; no mocked responses or fake timers.
+For the before samples, the built dashboard was served by the isolated daemon at 127.0.0.1:7952 from a detached origin/main worktree (e5d77e77). The after samples use the isolated daemon from commit 02994e0e. Login URLs are redacted.
+
+Exact chrome-iso measurement script installed by evaluate_script (waitForStableDom=false) on each signed-in dashboard:
+async () => { window.measureMissingQuest = (id, doneMs = 8000) => { if (![...document.querySelectorAll('[data-nav-item]')].some(el => el.textContent.includes('Quest board preview fixture'))) throw Error('Board not ready'); const url = new URL(`/api/quests/${id}`, location.origin).href; const start = performance.now(); const sample = { viewport: `${innerWidth}x${innerHeight}`, id, elapsedMs: null }; const requests = () => performance.getEntriesByName(url).filter(e => e.startTime >= start).map(e => ({ status: e.responseStatus, startMs: +(e.startTime - start).toFixed(1) })); window.missingQuestResult = new Promise(resolve => { function frame() { const now = performance.now() - start; const alert = [...document.querySelectorAll('[role=alert]')].find(el => el.textContent.trim() === 'not found' && el.checkVisibility({opacityProperty:true,visibilityProperty:true}) && el.getBoundingClientRect().height > 0); if (alert && sample.elapsedMs === null) sample.elapsedMs = +now.toFixed(1); if (now < doneMs) requestAnimationFrame(frame); else resolve({ ...sample, requests: requests() }); } requestAnimationFrame(frame); }); location.hash = `/quests/${id}`; return new Promise(resolve => setTimeout(() => resolve({ ...sample, loading: document.body.innerText.includes('Loading quest…'), requests: requests() }), 300)); }; return window.measureMissingQuest('26edc94b-956b-4534-b4e7-c27dd5884ac5'); }
+
+For later samples, use emulate with viewport "<width>x<height>x1" and run:
+() => window.measureMissingQuest('a532f03e-8751-4d5a-aa79-63631b52d86c')
+() => window.measureMissingQuest('64fca6aa-68ff-4e4f-8bdf-5f6b6968e182')
+
+After each screenshot, read the completed 8-second request window and navigate back to the loaded quest board:
+async () => { const result = await window.missingQuestResult; location.hash = '/quests'; return result; }
+For the last sample, () => window.missingQuestResult is sufficient.
+
+Before (origin/main)
+1440x900: at 300 ms {"elapsedMs":null,"loading":true,"requests":[{"status":404,"startMs":7.6}]}
+1440x900: end {"elapsedMs":7039.6,"requests":[{"status":404,"startMs":7.6},{"status":404,"startMs":1012.7},{"status":404,"startMs":3024},{"status":404,"startMs":7033.3}]}
+1024x700: at 300 ms {"elapsedMs":null,"loading":true,"requests":[{"status":404,"startMs":9.1}]}
+1024x700: end {"elapsedMs":7037.6,"requests":[{"status":404,"startMs":9.1},{"status":404,"startMs":1012.2},{"status":404,"startMs":3021.1},{"status":404,"startMs":7028.9}]}
+390x844: at 300 ms {"elapsedMs":null,"loading":true,"requests":[{"status":404,"startMs":7.8}]}
+390x844: end {"elapsedMs":7041.1,"requests":[{"status":404,"startMs":7.8},{"status":404,"startMs":1012.7},{"status":404,"startMs":3020.4},{"status":404,"startMs":7025.2}]}
+
+After (02994e0e)
+1440x900: at 300 ms {"elapsedMs":16.3,"loading":false,"requests":[{"status":404,"startMs":5.6}]}
+1440x900: end {"elapsedMs":16.3,"requests":[{"status":404,"startMs":5.6}]}
+1024x700: at 300 ms {"elapsedMs":17,"loading":false,"requests":[{"status":404,"startMs":7.3}]}
+1024x700: end {"elapsedMs":17,"requests":[{"status":404,"startMs":7.3}]}
+390x844: at 300 ms {"elapsedMs":17,"loading":false,"requests":[{"status":404,"startMs":5.5}]}
+390x844: end {"elapsedMs":17,"requests":[{"status":404,"startMs":5.5}]}
