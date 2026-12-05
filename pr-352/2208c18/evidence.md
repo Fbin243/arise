@@ -1,0 +1,4 @@
+- `bun test` cron and registry regressions: before fix, 4 expected failures; after fix, 102 passed. See `before-cron-regression.txt` and `after-cron-regression.txt`.
+- `bun run check:fast` (263 passed) and `bun run forbidden-paths` passed. See `check-fast.txt` and `forbidden-paths.txt`.
+- `arise-branch-preview.py api`: after the original deadline, baseline history showed one scheduled run; fixed history stayed empty until one successful manual run. See `before-preview-api.txt` and `after-preview-api.txt`.
+- Dashboard Cron history after the deadline: `before-1440x900-cron-history.png`, `before-390x844-cron-history.png`, `after-1440x900-cron-history.png`, `after-390x844-cron-history.png`.

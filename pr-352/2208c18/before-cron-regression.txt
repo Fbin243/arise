@@ -1,0 +1,110 @@
+$ bun test packages/server/src/http/registry-cron.test.ts packages/core/src/cron/service.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/core/src/cron/service.test.ts:
+240 |     const manual = job({ scheduleText: undefined });
+241 |     const h = harness([manual]);
+242 |     expect(h.svc.arm(scheduled)).toBe(T0 + 10_000);
+243 |     const fired = h.svc.fire(manual, T0 + 10_001);
+244 |     await h.svc.idle();
+245 |     expect(fired).toBeUndefined();
+                        ^
+error: expect(received).toBeUndefined()
+
+Received: {
+  runId: "25060ec4-ee55-4d98-82f9-31780a6590e2",
+  done: Promise { <resolved> },
+}
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_clear-queued-cron-run-12f40179/packages/core/src/cron/service.test.ts:245:19)
+(fail) cron service > ignores a stale scheduled fire when the job no longer has a schedule [13.59ms]
+256 |     h.svc.setScriptState("j", { cursor: "saved" });
+257 |     const running = h.svc.fire(scheduled, T0 + 10_000);
+258 |     expect(h.store.cron.state("j")?.done).toBe(1);
+259 | 
+260 |     expect(h.svc.arm(manual, T0 + 11_000)).toBeNull();
+261 |     expect(h.store.cron.state("j")).toMatchObject({ schedule: null, next_run_at: null, last_run_at: T0 });
+                                          ^
+error: expect(received).toMatchObject(expected)
+
+  {
++   "done": 1,
++   "job_key": "j",
+    "last_run_at": 1767225600000,
+    "next_run_at": null,
+-   "schedule": null,
++   "schedule": "in 10s",
++   "state": "{"cursor":"saved"}",
+  }
+
+- Expected  - 1
++ Received  + 4
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_clear-queued-cron-run-12f40179/packages/core/src/cron/service.test.ts:261:37)
+(fail) cron service > re-arms the same schedule after removal and preserves state and runs [11.81ms]
+
+packages/server/src/http/registry-cron.test.ts:
+31 |   const queued = engine.store.jobs.byDedupe(DEDUPE);
+32 |   if (queued === undefined) throw new Error("expected a queued cron occurrence");
+33 |   expect(queued.runAt).toBe(Date.now() + 10_000);
+34 | 
+35 |   expect(await call("PUT", SAVE, JOB)).toMatchObject({ status: 200 });
+36 |   expect(engine.store.jobs.byDedupe(DEDUPE)).toBeUndefined();
+                                                  ^
+error: expect(received).toBeUndefined()
+
+Received: {
+  id: "4c551ba7-086e-43b6-b595-1dc70d3f7455",
+  kind: "cron.run",
+  payload: {
+    key: "beat",
+  },
+  runAt: 1796494725454,
+  leaseOwner: null,
+  leaseUntil: null,
+  attempts: 0,
+  dedupeKey: "cron:beat",
+  nextRunAt: null,
+  nextPayload: null,
+  failed: 0,
+  lastError: null,
+}
+
+      at removeSchedule (/Users/lap15223/.arise/worktrees/arise/arise_clear-queued-cron-run-12f40179/packages/server/src/http/registry-cron.test.ts:36:46)
+      at async <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_clear-queued-cron-run-12f40179/packages/server/src/http/registry-cron.test.ts:74:30)
+(fail) cancels a queued cron occurrence when saved without a schedule on the original service [63.76ms]
+31 |   const queued = engine.store.jobs.byDedupe(DEDUPE);
+32 |   if (queued === undefined) throw new Error("expected a queued cron occurrence");
+33 |   expect(queued.runAt).toBe(Date.now() + 10_000);
+34 | 
+35 |   expect(await call("PUT", SAVE, JOB)).toMatchObject({ status: 200 });
+36 |   expect(engine.store.jobs.byDedupe(DEDUPE)).toBeUndefined();
+                                                  ^
+error: expect(received).toBeUndefined()
+
+Received: {
+  id: "8009524f-c24f-4d55-9e2f-19e68d097467",
+  kind: "cron.run",
+  payload: {
+    key: "beat",
+  },
+  runAt: 1796494725518,
+  leaseOwner: null,
+  leaseUntil: null,
+  attempts: 0,
+  dedupeKey: "cron:beat",
+  nextRunAt: null,
+  nextPayload: null,
+  failed: 0,
+  lastError: null,
+}
+
+      at removeSchedule (/Users/lap15223/.arise/worktrees/arise/arise_clear-queued-cron-run-12f40179/packages/server/src/http/registry-cron.test.ts:36:46)
+      at async <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_clear-queued-cron-run-12f40179/packages/server/src/http/registry-cron.test.ts:74:30)
+(fail) cancels a queued cron occurrence when saved without a schedule after recovery [29.49ms]
+
+ 16 pass
+ 4 fail
+ 68 expect() calls
+Ran 20 tests across 2 files. [1459.00ms]
+Exit code: 1
