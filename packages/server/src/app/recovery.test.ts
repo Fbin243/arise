@@ -206,6 +206,36 @@ describe("recovery API", () => {
     });
   });
 
+  it("preserves facts changed after the opening read and records only patched keys", async () => {
+    const s = await failedQuest();
+    const quest = `/quests/${s.id}`;
+    const initial = { items: 13, updated: "old", removed: true, discard: true };
+    expect((await s.api("PUT", `${quest}/facts`, { facts: initial })).status).toBe(200);
+    const opened = await s.api("GET", quest);
+    expect(opened.status).toBe(200);
+    expect(opened.json["facts"]).toMatchObject(initial);
+
+    const concurrent = await s.api("PUT", `${quest}/facts`, {
+      facts: { parallel: "second writer", updated: "new", removed: null },
+    });
+    expect(concurrent.status).toBe(200);
+    const saved = await s.api("PUT", `${quest}/facts`, { facts: { items: 14, discard: null }, replace: false });
+    expect(saved.status).toBe(200);
+    expect(saved.json["changed"]).toEqual(["items", "-discard"]);
+
+    const current = await s.api("GET", quest);
+    expect(current.status).toBe(200);
+    expect(current.json["facts"]).toMatchObject({ items: 14, updated: "new", parallel: "second writer" });
+    expect(current.json["facts"]).not.toHaveProperty("removed");
+    expect(current.json["facts"]).not.toHaveProperty("discard");
+    const events = current.json["events"] as { kind: string; detail: string }[];
+    expect(events.filter((event) => event.kind === "facts_edit").map((event) => event.detail)).toEqual([
+      "+items, +updated, +removed, +discard",
+      "+parallel, updated, -removed",
+      "items, -discard",
+    ]);
+  });
+
   it("refuses controls on a finished quest", async () => {
     const s = await failedQuest({ shellResults: [true] });
     expect(s.engine.store.quests.must(s.id).completed).toBe(1);

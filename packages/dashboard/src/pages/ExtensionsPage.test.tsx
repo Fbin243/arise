@@ -1,10 +1,12 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { Window } from "happy-dom";
-import { act, type ReactNode } from "react";
-import { setHttpClient } from "../api";
+import { act, type ReactNode, useState } from "react";
+import { api, setHttpClient } from "../api";
 import { FactsPanel } from "../components/FactsPanel";
+import { ToastProvider } from "../components/Toast";
+import { PageFindContext } from "../page-find-state";
 import { ExtensionsPage } from "./ExtensionsPage";
 import { KeysPage } from "./KeysPage";
 
@@ -165,8 +167,110 @@ test("Facts and Keys keep distinct submit and browser-only validation controls",
   expect(writes.size).toBe(0);
   await clickText(facts, "Save");
   await clickText(key, "Save");
-  expect(writes.get("/api/quests/quest/facts")).toEqual({ facts: { ready: true }, replace: true });
+  expect(writes.get("/api/quests/quest/facts")).toEqual({ facts: { ready: true }, replace: false });
   expect(writes.get("/api/keys/TOKEN")).toEqual({ value: "test-value" });
+});
+
+function factsEndpoint(facts: Record<string, unknown>) {
+  const stored = new Map(Object.entries(facts));
+  let rejectWrite = false;
+  let reads = 0;
+  const request = async (_request: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== "PUT") {
+      reads++;
+      return Response.json({ facts: Object.fromEntries(stored) });
+    }
+    if (rejectWrite) {
+      rejectWrite = false;
+      return Response.json({ error: "Save refused" }, { status: 500 });
+    }
+    const body = JSON.parse(String(init?.body)) as { facts: Record<string, unknown>; replace?: boolean };
+    const changed: string[] = [];
+    for (const [key, value] of Object.entries(body.facts)) {
+      if (value === null) {
+        if (stored.delete(key)) changed.push(`-${key}`);
+      } else if (JSON.stringify(stored.get(key)) !== JSON.stringify(value)) {
+        changed.push(stored.has(key) ? key : `+${key}`);
+        stored.set(key, value);
+      }
+    }
+    if (body.replace) {
+      for (const key of stored.keys()) {
+        if (!Object.hasOwn(body.facts, key) && stored.delete(key)) changed.push(`-${key}`);
+      }
+    }
+    return Response.json({ changed });
+  };
+  setHttpClient(createApiClient("http://extensions.test", request));
+  return {
+    stored,
+    otherClient: createApiClient("http://extensions.test", request),
+    failNextWrite: () => { rejectWrite = true; },
+    readCount: () => reads,
+  };
+}
+
+test("saving a stale Facts draft preserves unrelated concurrent writes", async () => {
+  const facts = { items: 13, updated: "old", removed: true };
+  const { stored, otherClient } = factsEndpoint(facts);
+  const page = await render(<ToastProvider><FactsPanel questId="quest" facts={facts} /></ToastProvider>);
+  await clickText(page, "Edit");
+  await editField(page, '{"items":14,"updated":"old","removed":true}');
+  const concurrent = await otherClient.api.quests[":id"].facts.$put({
+    param: { id: "quest" },
+    json: { facts: { parallel: "second writer", updated: "new", removed: null } },
+  });
+  expect(concurrent.status).toBe(200);
+  await clickText(page, "Save");
+  expect(stored.get("items")).toBe(14);
+  expect(stored.get("parallel")).toBe("second writer");
+  expect(stored.get("updated")).toBe("new");
+  expect(stored.has("removed")).toBe(false);
+  expect(page.querySelector("[aria-live=polite]")?.textContent).toBe("Changed items");
+});
+
+function FactsFromQuest() {
+  const [find, setFind] = useState("items");
+  const quest = useQuery({ queryKey: ["quest", "quest"], queryFn: () => api.quest("quest") });
+  return (
+    <PageFindContext.Provider value={find}>
+      <button type="button" onClick={() => setFind("")}>Close find</button>
+      <button type="button" onClick={() => void quest.refetch()}>Refresh quest</button>
+      {quest.data && <FactsPanel questId="quest" facts={quest.data.facts} />}
+    </PageFindContext.Provider>
+  );
+}
+
+test("a page-find Facts draft keeps its opening baseline across a refetch and failed save", async () => {
+  const { stored, otherClient, failNextWrite, readCount } = factsEndpoint({ items: 13 });
+  const page = await render(<ToastProvider><FactsFromQuest /></ToastProvider>);
+  const field = page.querySelector<HTMLTextAreaElement>("form[aria-label='Facts editor'] textarea");
+  expect(field?.value).toContain('"items": 13');
+  await clickText(page, "Close find");
+  await editField(page, '{"items":14}');
+
+  const concurrent = await otherClient.api.quests[":id"].facts.$put({
+    param: { id: "quest" },
+    json: { facts: { parallel: "second writer" } },
+  });
+  expect(concurrent.status).toBe(200);
+  await clickText(page, "Refresh quest");
+  await act(async () => { await Bun.sleep(20); });
+  expect(readCount()).toBe(2);
+  expect(field?.value).toBe('{"items":14}');
+  failNextWrite();
+  await clickText(page, "Save");
+  await act(async () => { await Bun.sleep(20); });
+  expect(page.querySelector("[role=status]")?.textContent).toBe("Save failed.");
+  expect(field?.value).toBe('{"items":14}');
+  expect(stored.get("items")).toBe(13);
+
+  await clickText(page, "Save");
+  await act(async () => { await Bun.sleep(20); });
+  expect(stored.get("items")).toBe(14);
+  expect(stored.get("parallel")).toBe("second writer");
+  expect(readCount()).toBe(3);
+  expect(page.textContent).toContain("2 facts.");
 });
 
 test("nests the bundled pack under its integration and lists only other packs below", async () => {

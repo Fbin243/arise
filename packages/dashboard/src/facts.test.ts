@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { parseFacts } from "./facts";
+import { factsPatch, parseFacts } from "./facts";
 import { healthLook } from "./watch-health";
 
 describe("facts editor", () => {
@@ -8,6 +8,20 @@ describe("facts editor", () => {
     expect(parseFacts("[1]")).toEqual({ ok: false, error: "Facts must be a JSON object" });
     expect(parseFacts("null").ok).toBe(false);
     expect(parseFacts("{oops").ok).toBe(false);
+  });
+
+  it("sends edits to whole top-level values and uses null for deletions", () => {
+    expect(factsPatch(
+      { removed: true, cleared: "text", missing: null, unchanged: null, nested: { a: 1, b: [2, 3] } },
+      { cleared: null, unchanged: null, nested: { a: 1, b: [3, 2] }, added: false, absent: null },
+    )).toEqual({ removed: null, cleared: null, missing: null, nested: { a: 1, b: [3, 2] }, added: false, absent: null });
+  });
+
+  it("omits unchanged values even when nested object properties are reordered", () => {
+    expect(factsPatch(
+      { ready: true, nested: { a: 1, b: [{ x: 2, y: 3 }] } },
+      { nested: { b: [{ y: 3, x: 2 }], a: 1 }, ready: true },
+    )).toEqual({});
   });
 });
 
