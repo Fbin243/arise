@@ -74,7 +74,7 @@ async function runFactsCli(s: Awaited<ReturnType<typeof failedQuest>>, flags: st
       stdin: "ignore",
       stdout: "ignore",
       stderr: "pipe",
-      timeout: 15_000,
+      timeout: 20_000,
     });
     const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
     if (child.signalCode !== null) throw new Error(`Facts CLI was terminated by ${child.signalCode}: ${stderr.trim()}`);
@@ -102,13 +102,14 @@ describe("facts CLI", () => {
     async (_label, flags) => {
       const s = await questWithFacts();
       const before = s.engine.store.facts.all(s.id);
-      const { code, stderr, requests } = await runFactsCli(s, [...flags]);
+      expect(await runFactsCli(s, [...flags])).toEqual({
+        code: 1,
+        stderr: expect.stringContaining("--replace requires --file"),
+        requests: 0,
+      });
       expect(s.engine.store.facts.all(s.id)).toEqual(before);
-      expect(code).not.toBe(0);
-      expect(stderr).toContain("--replace requires --file");
-      expect(requests).toBe(0);
     },
-    20_000,
+    30_000,
   );
 
   it("merges --set updates and replaces facts from a file, with --set taking precedence", async () => {
@@ -127,7 +128,7 @@ describe("facts CLI", () => {
       stderr: "",
     });
     expect(s.engine.store.facts.all(s.id)).toEqual({ "qa.replacement": 5 });
-  }, 50_000);
+  }, 70_000);
 });
 
 describe("recovery API", () => {

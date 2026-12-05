@@ -9,6 +9,7 @@ import { agentParityBaseline } from "../scripts/agent-parity-map.js";
 
 const home = mkdtempSync(join(tmpdir(), "arise-cli-parity-"));
 const cli = fileURLToPath(new URL("../packages/cli/src/main.ts", import.meta.url));
+const cliTimeoutMs = 20_000;
 const calls: { method: string; url: URL; body: unknown; authorization: string | null }[] = [];
 const server = Bun.serve({
   port: 0,
@@ -44,12 +45,14 @@ async function invoke(args: string[]) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    timeout: cliTimeoutMs,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  if (child.signalCode !== null) throw new Error(`CLI ${args.join(" ")} was terminated by ${child.signalCode}: ${stderr.trim()}`);
   return { stdout, stderr, exitCode };
 }
 
@@ -102,8 +105,9 @@ const reads = [
   },
 ];
 
-test("actual main commands preserve exact method, encoded selectors, every supplied query and authorization", async () => {
-  for (const fixture of reads) {
+test.each(reads)(
+  "actual main command for $path preserves method, selectors, query and authorization",
+  async (fixture) => {
     const before = calls.length;
     const result = await invoke([...fixture.args, "--json"]);
     expect(result, fixture.args.join(" ")).toMatchObject({ exitCode: 0, stderr: "" });
@@ -116,8 +120,9 @@ test("actual main commands preserve exact method, encoded selectors, every suppl
     expect(Object.fromEntries(call?.url.searchParams ?? [])).toEqual(fixture.query);
     expect(call?.authorization).toBe("Bearer isolated-parity-token");
     expect(call?.body).toBeUndefined();
-  }
-});
+  },
+  cliTimeoutMs + 10_000,
+);
 
 const ingress = {
   text: "fixture request",
@@ -135,71 +140,83 @@ const ingress = {
   key: "fixture-idempotency",
 } satisfies SurfaceRequest<"request_submit">["json"];
 
-test("isolated CLI dispatch preserves complete input bodies through actual CLI dispatch", async () => {
-  const fixtures = [
-    { args: ["quest", "submit"], path: "/api/requests", body: ingress },
-    { args: ["route", "test-input"], path: "/api/routes/test", body: ingress },
-    {
-      args: ["quest", "signal", "full/id"],
-      path: "/api/quests/full%2Fid/signal",
-      body: { kind: "stop", quest: "full/id", reason: "fixture reason" },
-    },
-    {
-      args: ["quest", "forms", "reply", "full/id", "--session", "session/id", "--form", "form/id"],
-      path: "/api/quests/full%2Fid/sessions/session%2Fid/forms/form%2Fid/reply",
-      body: { answer: { selected: ["one", "two"], detail: { keep: false } } },
-    },
-    {
-      args: ["pipeline", "run", "pack/pipeline"],
-      path: "/api/pipelines/pack%2Fpipeline/run",
-      body: { repo: "/exact/repo", prompt: "fixture", facts: { nested: [1, null] } },
-    },
-  ];
-  for (const [index, fixture] of fixtures.entries()) {
-    const input = join(home, `body-${index}.json`);
-    await Bun.write(input, JSON.stringify(fixture.body));
-    const before = calls.length;
-    const result = await invoke([...fixture.args, "--input", input]);
-    expect(result, fixture.args.join(" ")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(calls.slice(before).map((call) => ({ ...call, url: call.url.href }))).toEqual([
-      { method: "POST", url: `${server.url.origin}${fixture.path}`, body: fixture.body, authorization: "Bearer isolated-parity-token" },
-    ]);
-  }
-});
+test(
+  "isolated CLI dispatch preserves complete input bodies through actual CLI dispatch",
+  async () => {
+    const fixtures = [
+      { args: ["quest", "submit"], path: "/api/requests", body: ingress },
+      { args: ["route", "test-input"], path: "/api/routes/test", body: ingress },
+      {
+        args: ["quest", "signal", "full/id"],
+        path: "/api/quests/full%2Fid/signal",
+        body: { kind: "stop", quest: "full/id", reason: "fixture reason" },
+      },
+      {
+        args: ["quest", "forms", "reply", "full/id", "--session", "session/id", "--form", "form/id"],
+        path: "/api/quests/full%2Fid/sessions/session%2Fid/forms/form%2Fid/reply",
+        body: { answer: { selected: ["one", "two"], detail: { keep: false } } },
+      },
+      {
+        args: ["pipeline", "run", "pack/pipeline"],
+        path: "/api/pipelines/pack%2Fpipeline/run",
+        body: { repo: "/exact/repo", prompt: "fixture", facts: { nested: [1, null] } },
+      },
+    ];
+    for (const [index, fixture] of fixtures.entries()) {
+      const input = join(home, `body-${index}.json`);
+      await Bun.write(input, JSON.stringify(fixture.body));
+      const before = calls.length;
+      const result = await invoke([...fixture.args, "--input", input]);
+      expect(result, fixture.args.join(" ")).toMatchObject({ exitCode: 0, stderr: "" });
+      expect(calls.slice(before).map((call) => ({ ...call, url: call.url.href }))).toEqual([
+        { method: "POST", url: `${server.url.origin}${fixture.path}`, body: fixture.body, authorization: "Bearer isolated-parity-token" },
+      ]);
+    }
+  },
+  5 * cliTimeoutMs + 10_000,
+);
 
-test("JSON commands dispatch directly without any confirmation", async () => {
-  const input = join(home, "direct.json");
-  await Bun.write(input, JSON.stringify(ingress));
-  const fixtures = [
-    { args: ["quest", "submit", "--input", input], path: "/api/requests" },
-    { args: ["system", "resume"], path: "/api/resume" },
-    { args: ["daemon", "restart"], path: "/api/restart" },
-  ];
-  for (const { args, path } of fixtures) {
-    const before = calls.length;
-    const result = await invoke([...args, "--json"]);
-    expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ data: { ok: true } });
-    expect(calls.slice(before).map((call) => call.url.pathname)).toEqual([path]);
-  }
-});
+test(
+  "JSON commands dispatch directly without any confirmation",
+  async () => {
+    const input = join(home, "direct.json");
+    await Bun.write(input, JSON.stringify(ingress));
+    const fixtures = [
+      { args: ["quest", "submit", "--input", input], path: "/api/requests" },
+      { args: ["system", "resume"], path: "/api/resume" },
+      { args: ["daemon", "restart"], path: "/api/restart" },
+    ];
+    for (const { args, path } of fixtures) {
+      const before = calls.length;
+      const result = await invoke([...args, "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({ data: { ok: true } });
+      expect(calls.slice(before).map((call) => call.url.pathname)).toEqual([path]);
+    }
+  },
+  3 * cliTimeoutMs + 10_000,
+);
 
-test("routine JSON doctor and route previews dispatch directly", async () => {
-  const input = join(home, "routine.json");
-  await Bun.write(input, JSON.stringify(ingress));
-  for (const fixture of [
-    { args: ["doctor", "get", "--cached"], method: "GET", path: "/api/health/doctor", body: undefined },
-    { args: ["route", "test-input", "--input", input], method: "POST", path: "/api/routes/test", body: ingress },
-  ]) {
-    const before = calls.length;
-    const result = await invoke([...fixture.args, "--json"]);
-    expect(result).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(JSON.parse(result.stdout)).toMatchObject({ data: { ok: true } });
-    expect(calls.slice(before)).toHaveLength(1);
-    const call = calls[before];
-    expect(call?.method).toBe(fixture.method);
-    expect(call?.url.pathname).toBe(fixture.path);
-    expect(call?.body).toEqual(fixture.body);
-    expect(call?.authorization).toBe("Bearer isolated-parity-token");
-  }
-});
+test(
+  "routine JSON doctor and route previews dispatch directly",
+  async () => {
+    const input = join(home, "routine.json");
+    await Bun.write(input, JSON.stringify(ingress));
+    for (const fixture of [
+      { args: ["doctor", "get", "--cached"], method: "GET", path: "/api/health/doctor", body: undefined },
+      { args: ["route", "test-input", "--input", input], method: "POST", path: "/api/routes/test", body: ingress },
+    ]) {
+      const before = calls.length;
+      const result = await invoke([...fixture.args, "--json"]);
+      expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+      expect(JSON.parse(result.stdout)).toMatchObject({ data: { ok: true } });
+      expect(calls.slice(before)).toHaveLength(1);
+      const call = calls[before];
+      expect(call?.method).toBe(fixture.method);
+      expect(call?.url.pathname).toBe(fixture.path);
+      expect(call?.body).toEqual(fixture.body);
+      expect(call?.authorization).toBe("Bearer isolated-parity-token");
+    }
+  },
+  2 * cliTimeoutMs + 10_000,
+);

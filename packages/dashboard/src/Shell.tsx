@@ -237,7 +237,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     }
     runCommand(entry.target.command, { onHelp: toggleHelp, onModels: openModels });
   };
-  const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 5000 });
+  const health = useQuery({
+    queryKey: ["health"], queryFn: api.health, refetchInterval: 5000, refetchOnReconnect: "always", retry: false,
+  });
   const stopped = health.data?.stop === true;
   return (
     <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
@@ -275,7 +277,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           <ScopeBar />
           <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
             <DaemonVersionButton actions={upgrade} />
-            <HealthIndicator stopped={stopped} known={health.data !== undefined} />
+            <HealthIndicator health={{ stopped, checkedAt: health.dataUpdatedAt, failed: health.isError }} />
             <IconButton
               icon="search"
               label="Open command palette"

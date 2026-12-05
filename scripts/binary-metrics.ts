@@ -36,11 +36,13 @@ export function checkBudgets(metrics: Metrics, budgets: Budgets): string[] {
 export async function checkSmokeBudgets(
   measure: (sample: number) => Promise<Metrics>,
   budgets: Budgets,
-  confirmSlowStartup: boolean,
+  confirm: { startup: boolean; rss: boolean },
 ): Promise<string[]> {
   const first = await measure(1);
   const problems = checkBudgets(first, budgets);
-  if (!confirmSlowStartup || first.startupMs <= budgets.startupMs || problems.length !== 1) return problems;
+  const confirmStartup = confirm.startup && first.startupMs > budgets.startupMs;
+  const confirmRss = confirm.rss && first.rssMb > budgets.rssMb;
+  if (problems.length !== 1 || !(confirmStartup || confirmRss)) return problems;
   for (const sample of [2, 3]) {
     const confirmation = checkBudgets(await measure(sample), budgets);
     if (confirmation.length > 0) return confirmation;

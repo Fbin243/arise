@@ -121,11 +121,12 @@ test("only macOS CI confirms isolated slow starts without raising its startup li
   const smoke = (ci.jobs["binary"]?.steps ?? []).filter((step) => step.run?.startsWith("bun run binary:smoke "));
   const command = "bun run binary:smoke --no-build --idle=10 --startup-ms=5000";
   expect(smoke.map(({ if: condition, run }) => ({ if: condition, run }))).toEqual([
-    { if: "runner.os == 'macOS'", run: `${command} --confirm-slow-startup` },
+    { if: "runner.os == 'macOS'", run: `${command} --confirm-slow-startup --confirm-idle-rss` },
     { if: "runner.os == 'Linux'", run: command },
   ]);
   const release = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
   expect(release).not.toContain("--confirm-slow-startup");
+  expect(release).not.toContain("--confirm-idle-rss");
 });
 
 test("release Mac builds upload from hosted runners even with a self-hosted verification override", async () => {

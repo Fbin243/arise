@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient, type Quest } from "../api";
 import { HealthIndicator } from "./DoctorPanel";
@@ -36,8 +36,9 @@ async function render(node: ReactNode) {
   document.body.append(container);
   const root = createRoot(container);
   cleanup = () => { root.unmount(); client.clear(); container.remove(); };
-  await act(async () => root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>));
-  return container;
+  const update = (next: ReactNode) => act(async () => root.render(<QueryClientProvider client={client}>{next}</QueryClientProvider>));
+  await update(node);
+  return { container, client, update };
 }
 
 test("health warnings render outside layout with bounded scrolling and readable registry problem items", async () => {
@@ -46,7 +47,7 @@ test("health warnings render outside layout with bounded scrolling and readable 
       detail: "2 problems:\nagent planner needs a model: set model in config.yaml\nagent reviewer needs a model: set model in config.yaml" },
       { id: "daemon", label: "Daemon", status: "ok", detail: "Healthy" }],
   })));
-  const container = await render(<HealthIndicator known stopped={false} />);
+  const { container } = await render(<HealthIndicator health={{ stopped: false, checkedAt: 1, failed: false }} />);
   await act(async () => { await Bun.sleep(30); });
   await act(async () => container.querySelector("button")?.click());
   const popup = document.querySelector("section[role=dialog]");
@@ -64,6 +65,116 @@ test("health warnings render outside layout with bounded scrolling and readable 
   Object.defineProperty(outside, "button", { value: 0 });
   await act(async () => document.body.dispatchEvent(outside));
   expect(document.querySelector("section[role=dialog]")).toBeNull();
+});
+
+test("an offline re-check announces the failure without fetching and waits for a fresh report", async () => {
+  let calls = 0;
+  const next = Promise.withResolvers<Response>();
+  setHttpClient(createApiClient("http://layout.test", async () => {
+    calls++;
+    return calls === 1 ? Response.json({ at: 1, status: "ok", checks: [] }) : next.promise;
+  }));
+  const { container, client } = await render(<HealthIndicator health={{ stopped: false, checkedAt: 1, failed: false }} />);
+  await act(async () => { await Bun.sleep(10); });
+  const trigger = container.querySelector("button");
+  expect(trigger?.dataset.tone).toBe("success");
+  await act(async () => trigger?.click());
+  const popup = document.querySelector("section[role=dialog]");
+  try {
+    await act(async () => onlineManager.setOnline(false));
+    expect(trigger?.getAttribute("aria-description")).toBe("System Offline");
+    expect(trigger?.dataset.tone).toBe("neutral");
+    const recheck = popup?.querySelector<HTMLButtonElement>("button");
+    expect(recheck?.disabled).toBe(false);
+    await act(async () => recheck?.click());
+    expect(calls).toBe(1);
+    expect(popup?.querySelector('[role="status"]')?.textContent).toBe("Could not re-check: the browser is offline");
+    expect(popup?.textContent).toContain("Last successful check · Stale");
+    await act(async () => onlineManager.setOnline(true));
+    expect(calls).toBe(2);
+    expect(trigger?.getAttribute("aria-description")).toBe("System Unavailable");
+    expect(popup?.textContent).toContain("Last successful check · Stale");
+    await act(async () => {
+      next.resolve(Response.json({ at: 2, status: "ok", checks: [] }));
+      await client.refetchQueries({ queryKey: ["doctor"] }, { cancelRefetch: false });
+      await Bun.sleep(10);
+    });
+    expect(popup?.textContent).not.toContain("Last successful check · Stale");
+    expect(popup?.querySelector('[role="status"]')?.textContent).toBe("");
+    expect(trigger?.getAttribute("aria-description")).toBe("System Unavailable");
+  } finally {
+    next.resolve(Response.json({ at: 2, status: "ok", checks: [] }));
+    await act(async () => onlineManager.setOnline(true));
+  }
+});
+
+test("daemon status recovery refreshes a retained Doctor report while the browser stays online", async () => {
+  const recovered = Promise.withResolvers<Response>();
+  let calls = 0;
+  setHttpClient(createApiClient("http://layout.test", async () => {
+    calls++;
+    if (calls === 1) return Response.json({ at: 1, status: "ok", checks: [] });
+    if (calls === 2) return Response.json({ error: "Daemon request failed" }, { status: 503 });
+    return recovered.promise;
+  }));
+  const current = { stopped: false, checkedAt: 1, failed: false };
+  const { container, client, update } = await render(<HealthIndicator health={current} />);
+  await act(async () => { await Bun.sleep(10); });
+  const trigger = container.querySelector("button");
+  await act(async () => trigger?.click());
+  const popup = document.querySelector("section[role=dialog]");
+  expect(trigger?.getAttribute("aria-description")).toBe("System Online");
+  await update(<HealthIndicator health={{ ...current, failed: true }} />);
+  expect(trigger?.getAttribute("aria-description")).toBe("System Unavailable");
+  expect(popup?.textContent).toContain("Last successful check · Stale");
+  await act(async () => {
+    popup?.querySelector("button")?.click();
+    await client.refetchQueries({ queryKey: ["doctor"] }, { cancelRefetch: false });
+    await Bun.sleep(10);
+  });
+  expect(popup?.querySelector('[role="status"]')?.textContent).toContain("Daemon request failed");
+  await update(<HealthIndicator health={{ stopped: true, checkedAt: 2, failed: false }} />);
+  expect(calls).toBe(3);
+  expect(trigger?.getAttribute("aria-description")).toBe("System Halted");
+  expect(popup?.textContent).toContain("Last successful check · Stale");
+  await act(async () => {
+    recovered.resolve(Response.json({ at: 2, status: "ok", checks: [] }));
+    await client.refetchQueries({ queryKey: ["doctor"] }, { cancelRefetch: false });
+    await Bun.sleep(10);
+  });
+  expect(popup?.textContent).not.toContain("Last successful check · Stale");
+  expect(popup?.querySelector('[role="status"]')?.textContent).toBe("");
+});
+
+test("a reconnect report becomes current after the failed status check recovers", async () => {
+  let calls = 0;
+  setHttpClient(createApiClient("http://layout.test", async () => {
+    calls++;
+    return Response.json({ at: calls, status: "ok", checks: [] });
+  }));
+  const failed = { stopped: false, checkedAt: 1, failed: true };
+  const { container, client, update } = await render(<HealthIndicator health={failed} />);
+  await act(async () => { await Bun.sleep(10); });
+  const trigger = container.querySelector("button");
+  await act(async () => trigger?.click());
+  const popup = document.querySelector("section[role=dialog]");
+  try {
+    await act(async () => onlineManager.setOnline(false));
+    expect(trigger?.getAttribute("aria-description")).toBe("System Offline");
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await client.refetchQueries({ queryKey: ["doctor"] }, { cancelRefetch: false });
+      await Bun.sleep(10);
+    });
+    expect(calls).toBe(2);
+    expect(popup?.textContent).toContain("Last successful check · Stale");
+    await update(<HealthIndicator health={{ ...failed, checkedAt: 2, failed: false }} />);
+    expect(trigger?.dataset.tone).toBe("success");
+    expect(popup?.textContent).not.toContain("Last successful check · Stale");
+    expect(calls).toBe(2);
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
 });
 
 test("kanban lanes size to available space and toggles keep stable geometry", () => {
@@ -94,7 +205,7 @@ test("kanban lanes size to available space and toggles keep stable geometry", ()
 
 test("segmented toggle text is centered in both selected and unselected options", async () => {
   let selected = "live";
-  const container = await render(<Segmented label="Live tail" value="live" options={["live", "paused"]} onChange={(value) => { selected = value; }} />);
+  const { container } = await render(<Segmented label="Live tail" value="live" options={["live", "paused"]} onChange={(value) => { selected = value; }} />);
   const options = container.querySelectorAll("label");
   expect(options).toHaveLength(2);
   for (const option of options) {
@@ -109,7 +220,7 @@ test("segmented toggle text is centered in both selected and unselected options"
 
 test("dropdown options change selection without scrolling the surrounding document", async () => {
   let selected = "";
-  const container = await render(<Dropdown label="Density" value="normal" options={[
+  const { container } = await render(<Dropdown label="Density" value="normal" options={[
     { value: "normal", label: "Normal" }, { value: "compact", label: "Compact" },
   ]} onChange={(value) => { selected = value; }} />);
   document.documentElement.scrollTop = 40;

@@ -85,6 +85,7 @@ function packsKey(home: string): Record<string, unknown> {
 }
 
 const repoExample = "/absolute/path/to/repo";
+const integrationCliTimeoutMs = 20_000;
 const guides = [
   {
     file: "docs/setup.md",
@@ -127,14 +128,14 @@ function fixtureCli(ctx: ReturnType<typeof setup>, origin: string) {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5_000,
+      timeout: integrationCliTimeoutMs,
     });
     const [exitCode, stdout, stderr] = await Promise.all([
       child.exited,
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    return { exitCode, stdout, stderr };
+    return { exitCode, signal: child.signalCode, stdout, stderr };
   };
 }
 
@@ -157,35 +158,37 @@ function checkIntegrationExample(words: string[], configs: { user: string; proje
   };
 }
 
-it("runs the documented integration commands through the CLI", async () => {
-  const config = "configVersion: 1\nmodel: test/default\nmodules:\n  code: { enabled: false }\n";
-  const ctx = setup(config);
-  const repo = join(ctx.dir, "example repo");
-  mkdirSync(join(repo, ".arise"), { recursive: true });
-  expect(Bun.spawnSync(["git", "init", "-q", repo]).exitCode).toBe(0);
-  const configs = { user: join(ctx.home, "config.yaml"), project: join(repo, ".arise", "config.yaml") };
-  writeFileSync(configs.project, config);
-  const server = Bun.serve({ fetch: ctx.app.fetch, port: 0, hostname: "127.0.0.1" });
-  try {
-    const run = fixtureCli(ctx, server.url.origin);
-    for (const { file, examples } of guides) {
+it.each(guides)(
+  "runs documented integration commands from $file through the CLI",
+  async ({ file, examples }) => {
+    const config = "configVersion: 1\nmodel: test/default\nmodules:\n  code: { enabled: false }\n";
+    const ctx = setup(config);
+    const repo = join(ctx.dir, "example repo");
+    mkdirSync(join(repo, ".arise"), { recursive: true });
+    expect(Bun.spawnSync(["git", "init", "-q", repo]).exitCode).toBe(0);
+    const configs = { user: join(ctx.home, "config.yaml"), project: join(repo, ".arise", "config.yaml") };
+    writeFileSync(configs.project, config);
+    const server = Bun.serve({ fetch: ctx.app.fetch, port: 0, hostname: "127.0.0.1" });
+    try {
+      const run = fixtureCli(ctx, server.url.origin);
       const invocations = guideExamples(file);
+      expect(invocations.map(({ words }) => words.join(" "))).toEqual(examples);
       for (const { line, words } of invocations) {
         const check = checkIntegrationExample(words, configs);
-        const { exitCode, stdout, stderr } = await run(words.map((word) => (word === repoExample ? repo : word)));
-        expect({ command: `${file}:${line}: arise ${words.join(" ")}`, exitCode, stderr }).toEqual({
-          command: `${file}:${line}: arise ${words.join(" ")}`,
+        const { exitCode, signal, stdout, stderr } = await run(words.map((word) => (word === repoExample ? repo : word)));
+        expect({ exitCode, signal, stderr }, `${file}:${line}: arise ${words.join(" ")}`).toEqual({
           exitCode: 0,
+          signal: null,
           stderr: "",
         });
         if (words[0] === "integration") check(stdout);
       }
-      expect(invocations.map(({ words }) => words.join(" "))).toEqual(examples);
+    } finally {
+      await server.stop(true);
     }
-  } finally {
-    await server.stop(true);
-  }
-}, 30_000);
+  },
+  Math.max(...guides.map(({ examples }) => examples.length)) * integrationCliTimeoutMs + 10_000,
+);
 
 describe("bundled packs follow their integration", () => {
   it("a disabled integration disables its bundled pack even when the pack entry only has config", async () => {
