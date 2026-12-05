@@ -1,0 +1,6 @@
+Arise v1.4.48 — Quest detail > Facts > Edit
+For each run, change a valid existing value, focus Save, then press Enter.
+1440x900: items 3 → 25; after the editor closed, document.activeElement was BODY. First Tab left focus outside the document; second Tab focused Skip to content.
+1024x700: items 13 → 14; after the editor closed, document.activeElement was BODY. First Tab left focus outside the document; second Tab focused Skip to content.
+390x844: items 14 → 15; after the editor closed, document.activeElement was BODY. First Tab focused Skip to content.
+Each save produced a facts_edit event. The original Facts Edit control remained present and did not receive focus.
