@@ -1,0 +1,25 @@
+$ bun test scripts/binary-smoke.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/binary-smoke.test.ts:
+66 |   );
+67 | 
+68 |   expect(result.stderr).toBe("");
+69 |   expect(result.exitCode).toBe(0);
+70 |   const metric = process.platform === "darwin" ? "physical footprint" : "rss";
+71 |   expect(result.stdout).toMatch(new RegExp(`${metric} [0-9]+\\.[0-9] MB after 0s idle`));
+                             ^
+error: expect(received).toMatch(expected)
+
+Expected substring or pattern: /physical footprint [0-9]+\.[0-9] MB after 0s idle/
+Received: "arise 1.4.47 (api 1, config 1)\nbinary 0.0 MB, startup 112 ms, rss 44.6 MB after 0s idle\nbinary smoke ok\n"
+
+      at <anonymous> (<worktree>/scripts/binary-smoke.test.ts:71:25)
+(fail) binary smoke measures the running daemon using the host memory metric [647.80ms]
+
+ 2 pass
+ 1 fail
+ 7 expect() calls
+Ran 3 tests across 1 file. [22.32s]
+
+Exit code: 1

@@ -1,0 +1,4 @@
+- macOS CI failed at 259.4 MB and 260.5 MB RSS; the local regression reproduced use of RSS instead of physical footprint. `binary-footprint-ci.txt`, `binary-footprint-before.txt`
+- `bun test`: 45 passed, including smoke measurement of a live fixture daemon on macOS. `binary-footprint-after.txt`
+- `bun run check:fast`: lint, format, typecheck, and 263 smoke tests passed. `check-fast.txt`
+- `bun run forbidden-paths`: passed. `forbidden-paths.txt`

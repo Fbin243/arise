@@ -1,0 +1,13 @@
+$ gh run view 47524099714 --repo Fbin243/arise --log-failed
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	﻿2026-12-05T13:24:49.6832850Z ##[group]Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:24:49.6833420Z ^[[36;1mbun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup^[[0m
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:24:49.6850010Z shell: /bin/bash -e {0}
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:24:49.6850190Z ##[endgroup]
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:24:49.7182380Z $ bun scripts/binary-smoke.ts --no-build "--idle=10" "--startup-ms=5000" --confirm-slow-startup
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:24:55.1961410Z arise 1.4.47 (api 1, config 1)
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:25:06.2286660Z binary 98.7 MB, startup 996 ms, rss 261.4 MB after 10s idle
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:25:06.2924200Z binary smoke failed: rss 261.4MB exceeds the budget of 250MB
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:25:06.2934310Z error: script "binary:smoke" exited with code 1
+binary (self-hosted, macOS, ARM64, arise)	Run bun run binary:smoke --no-build --idle=10 --startup-ms=5000 --confirm-slow-startup	2026-12-05T13:25:06.2950170Z ##[error]Process completed with exit code 1.
+
+Exit code: 0

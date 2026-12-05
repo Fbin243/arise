@@ -1,0 +1,44 @@
+$ bun test scripts/binary-metrics.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/binary-metrics.test.ts:
+ 98 |   const normal = { ...highRss, startupMs: 1702, rssMb: 245.9 };
+ 99 |   const rssProblem = "rss 261.4MB exceeds the budget of 250MB";
+100 | 
+101 |   it("accepts the observed RSS spike only after two fresh daemons pass", async () => {
+102 |     const measure = mock(async () => normal).mockResolvedValueOnce(highRss);
+103 |     expect(await checkSmokeBudgets(measure, ciBudgets, { startup: true, rss: true })).toEqual([]);
+                                                                                            ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   "rss 261.4MB exceeds the budget of 250MB",
++ ]
+
+- Expected  - 1
++ Received  + 3
+
+      at <anonymous> (<worktree>/scripts/binary-metrics.test.ts:103:87)
+(fail) memory budget confirmation > accepts the observed RSS spike only after two fresh daemons pass [6.88ms]
+105 |   });
+106 | 
+107 |   it("rejects a repeated RSS breach after a passing sample", async () => {
+108 |     const measure = mock(async () => highRss).mockResolvedValueOnce(highRss).mockResolvedValueOnce(normal);
+109 |     expect(await checkSmokeBudgets(measure, ciBudgets, { startup: true, rss: true })).toEqual([rssProblem]);
+110 |     expect(measure).toHaveBeenCalledTimes(3);
+                          ^
+error: expect(received).toHaveBeenCalledTimes(expected)
+
+Expected number of calls: 3
+Received number of calls: 1
+
+      at <anonymous> (<worktree>/scripts/binary-metrics.test.ts:110:21)
+(fail) memory budget confirmation > rejects a repeated RSS breach after a passing sample [1.39ms]
+
+ 13 pass
+ 2 fail
+ 34 expect() calls
+Ran 15 tests across 1 file. [908.00ms]
+
+Exit code: 1

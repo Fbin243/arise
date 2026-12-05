@@ -1,0 +1,24 @@
+Reproduction fixture: delay only the mocked refreshed catalog response by 150 ms; leave the existing assertions and wait unchanged.
+$ bun test packages/dashboard/src/upgrade-ui.test.ts --test-name-pattern "a version change reloads"
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/upgrade-ui.test.ts:
+58 | async function tick() {
+59 |   await act(async () => { await Bun.sleep(25); });
+60 | }
+61 | 
+62 | function required<T>(value: T | null | undefined): T {
+63 |   if (value == null) throw new Error("Missing fixture element");
+                                    ^
+error: Missing fixture element
+      at required (/Users/lap15223/.arise/worktrees/arise/arise_unknown-api-get-404-cde65058/packages/dashboard/src/upgrade-ui.test.ts:63:32)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_unknown-api-get-404-cde65058/packages/dashboard/src/upgrade-ui.test.ts:451:10)
+(fail) a version change reloads catalog eligibility before offering Upgrade again [93.69ms]
+
+ 0 pass
+ 24 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [364.00ms]
+
+Exit code: 1
