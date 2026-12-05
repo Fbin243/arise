@@ -1,0 +1,69 @@
+Arise v1.4.33, macOS arm64, isolated lab
+
+$ bin/arise-lab metrics --help
+exit: 0
+Read JSON or Prometheus metrics (arise metrics v1.4.33)
+
+USAGE arise metrics [OPTIONS] 
+
+OPTIONS
+
+  --format=<format>    json or prometheus (Default: json)
+
+$ bin/arise-lab metrics --format prometheus
+exit: 0
+{"text":"# HELP arise_routes_total Request resolutions, by route, tier (explicit, channel, static, script, llm) and outcome (routed, rejected).\n# TYPE arise_routes_total counter\narise_routes_total{outcome=\"routed\",route=\"lab-ok\",tier=\"explicit\"} 4\n# HELP arise_job_wait_seconds Time a job waited between being due and being claimed.\n# TYPE arise_job_wait_seconds histogram\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.01\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.05\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.1\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.5\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"1\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"5\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"15\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"60\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"300\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"1800\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"+Inf\"} 1\narise_job_wait_seconds_sum{kind=\"quest.cancelled\"} 0.664\narise_job_wait_seconds_count{kind=\"quest.cancelled\"} 1\n# HELP arise_job_run_seconds Time a job handler ran.\n# TYPE arise_job_run_seconds histogram\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.01\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.05\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.1\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.5\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"1\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"5\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"15\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"60\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"300\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"1800\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"+Inf\"} 1\narise_job_run_seconds_sum{kind=\"quest.cancelled\"} 0.001\narise_job_run_seconds_count{kind=\"quest.cancelled\"} 1\n# HELP arise_jobs_total Jobs executed, by kind and outcome (ok, retry, failed).\n# TYPE arise_jobs_total counter\narise_jobs_total{kind=\"quest.cancelled\",outcome=\"ok\"} 1\n# HELP arise_queue_depth Jobs in the durable queue, by kind and state (ready, scheduled, running, failed).\n# TYPE arise_queue_depth gauge\n# HELP arise_cost_usd_total Agent spend in USD by agent, model and quest label; a quest with several labels is counted under each.\n# TYPE arise_cost_usd_total counter\n# HELP arise_cost_tokens_total Agent tokens by agent, model and quest label; a quest with several labels is counted under each.\n# TYPE arise_cost_tokens_total counter\n"}
+
+$ bin/arise-lab metrics --format prometheus
+exit: 0
+{"text":"# HELP arise_routes_total Request resolutions, by route, tier (explicit, channel, static, script, llm) and outcome (routed, rejected).\n# TYPE arise_routes_total counter\narise_routes_total{outcome=\"routed\",route=\"lab-ok\",tier=\"explicit\"} 4\n# HELP arise_job_wait_seconds Time a job waited between being due and being claimed.\n# TYPE arise_job_wait_seconds histogram\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.01\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.05\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.1\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"0.5\"} 0\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"1\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"5\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"15\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"60\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"300\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"1800\"} 1\narise_job_wait_seconds_bucket{kind=\"quest.cancelled\",le=\"+Inf\"} 1\narise_job_wait_seconds_sum{kind=\"quest.cancelled\"} 0.664\narise_job_wait_seconds_count{kind=\"quest.cancelled\"} 1\n# HELP arise_job_run_seconds Time a job handler ran.\n# TYPE arise_job_run_seconds histogram\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.01\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.05\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.1\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"0.5\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"1\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"5\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"15\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"60\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"300\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"1800\"} 1\narise_job_run_seconds_bucket{kind=\"quest.cancelled\",le=\"+Inf\"} 1\narise_job_run_seconds_sum{kind=\"quest.cancelled\"} 0.001\narise_job_run_seconds_count{kind=\"quest.cancelled\"} 1\n# HELP arise_jobs_total Jobs executed, by kind and outcome (ok, retry, failed).\n# TYPE arise_jobs_total counter\narise_jobs_total{kind=\"quest.cancelled\",outcome=\"ok\"} 1\n# HELP arise_queue_depth Jobs in the durable queue, by kind and state (ready, scheduled, running, failed).\n# TYPE arise_queue_depth gauge\n# HELP arise_cost_usd_total Agent spend in USD by agent, model and quest label; a quest with several labels is counted under each.\n# TYPE arise_cost_usd_total counter\n# HELP arise_cost_tokens_total Agent tokens by agent, model and quest label; a quest with several labels is counted under each.\n# TYPE arise_cost_tokens_total counter\n"}
+
+$ bin/lab-api GET '/api/metrics?format=prometheus'
+exit: 0
+# HELP arise_routes_total Request resolutions, by route, tier (explicit, channel, static, script, llm) and outcome (routed, rejected).
+# TYPE arise_routes_total counter
+arise_routes_total{outcome="routed",route="lab-ok",tier="explicit"} 4
+# HELP arise_job_wait_seconds Time a job waited between being due and being claimed.
+# TYPE arise_job_wait_seconds histogram
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="0.01"} 0
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="0.05"} 0
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="0.1"} 0
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="0.5"} 0
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="1"} 1
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="5"} 1
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="15"} 1
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="60"} 1
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="300"} 1
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="1800"} 1
+arise_job_wait_seconds_bucket{kind="quest.cancelled",le="+Inf"} 1
+arise_job_wait_seconds_sum{kind="quest.cancelled"} 0.664
+arise_job_wait_seconds_count{kind="quest.cancelled"} 1
+# HELP arise_job_run_seconds Time a job handler ran.
+# TYPE arise_job_run_seconds histogram
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="0.01"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="0.05"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="0.1"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="0.5"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="1"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="5"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="15"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="60"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="300"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="1800"} 1
+arise_job_run_seconds_bucket{kind="quest.cancelled",le="+Inf"} 1
+arise_job_run_seconds_sum{kind="quest.cancelled"} 0.001
+arise_job_run_seconds_count{kind="quest.cancelled"} 1
+# HELP arise_jobs_total Jobs executed, by kind and outcome (ok, retry, failed).
+# TYPE arise_jobs_total counter
+arise_jobs_total{kind="quest.cancelled",outcome="ok"} 1
+# HELP arise_queue_depth Jobs in the durable queue, by kind and state (ready, scheduled, running, failed).
+# TYPE arise_queue_depth gauge
+# HELP arise_cost_usd_total Agent spend in USD by agent, model and quest label; a quest with several labels is counted under each.
+# TYPE arise_cost_usd_total counter
+# HELP arise_cost_tokens_total Agent tokens by agent, model and quest label; a quest with several labels is counted under each.
+# TYPE arise_cost_tokens_total counter
+
+$ bin/arise-lab metrics --format bogus
+exit: 1
+--format must be json or prometheus
+
