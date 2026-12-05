@@ -1,0 +1,53 @@
+Arise v1.4.40; fixture Git worktrees; LF in macOS directory name
+$ bin/lab-api POST /api/requests --data '{"repo":"fbc298b3-cee3-4897-a23e-9290266aa159","pipeline":"lab-approval","source":"http","text":"QA switch paths with line breaks"}' -w '
+HTTP %{http_code}
+'
+{"id":"4d3a1157-2192-47c3-a6db-8193f92b5fa8","pipeline":"lab-approval","route":{"by":"explicit","rule":"lab-approval"}}
+HTTP 201
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-line-a '/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-a
+checkout' main
+Preparing worktree (new branch 'qa-switch-line-a')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ git -C '/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-a
+checkout' branch --show-current
+qa-switch-line-a
+[exit 0]
+$ test -d /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-a
+[exit 1]
+$ bin/arise-lab worktree use 4d3a1157-2192-47c3-a6db-8193f92b5fa8 qa-switch-line-a
+switched to /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-a (qa-switch-line-a)
+[exit 0]
+$ bin/lab-api GET /api/quests/4d3a1157-2192-47c3-a6db-8193f92b5fa8/worktrees
+[{"dir":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-a","branch":"qa-switch-line-a","current":true}]
+[exit 0]
+$ bin/lab-api GET /api/quests/4d3a1157-2192-47c3-a6db-8193f92b5fa8/workdir/tree -w '
+HTTP %{http_code}
+'
+{"available":false}
+HTTP 200
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-line-b '/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-b
+checkout' main
+Preparing worktree (new branch 'qa-switch-line-b')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ git -C '/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-b
+checkout' branch --show-current
+qa-switch-line-b
+[exit 0]
+$ test -d /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-b
+[exit 1]
+$ bin/arise-lab worktree use 4d3a1157-2192-47c3-a6db-8193f92b5fa8 qa-switch-line-b
+switched to /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-b (qa-switch-line-b)
+[exit 0]
+$ bin/lab-api GET /api/quests/4d3a1157-2192-47c3-a6db-8193f92b5fa8/worktrees
+[{"dir":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-a","branch":"qa-switch-line-a","current":false},{"dir":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/newline-b","branch":"qa-switch-line-b","current":true}]
+[exit 0]
+$ bin/lab-api GET /api/quests/4d3a1157-2192-47c3-a6db-8193f92b5fa8/workdir/tree -w '
+HTTP %{http_code}
+'
+{"available":false}
+HTTP 200
+[exit 0]
