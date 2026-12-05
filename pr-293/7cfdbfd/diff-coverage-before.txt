@@ -1,0 +1,44 @@
+$ bun test --coverage --coverage-reporter=lcov packages/cli/src/json-cli.test.ts packages/cli/src/main.test.ts packages/cli/src/control-command.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 62 pass
+ 0 fail
+ 311 expect() calls
+Ran 62 tests across 3 files. [2.72s]
+
+Test exit code: 0
+$ bun run coverage:diff
+$ bun scripts/diff-coverage.ts
+diff coverage vs 7913a2ee (merge-base with main)
+  FAIL other packages: 28.2% of 39 changed lines (>= 70%)
+  uncovered packages/cli/src/main.ts:443
+  uncovered packages/cli/src/main.ts:444
+  uncovered packages/cli/src/main.ts:445
+  uncovered packages/cli/src/main.ts:446
+  uncovered packages/cli/src/main.ts:447
+  uncovered packages/cli/src/main.ts:448
+  uncovered packages/cli/src/main.ts:449
+  uncovered packages/cli/src/main.ts:450
+  uncovered packages/cli/src/main.ts:451
+  uncovered packages/cli/src/main.ts:452
+  uncovered packages/cli/src/main.ts:453
+  uncovered packages/cli/src/main.ts:454
+  uncovered packages/cli/src/main.ts:457
+  uncovered packages/cli/src/main.ts:458
+  uncovered packages/cli/src/main.ts:459
+  uncovered packages/cli/src/main.ts:460
+  uncovered packages/cli/src/main.ts:461
+  uncovered packages/cli/src/main.ts:462
+  uncovered packages/cli/src/main.ts:465
+  uncovered packages/cli/src/main.ts:466
+  uncovered packages/cli/src/main.ts:467
+  uncovered packages/cli/src/main.ts:468
+  uncovered packages/cli/src/main.ts:469
+  uncovered packages/cli/src/main.ts:470
+  uncovered packages/cli/src/main.ts:471
+  uncovered packages/cli/src/main.ts:472
+  uncovered packages/cli/src/main.ts:474
+  uncovered packages/cli/src/main.ts:481
+error: script "coverage:diff" exited with code 1
+
+Diff coverage exit code: 1
