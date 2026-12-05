@@ -1,0 +1,79 @@
+Arise v1.4.40; run from the lab root. Setup/cleanup output keeps only ok and error.
+$ bin/lab-api PUT '/api/cron/qa-history-parse-1440?scope=user' --max-time 4 -w '
+HTTP %{http_code}
+' --data-binary '{"value":{"enabled":false,"then":{"uses":"script","with":{"run":"lab-step.py","args":["stream","1"]}}}}'
+{"ok":true}
+HTTP 200
+exit=0
+$ bin/lab-api POST /api/cron/qa-history-parse-1440/run --max-time 4 -w '
+HTTP %{http_code}
+' --data-binary '{}'
+{"ok":true,"runId":"d4e3b896-0c27-41c2-8346-298e2f0525fe"}
+HTTP 200
+exit=0
+$ bin/lab-api PUT '/api/webhooks/qa-history-parse-1440?scope=user' --max-time 4 -w '
+HTTP %{http_code}
+' --data-binary '{"value":{"enabled":false,"then":[{"uses":"pipeline.start","with":{"pipeline":"lab-ok","prompt":"QA fixture only"}}]}}'
+{"ok":true}
+HTTP 200
+exit=0
+$ bin/lab-api GET '/api/cron/qa-history-parse-1440/runs?limit=1' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"key":"qa-history-parse-1440","runs":[{"id":"d4e3b896-0c27-41c2-8346-298e2f0525fe","jobKey":"qa-history-parse-1440","jobId":"qa-history-parse-1440","trigger":"manual","status":"success","startedAt":1796471413344,"finishedAt":1796471413383,"detail":"ok","events":0}]}
+HTTP 200
+exit=0
+$ bin/lab-api GET '/api/cron/qa-history-parse-1440/runs?limit=1.5' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"error":"datatype mismatch"}
+HTTP 500
+exit=0
+$ bin/lab-api GET '/api/cron/qa-history-parse-1440/runs?limit=2.5' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"error":"datatype mismatch"}
+HTTP 500
+exit=0
+$ bin/lab-api GET '/api/cron/qa-history-parse-1440/runs?limit=abc' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"key":"qa-history-parse-1440","runs":[{"id":"d4e3b896-0c27-41c2-8346-298e2f0525fe","jobKey":"qa-history-parse-1440","jobId":"qa-history-parse-1440","trigger":"manual","status":"success","startedAt":1796471413344,"finishedAt":1796471413383,"detail":"ok","events":0}]}
+HTTP 200
+exit=0
+$ bin/lab-api GET '/api/webhooks/qa-history-parse-1440/deliveries?limit=1' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"deliveries":[]}
+HTTP 200
+exit=0
+$ bin/lab-api GET '/api/webhooks/qa-history-parse-1440/deliveries?limit=1.5' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"error":"datatype mismatch"}
+HTTP 500
+exit=0
+$ bin/lab-api GET '/api/webhooks/qa-history-parse-1440/deliveries?limit=2.5' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"error":"datatype mismatch"}
+HTTP 500
+exit=0
+$ bin/lab-api GET '/api/webhooks/qa-history-parse-1440/deliveries?limit=abc' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"deliveries":[]}
+HTTP 200
+exit=0
+$ bin/lab-api DELETE '/api/cron/qa-history-parse-1440?scope=user' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"ok":true}
+HTTP 200
+exit=0
+$ bin/lab-api DELETE '/api/webhooks/qa-history-parse-1440?scope=user' --max-time 4 -w '
+HTTP %{http_code}
+'
+{"ok":true}
+HTTP 200
+exit=0
