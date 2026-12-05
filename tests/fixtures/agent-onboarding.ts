@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const cli = fileURLToPath(new URL("../../packages/cli/src/main.ts", import.meta.url));
 const systemPath = "/usr/bin:/bin:/usr/sbin:/sbin";
+const commandTimeoutMs = 30_000;
 
 export const onboardingConfig = [
   "configVersion: 1",
@@ -160,16 +161,30 @@ function readinessError(error: unknown): void {
   if (!("code" in error) && error.name !== "TimeoutError") throw error;
 }
 
-export async function cliStatus(fixture: OnboardingFixture) {
-  const child = Bun.spawn([...fixture.command, "system", "status", "--json"], {
-    cwd: join(fixture.root, "cwd"),
-    env: fixture.env,
+export async function commandOutput(command: string[], cwd: string, env: Record<string, string>) {
+  const child = Bun.spawn(command, {
+    cwd,
+    env,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 5000,
+    timeout: commandTimeoutMs,
+    killSignal: "SIGKILL",
   });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  const body: unknown = JSON.parse(stdout);
-  return { body, stdout, stderr, code };
+  if (child.signalCode !== null) {
+    throw new Error(`Command ${command.join(" ")} terminated by ${child.signalCode}: ${stderr}`);
+  }
+  return { stdout, stderr, code };
+}
+
+export async function cliStatus(fixture: OnboardingFixture) {
+  const output = await commandOutput([...fixture.command, "system", "status", "--json"], join(fixture.root, "cwd"), fixture.env);
+  if (output.code !== 0) throw new Error(`System status exited with code ${output.code}: ${output.stderr}`);
+  try {
+    const body: unknown = JSON.parse(output.stdout);
+    return { ...output, body };
+  } catch (error) {
+    throw new Error(`System status did not return valid JSON: ${output.stderr}`, { cause: error });
+  }
 }

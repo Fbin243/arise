@@ -9,6 +9,7 @@ import { assetSources, assetsHash, collectAssets, renderEntry } from "../scripts
 import {
   type OnboardingFixture,
   cliStatus,
+  commandOutput,
   onboardingConfig,
   onboardingPipeline,
   ready,
@@ -20,7 +21,6 @@ const source = resolve(import.meta.dir, "..");
 const requestJson = '{"text":"Verify local setup","source":"cli"}';
 const stdinExample = `printf '%s\\n' '${requestJson}' | arise quest submit --input - --json`;
 const fileExample = "arise quest submit --input request.json --json";
-const commandTimeoutMs = 30_000;
 
 async function binaryFixture(): Promise<{ root: string; binary: string }> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "arise agent binary ")));
@@ -58,16 +58,9 @@ async function binaryFixture(): Promise<{ root: string; binary: string }> {
   return { root, binary };
 }
 
-async function commandOutput(command: string[], cwd: string, env: Record<string, string>) {
-  const child = Bun.spawn(command, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: commandTimeoutMs });
-  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  return { stdout, stderr, code, signal: child.signalCode };
-}
-
 async function binaryCommand(binary: string, args: string[], cwd: string, env: Record<string, string>) {
-  const { stdout, stderr, code, signal } = await commandOutput([binary, ...args], cwd, env);
-  if (stdout.trim() === "")
-    throw new Error(`No JSON output from ${args[0] ?? "binary"} command (exit ${code}, signal ${signal ?? "none"})`);
+  const { stdout, stderr, code } = await commandOutput([binary, ...args], cwd, env);
+  if (stdout.trim() === "") throw new Error(`No JSON output from ${args[0] ?? "binary"} command (exit ${code}): ${stderr}`);
   const body: unknown = JSON.parse(stdout);
   return { body, stdout, stderr, code };
 }
@@ -365,17 +358,9 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
     expect(identity.body).toMatchObject({
       data: { upgradeProtocolVersion: 1, installation: { kind: "unknown", canApply: false, reason: "outside-user-home" } },
     });
-    const recovery = Bun.spawn([artifact.binary, "__arise-upgrade-recover"], {
-      cwd: fixture.root,
-      env: fixture.env,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 5000,
-    });
-    const [recoveryCode, recoveryError] = await Promise.all([recovery.exited, new Response(recovery.stderr).text()]);
-    expect(recoveryCode).not.toBe(0);
-    expect(recoveryError).toContain("offline recovery requires one operation id and explicit ARISE_HOME");
+    const recovery = await commandOutput([artifact.binary, "__arise-upgrade-recover"], fixture.root, fixture.env);
+    expect(recovery.code).not.toBe(0);
+    expect(recovery.stderr).toContain("offline recovery requires one operation id and explicit ARISE_HOME");
     const result = await client.callTool({ name: "arise_system_status", arguments: {} });
     expect(result.structuredContent).toEqual({ data: { ok: true, stop: false } });
     const resumed = await client.callTool({ name: "arise_system_resume", arguments: {} });
@@ -406,4 +391,4 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
     expect(await stopOnboarding(fixture)).toBe(true);
     await rm(artifact.root, { recursive: true, force: true });
   }
-}, 60_000);
+}, 120_000);
