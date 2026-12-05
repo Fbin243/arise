@@ -1,0 +1,27 @@
+$ bun test ./packages/dashboard/src/components/CronWatchInstances.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/components/CronWatchInstances.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+72 |   return item;
+73 | }
+74 | 
+75 | function expectQuestLink(item: Element, label: string, hash: string, id: string) {
+76 |   const links = item.querySelectorAll("a");
+77 |   expect(links).toHaveLength(1);
+                     ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 1
+Received length: 0
+
+      at expectQuestLink (/Users/lap15223/.arise/worktrees/arise/cron-watch-link-before-e6c6daf3/packages/dashboard/src/components/CronWatchInstances.test.tsx:77:17)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/cron-watch-link-before-e6c6daf3/packages/dashboard/src/components/CronWatchInstances.test.tsx:142:3)
+(fail) Cron links resolved watch bindings to the exact quest without fetching quests [167.47ms]
+
+ 0 pass
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [2.32s]
+
+Exit code: 1
