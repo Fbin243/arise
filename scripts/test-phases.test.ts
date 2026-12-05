@@ -11,6 +11,7 @@ const SUBPROCESS_TESTS = [
   "packages/dashboard/src/pages/QuestDetail.test.tsx",
   "packages/dashboard/src/pages/quest-detail-content.test.tsx",
   "packages/server/src/app/quest-crash.test.ts",
+  "packages/server/src/app/requests.test.ts",
   "packages/server/src/boot/daemon.test.ts",
   "packages/server/src/boot/registry-reload.test.ts",
   "packages/server/src/packs/tools.test.ts",
