@@ -1,0 +1,4 @@
+- Spawned `bun packages/cli/src/main.ts` against a loopback fixture: 4 misrouted GETs became POSTs; named reads, submit, and help matched before and after. `before-quest-dispatch.txt`, `after-quest-dispatch.txt`.
+- `bun test` for the 3 related CLI files: 33 passed; pre-fix guards failed the spawned and in-process regressions. `before-cli-tests.txt`, `before-in-process-quest.txt`, `after-cli-tests.txt`.
+- `bun test --ci --parallel=4 --coverage-reporter=lcov` for `main.test.ts`: dispatch guard went from 0 to 1 hit. `before-cli-coverage.txt`, `after-cli-coverage.txt`.
+- `bun run check:fast` (263 smoke tests) and `bun run forbidden-paths`: passed. `check-fast.txt`, `forbidden-paths.txt`.

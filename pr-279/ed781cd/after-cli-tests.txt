@@ -1,0 +1,8 @@
+$ bun test packages/cli/src/json-cli.test.ts packages/cli/src/arguments.test.ts packages/cli/src/main.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 33 pass
+ 0 fail
+ 144 expect() calls
+Ran 33 tests across 3 files. [1.90s]
+Exit code: 0

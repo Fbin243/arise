@@ -1,0 +1,29 @@
+Original pre-fix quest dispatch guard:
+function selectedQuestCommand(prompt: string, rawArgs: string[]): SubCommandsDef[string] | undefined {
+  if (rawArgs[0] === "--") return;
+  return questDispatchCommands(client)[prompt];
+}
+$ bun test ./packages/cli/src/main.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/main.test.ts:
+37 |   const exitCode = process.exitCode;
+38 |   const log = spyOn(console, "log").mockImplementation(() => undefined);
+39 |   const start = spyOn(AriseApi.prototype, "start").mockResolvedValue({ id: "fixture-quest" });
+40 |   try {
+41 |     await runCli(["--json", "quest", "--repo", "fixture-repo", "--pipeline", "lab-ok", "--", "submit"]);
+42 |     expect(start).toHaveBeenCalledTimes(1);
+                       ^
+error: expect(received).toHaveBeenCalledTimes(expected)
+
+Expected number of calls: 1
+Received number of calls: 0
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04/packages/cli/src/main.test.ts:42:19)
+(fail) submits escaped submit as request text after pipeline flags [2.63ms]
+
+ 4 pass
+ 1 fail
+ 22 expect() calls
+Ran 5 tests across 1 file. [65.00ms]
+Exit code: 1

@@ -1,0 +1,103 @@
+CLI environment: HOME=/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-quest-evidence-ulqosl62 ARISE_HOME=/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-quest-evidence-ulqosl62 ARISE_API_URL=http://127.0.0.1:52791 ARISE_TUNNEL=none PATH='' ARISE_API_TOKEN=[REDACTED]
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest --pipeline lab-ok -- activity
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+POST /api/requests {"text":"activity","source":"cli","repo":"/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04","pipeline":"lab-ok"}
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest --pipeline lab-ok -- steps
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+POST /api/requests {"text":"steps","source":"cli","repo":"/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04","pipeline":"lab-ok"}
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest --pipeline lab-ok -- timeline
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+POST /api/requests {"text":"timeline","source":"cli","repo":"/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04","pipeline":"lab-ok"}
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest -- steps
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+POST /api/requests {"text":"steps","source":"cli","repo":"/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04"}
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest -p lab-ok -- timeline
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+POST /api/requests {"text":"timeline","source":"cli","repo":"/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04","pipeline":"lab-ok"}
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest activity full-untruncated-quest-id
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+GET /api/quests/full-untruncated-quest-id/activity?limit=100
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest steps full-untruncated-quest-id
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+GET /api/quests/full-untruncated-quest-id/steps
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest timeline full-untruncated-quest-id
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+GET /api/quests/full-untruncated-quest-id/timeline
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts --json quest steps -- full-untruncated-quest-id
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+GET /api/quests/full-untruncated-quest-id/steps
+
+$ printf '%s\n' '{"text":"fixture submit","source":"cli"}' | /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts quest submit --input - --json
+Exit code: 0
+stdout:
+{"data":{"ok":true,"id":"full-untruncated-quest-id","items":[]}}
+stderr: (empty)
+HTTP:
+POST /api/requests {"text":"fixture submit","source":"cli"}
+
+$ /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts quest submit --help
+Exit code: 0
+stdout:
+[90mSubmit the full request contract (arise quest submit)[39m
+
+[4m[1mUSAGE[22m[24m [36marise quest submit [OPTIONS] --input=<input>[39m
+
+[4m[1mOPTIONS[22m[24m
+
+  [36m--input=<input>[39m    JSON file or - for stdin [90m(Required)[39m
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+stderr: (empty)
+HTTP: (empty)

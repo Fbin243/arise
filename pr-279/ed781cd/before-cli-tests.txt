@@ -1,0 +1,106 @@
+$ bun test packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+183 | ] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
+184 |   const before = calls.length;
+185 |   const result = await run(["--json", "quest", ...flags, "--", prompt]);
+186 |   expect(result.exitCode).toBe(0);
+187 |   const requests = calls.slice(before);
+188 |   expect(requests).toEqual([{ method: "POST", path: "/api/requests", body: expect.any(String) }]);
+                         ^
+error: expect(received).toEqual(expected)
+
+@@ -2,5 +2,5 @@
+    {
+-     "body": Any<String>,
+-     "method": "POST",
+-     "path": "/api/requests",
++     "body": undefined,
++     "method": "GET",
++     "path": "/api/quests/lab-ok/activity",
+    },
+
+- Expected  - 3
++ Received  + 3
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04/packages/cli/src/json-cli.test.ts:188:20)
+(fail) quest submits literal activity with flags ["--pipeline","lab-ok"] [37.29ms]
+183 | ] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
+184 |   const before = calls.length;
+185 |   const result = await run(["--json", "quest", ...flags, "--", prompt]);
+186 |   expect(result.exitCode).toBe(0);
+187 |   const requests = calls.slice(before);
+188 |   expect(requests).toEqual([{ method: "POST", path: "/api/requests", body: expect.any(String) }]);
+                         ^
+error: expect(received).toEqual(expected)
+
+@@ -2,5 +2,5 @@
+    {
+-     "body": Any<String>,
+-     "method": "POST",
+-     "path": "/api/requests",
++     "body": undefined,
++     "method": "GET",
++     "path": "/api/quests/lab-ok/steps",
+    },
+
+- Expected  - 3
++ Received  + 3
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04/packages/cli/src/json-cli.test.ts:188:20)
+(fail) quest submits literal steps with flags ["--pipeline","lab-ok"] [34.58ms]
+183 | ] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
+184 |   const before = calls.length;
+185 |   const result = await run(["--json", "quest", ...flags, "--", prompt]);
+186 |   expect(result.exitCode).toBe(0);
+187 |   const requests = calls.slice(before);
+188 |   expect(requests).toEqual([{ method: "POST", path: "/api/requests", body: expect.any(String) }]);
+                         ^
+error: expect(received).toEqual(expected)
+
+@@ -2,5 +2,5 @@
+    {
+-     "body": Any<String>,
+-     "method": "POST",
+-     "path": "/api/requests",
++     "body": undefined,
++     "method": "GET",
++     "path": "/api/quests/lab-ok/timeline",
+    },
+
+- Expected  - 3
++ Received  + 3
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04/packages/cli/src/json-cli.test.ts:188:20)
+(fail) quest submits literal timeline with flags ["--pipeline","lab-ok"] [30.36ms]
+183 | ] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
+184 |   const before = calls.length;
+185 |   const result = await run(["--json", "quest", ...flags, "--", prompt]);
+186 |   expect(result.exitCode).toBe(0);
+187 |   const requests = calls.slice(before);
+188 |   expect(requests).toEqual([{ method: "POST", path: "/api/requests", body: expect.any(String) }]);
+                         ^
+error: expect(received).toEqual(expected)
+
+@@ -2,5 +2,5 @@
+    {
+-     "body": Any<String>,
+-     "method": "POST",
+-     "path": "/api/requests",
++     "body": undefined,
++     "method": "GET",
++     "path": "/api/quests/lab-ok/timeline",
+    },
+
+- Expected  - 3
++ Received  + 3
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_quest-literal-prompt-45139e04/packages/cli/src/json-cli.test.ts:188:20)
+(fail) quest submits literal timeline with flags ["-p","lab-ok"] [31.00ms]
+
+ 21 pass
+ 4 fail
+ 97 expect() calls
+Ran 25 tests across 1 file. [1.64s]
+Exit code: 1
