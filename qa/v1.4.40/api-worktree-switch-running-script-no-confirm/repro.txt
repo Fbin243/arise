@@ -1,0 +1,76 @@
+Arise v1.4.40; lab cwd
+$ sed 's/"180"/"12"/' home/pipelines/lab-slow.yaml > home/pipelines/qa-switch-running.yaml [exit 0]
+$ bin/lab-api POST /api/requests --data '{"repo":"fbc298b3-cee3-4897-a23e-9290266aa159","pipeline":"qa-switch-running","source":"http","text":"QA switch script 1"}' -w '
+HTTP %{http_code}
+'
+{"id":"77c6922b-26c1-478a-b3ac-61a5edf783f1","pipeline":"qa-switch-running","route":{"by":"explicit","rule":"qa-switch-running"}}
+HTTP 201
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-script-a /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-a main
+Preparing worktree (new branch 'qa-switch-script-a')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ bin/lab-api GET /api/quests/77c6922b-26c1-478a-b3ac-61a5edf783f1
+{"status":"running","activity":"idle","branch":"arise/77c6922b","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_77c6922b","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"qa-switch-running","request":"bf783c57-dc87-4c61-b486-7f3a77f3aae7"},"route.with":{}},"steps":[{"id":"stream","status":"running","attempts":1,"detail":null},{"id":"after","status":"pending","attempts":0,"detail":null}]}
+[exit 0]
+$ bin/lab-api POST /api/quests/77c6922b-26c1-478a-b3ac-61a5edf783f1/worktree --data '{"target":"qa-switch-script-a"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-a","branch":"qa-switch-script-a"}
+HTTP 200
+[exit 0]
+$ bin/lab-api POST /api/quests/77c6922b-26c1-478a-b3ac-61a5edf783f1/worktree --data '{"target":"qa-switch-script-a","confirm":true}' -w '
+HTTP %{http_code}
+'
+{"error":"target is already the quest's current worktree"}
+HTTP 422
+[exit 0]
+$ bin/lab-api GET /api/quests/77c6922b-26c1-478a-b3ac-61a5edf783f1
+{"status":"running","activity":"idle","branch":"qa-switch-script-a","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-a","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"qa-switch-running","request":"bf783c57-dc87-4c61-b486-7f3a77f3aae7"},"route.with":{}},"steps":[{"id":"stream","status":"running","attempts":1,"detail":null},{"id":"after","status":"pending","attempts":0,"detail":null}]}
+[exit 0]
+$ sleep 13
+[exit 0]
+$ bin/lab-api GET /api/quests/77c6922b-26c1-478a-b3ac-61a5edf783f1
+{"status":"done","activity":"exited","branch":"qa-switch-script-a","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-a","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"qa-switch-running","request":"bf783c57-dc87-4c61-b486-7f3a77f3aae7"},"route.with":{},"streamed":true},"steps":[{"id":"stream","status":"success","attempts":1,"detail":"streamed 224 lines"},{"id":"after","status":"success","attempts":1,"detail":""}]}
+[exit 0]
+$ bin/lab-api POST /api/requests --data '{"repo":"fbc298b3-cee3-4897-a23e-9290266aa159","pipeline":"qa-switch-running","source":"http","text":"QA switch script 2"}' -w '
+HTTP %{http_code}
+'
+{"id":"2f6bdff0-cc1c-4f84-863c-5b2b585dfbe2","pipeline":"qa-switch-running","route":{"by":"explicit","rule":"qa-switch-running"}}
+HTTP 201
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-script-b /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-b main
+Preparing worktree (new branch 'qa-switch-script-b')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ bin/lab-api GET /api/quests/2f6bdff0-cc1c-4f84-863c-5b2b585dfbe2
+{"status":"running","activity":"idle","branch":"arise/2f6bdff0","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/arise_2f6bdff0","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"qa-switch-running","request":"c14c546d-6e47-449d-88d2-f093151c7c7f"},"route.with":{}},"steps":[{"id":"stream","status":"running","attempts":1,"detail":null},{"id":"after","status":"pending","attempts":0,"detail":null}]}
+[exit 0]
+$ bin/lab-api POST /api/quests/2f6bdff0-cc1c-4f84-863c-5b2b585dfbe2/worktree --data '{"target":"qa-switch-script-b"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-b","branch":"qa-switch-script-b"}
+HTTP 200
+[exit 0]
+$ bin/lab-api POST /api/quests/2f6bdff0-cc1c-4f84-863c-5b2b585dfbe2/worktree --data '{"target":"qa-switch-script-b","confirm":true}' -w '
+HTTP %{http_code}
+'
+{"error":"target is already the quest's current worktree"}
+HTTP 422
+[exit 0]
+$ bin/lab-api GET /api/quests/2f6bdff0-cc1c-4f84-863c-5b2b585dfbe2
+{"status":"running","activity":"idle","branch":"qa-switch-script-b","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-b","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"qa-switch-running","request":"c14c546d-6e47-449d-88d2-f093151c7c7f"},"route.with":{}},"steps":[{"id":"stream","status":"running","attempts":1,"detail":null},{"id":"after","status":"pending","attempts":0,"detail":null}]}
+[exit 0]
+$ sleep 13
+[exit 0]
+$ bin/lab-api GET /api/quests/2f6bdff0-cc1c-4f84-863c-5b2b585dfbe2
+{"status":"done","activity":"exited","branch":"qa-switch-script-b","worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-script-b","needsHumanReason":null,"facts":{"route":{"by":"explicit","rule":"qa-switch-running","request":"c14c546d-6e47-449d-88d2-f093151c7c7f"},"route.with":{},"streamed":true},"steps":[{"id":"stream","status":"success","attempts":1,"detail":"streamed 224 lines"},{"id":"after","status":"success","attempts":1,"detail":""}]}
+[exit 0]
+
+Dashboard illustration, third fixture:
+$ bin/lab-api GET /api/quests/e7fa3b39-828b-4462-88ba-ab27be286989
+{"status":"running","activity":"idle","branch":"arise/e7fa3b39","steps":[{"id":"stream","status":"running"},{"id":"after","status":"pending"}]}
+[exit 0]
+$ bin/arise-lab worktree use e7fa3b39-828b-4462-88ba-ab27be286989 qa-switch-delta
+switched to /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-delta (qa-switch-delta)
+[exit 0]
