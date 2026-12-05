@@ -1,0 +1,37 @@
+Arise v1.4.47, isolated lab.
+$ q="/api/config?scope=project&repo=lab-repo"
+In the Dashboard, valid project drafts with distinct maxConcurrent values (9, 10, 11) showed Save failed and Unsaved changes while user YAML was malformed. A subsequent GET showed the new raw text and the previous effective value. API confirmation below.
+
+$ printf '%s\n' 'limits: [' > home/config.yaml
+exit=0
+$ bin/lab-api GET "$q" | jq -c '{raw,max:.effective.limits.maxConcurrent}'
+{"raw":"limits:\n  maxConcurrent: 14\npacks:\n  qa/config-test:\n    enabled: false\n","max":14}
+exit=0
+$ bin/lab-api PUT "$q" --data-binary '{"raw":"# QA valid project write with broken inherited limits\nlimits: {maxConcurrent: 15}\n"}' -w '\nHTTP %{http_code}\n'
+{"error":"Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nlimits: [\n\n^\n"}
+HTTP 500
+exit=0
+$ bin/lab-api GET "$q" | jq -c '{raw,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA valid project write with broken inherited limits\nlimits: {maxConcurrent: 15}\n","max":14}
+exit=0
+
+$ printf '%s\n' 'notify: {locale: [' > home/config.yaml
+exit=0
+$ bin/lab-api GET "$q" | jq -c '{raw,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA valid project write with broken inherited limits\nlimits: {maxConcurrent: 15}\n","max":14}
+exit=0
+$ bin/lab-api PUT "$q" --data-binary '{"raw":"# QA valid project write with broken inherited notify\nlimits: {maxConcurrent: 15}\n"}' -w '\nHTTP %{http_code}\n'
+{"error":"Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nnotify: {locale: [\n\n^\n"}
+HTTP 500
+exit=0
+$ bin/lab-api GET "$q" | jq -c '{raw,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA valid project write with broken inherited notify\nlimits: {maxConcurrent: 15}\n","max":14}
+exit=0
+
+$ printf 'limits: {maxConcurrent: 5}\nworkspace: {keep: true}\n' > home/config.yaml
+exit=0
+$ sleep 1
+exit=0
+$ bin/lab-api GET "$q" | jq -c '{raw,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA valid project write with broken inherited notify\nlimits: {maxConcurrent: 15}\n","max":15}
+exit=0
