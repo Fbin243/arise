@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.40] - 2026-12-05
+
+### Changed
+
+- fix(server): reject mixed config update forms (#295)
+- fix(server): return 404 for unknown request repositories (#294)
+- fix(server): return 400 for malformed JSON (#289)
+
 ## [1.4.37] - 2026-12-05
 
 ### Changed

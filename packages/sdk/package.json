@@ -1,6 +1,6 @@
 {
   "name": "@arise/sdk",
-  "version": "1.4.37",
+  "version": "1.4.40",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
