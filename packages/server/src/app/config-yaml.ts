@@ -6,7 +6,7 @@ import { PacksSettingsSchema } from "../packs/discover.js";
 import { withoutPacks } from "../packs/settings.js";
 import { HttpError, type Target, assertWritable } from "./registry-store.js";
 import type { QuestService } from "./quest-service.js";
-import { configPathOf } from "./settings.js";
+import { configPathOf, configSnapshot, missingConfigRevision } from "./settings.js";
 
 function configValue(raw: string): Record<string, unknown> {
   try {
@@ -20,7 +20,22 @@ function configValue(raw: string): Record<string, unknown> {
   }
 }
 
-export function writeConfigYaml(engine: QuestService, target: Target, raw: string): { path: string; reloadProblems: string[] } {
+function revisionConflict(path: string, expectedRevision: string | undefined) {
+  if (expectedRevision === undefined) return;
+  const { revision } = configSnapshot(path);
+  return revision === expectedRevision ? undefined : { currentRevision: revision };
+}
+
+export function writeConfigYaml(
+  engine: QuestService,
+  target: Target,
+  raw: string,
+  expectedRevision?: string,
+): { path: string; reloadProblems: string[] } | { currentRevision: string } {
+  const path = configPathOf(target);
+  const conflict = revisionConflict(path, expectedRevision);
+  if (conflict !== undefined) return conflict;
+
   const value = configValue(raw);
   const parsed = ConfigSchema.safeParse(withoutPacks(value));
   if (!parsed.success) {
@@ -39,9 +54,10 @@ export function writeConfigYaml(engine: QuestService, target: Target, raw: strin
         packs.error.issues.map((issue) => `packs.${issue.path.join(".")} ${issue.message}`),
       );
   }
-  const path = configPathOf(target);
   assertWritable(path);
-  mkdirSync(dirname(path), { recursive: true });
+  if (expectedRevision === undefined || expectedRevision === missingConfigRevision) mkdirSync(dirname(path), { recursive: true });
+  const latestConflict = revisionConflict(path, expectedRevision);
+  if (latestConflict !== undefined) return latestConflict;
   writeFileSync(path, raw);
   return { path, reloadProblems: engine.reloadAll() };
 }

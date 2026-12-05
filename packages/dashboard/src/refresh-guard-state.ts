@@ -4,6 +4,7 @@ interface Edit {
   dirty: boolean;
   saving: boolean;
   discard: () => void;
+  reloadRequired?: boolean;
 }
 
 const guards = new WeakMap<QueryClient, Map<Query, Set<RefreshGuard>>>();
@@ -32,6 +33,7 @@ export class RefreshGuard {
   get pending(): boolean { return this.changes.size > 0; }
   get dirty(): boolean { return [...this.edits.values()].some((edit) => edit.dirty); }
   get saving(): boolean { return [...this.edits.values()].some((edit) => edit.saving); }
+  get reloadRequired(): boolean { return [...this.edits.values()].some((edit) => edit.reloadRequired); }
   get protects(): boolean { return this.focused || this.dirty || this.saving || this.pending; }
 
   snapshot = (): number => this.revision;
@@ -71,10 +73,13 @@ export class RefreshGuard {
     const before = this.protects;
     const dirty = this.dirty;
     const saving = this.saving;
+    const reloadRequired = this.reloadRequired;
     if (edit === null) this.edits.delete(id);
     else this.edits.set(id, edit);
     if (!before && this.protects) this.captureReads();
-    if (this.pending && (dirty !== this.dirty || saving !== this.saving)) this.notify();
+    if (reloadRequired !== this.reloadRequired || ((this.pending || reloadRequired) && (dirty !== this.dirty || saving !== this.saving))) {
+      this.notify();
+    }
   }
 
   defer(query: Query): void {
@@ -85,8 +90,8 @@ export class RefreshGuard {
 
   reload(discard: boolean): void {
     if (this.saving || (this.dirty && !discard)) return;
+    const changes = new Set(this.reloadRequired ? this.queries.keys() : this.changes);
     if (discard) for (const edit of this.edits.values()) if (edit.dirty) edit.discard();
-    const changes = new Set(this.changes);
     this.changes.clear();
     this.notify();
     void this.client.refetchQueries({ predicate: (query) => changes.has(query), type: "active" }, { cancelRefetch: false });

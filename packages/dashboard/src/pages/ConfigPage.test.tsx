@@ -60,7 +60,7 @@ async function render(handler: (url: URL, init?: RequestInit) => unknown, dashbo
 }
 
 function config(raw: string, scope = "user") {
-  return { raw, scope, repo: scope === "project" ? "project" : null, path: `/${scope}/config.yaml`, exists: true, value: {}, effective: {} };
+  return { raw, revision: `rev:${raw}`, scope, repo: scope === "project" ? "project" : null, path: `/${scope}/config.yaml`, exists: true, value: {}, effective: {} };
 }
 function savedConfig(raw: string) {
   return { ok: true, path: "/user/config.yaml", reloadProblems: [], config: config(raw) };
@@ -82,6 +82,19 @@ async function edit(container: ParentNode, raw: string) {
   });
 }
 function saveButton(container: ParentNode) { return container.querySelector<HTMLButtonElement>('form[aria-label="Config editor"] button[type="submit"]'); }
+
+async function clickButton(container: ParentNode, label: string) {
+  const button = [...container.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
+  if (!button) throw new Error(`Missing ${label} button`);
+  await act(async () => button.click());
+}
+
+async function saveShortcut(container: ParentNode, modifier: "ctrlKey" | "metaKey") {
+  const event = new Event("keydown", { bubbles: true, cancelable: true });
+  Object.defineProperties(event, { key: { value: "s" }, [modifier]: { value: true } });
+  await act(async () => container.querySelector("textarea")?.dispatchEvent(event));
+  return event.defaultPrevented;
+}
 
 function renderDashboard(handler: (url: URL, init?: RequestInit) => unknown) {
   return render((url, init) => {
@@ -111,6 +124,7 @@ async function selectProject(container: ParentNode, label: string) {
 }
 
 const exactYaml = "# Keep this comment\nlimits:\n  maxConcurrent: 4\n";
+const originalYaml = "# Original\n";
 
 test("sidebar navigation restores exact unsaved Config YAML without saving", async () => {
   const saved = "model: user/default\n";
@@ -131,7 +145,7 @@ test("sidebar navigation restores exact unsaved Config YAML without saving", asy
 });
 
 test("clean Config navigates without a prompt and reads the current saved YAML on return", async () => {
-  let raw = "# Original\n";
+  let raw = originalYaml;
   const { container, calls } = await renderDashboard(() => config(raw));
   expect(saveButton(container)?.disabled).toBe(true);
   await visit(container, "quests");
@@ -160,7 +174,7 @@ test("a successfully saved Config stays clean after a sidebar round trip", async
   expect(container.querySelector("textarea")?.value).toBe(exactYaml);
   expect(container.querySelector("form span[role=status]")?.textContent).toBe("No unsaved changes");
   expect(saveButton(container)?.disabled).toBe(true);
-  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml }]);
+  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml, expectedRevision: config(originalYaml).revision }]);
 });
 
 test("a save that settles while on Quests clears the submitted draft", async () => {
@@ -173,7 +187,7 @@ test("a save that settles while on Quests clears the submitted draft", async () 
   expect(container.querySelector("main h1")?.textContent).toBe("Quests");
   expect(container.querySelector('form[aria-label="Config editor"]')).toBeNull();
   expect(container.querySelector("dialog")).toBeNull();
-  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml }]);
+  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml, expectedRevision: config(originalYaml).revision }]);
   raw = `${exactYaml}# Server saved\n`;
   pending.resolve(savedConfig(raw));
   await settle();
@@ -207,7 +221,8 @@ test("returning during a pending save keeps the editor locked until the retained
   expect(saveButton(container)?.disabled).toBe(false);
   await act(async () => saveButton(container)?.click());
   await settle();
-  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml }, { raw: exactYaml }]);
+  const body = { raw: exactYaml, expectedRevision: config(originalYaml).revision };
+  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([body, body]);
   expect(saveButton(container)?.disabled).toBe(true);
 });
 
@@ -313,6 +328,7 @@ test("Config validates its saved file without writing and labels server diagnost
 
 test("Config renders one scoped YAML editor without schema forms and saves exact text", async () => {
   let raw = '# Config\nmodel: "test/default"\n';
+  const expectedRevision = config(raw).revision;
   const { container, calls } = await render((_url, init) => {
     if (init?.method === "PUT") {
       raw = JSON.parse(String(init.body)).raw;
@@ -330,7 +346,7 @@ test("Config renders one scoped YAML editor without schema forms and saves exact
   expect(container.textContent).toContain("Unsaved changes");
   await act(async () => saveButton(container)?.click());
   await settle();
-  expect(calls.find((call) => call.method === "PUT")?.body).toEqual({ raw: next });
+  expect(calls.find((call) => call.method === "PUT")?.body).toEqual({ raw: next, expectedRevision });
   expect(container.querySelector("textarea")?.value).toBe(next);
   expect(saveButton(container)?.disabled).toBe(true);
   expect(container.textContent).toContain("Agent needs a model");
@@ -364,15 +380,12 @@ test("switching scope loads only that file and keyboard save uses the selected s
   expect(container.querySelector("textarea")?.value).toBe("");
   expect(container.textContent).toContain("/project/config.yaml");
   await edit(container, "model: project/default\n");
-  const event = new Event("keydown", { bubbles: true, cancelable: true });
-  Object.defineProperties(event, { key: { value: "s" }, ctrlKey: { value: true } });
-  await act(async () => container.querySelector("textarea")?.dispatchEvent(event));
+  expect(await saveShortcut(container, "ctrlKey")).toBe(true);
   await settle();
   const saved = calls.find((call) => call.method === "PUT");
   expect(saved?.url.searchParams.get("scope")).toBe("project");
   expect(saved?.url.searchParams.get("repo")).toBe("project");
-  expect(saved?.body).toEqual({ raw: "model: project/default\n" });
-  expect(event.defaultPrevented).toBe(true);
+  expect(saved?.body).toEqual({ raw: "model: project/default\n", expectedRevision: config("").revision });
 });
 
 test("config loading and load errors have clear states and retry", async () => {
@@ -441,4 +454,70 @@ test("pristine config adopts a newer server value without replacing its editor",
   } finally {
     scheduler.stop();
   }
+});
+
+async function renderStaleConfig() {
+  let disk = originalYaml;
+  const result = await render((_url, init) => {
+    if (init?.method !== "PUT") return config(disk);
+    const { raw, expectedRevision } = JSON.parse(String(init.body));
+    if (expectedRevision !== config(disk).revision) {
+      return Response.json({ error: "Config YAML changed on disk", code: "config_conflict", currentRevision: config(disk).revision }, { status: 409 });
+    }
+    disk = raw;
+    return savedConfig(disk);
+  });
+  return { ...result, write: (raw: string) => { disk = raw; }, writes: () => result.calls.filter((call) => call.method === "PUT").map((call) => call.body) };
+}
+
+test("Save preserves a stale draft and offers confirmed reload without a watcher notice", async () => {
+  const { container, calls, client, write, writes } = await renderStaleConfig();
+  await edit(container, exactYaml);
+  const disk = "# Updated on disk\n";
+  write(disk);
+  await act(async () => client.setQueryData(["config", "value", "user", null], config("# Background refresh\n")));
+  const draft = `${exactYaml}# More edits\n`;
+  await edit(container, draft);
+  await act(async () => saveButton(container)?.click());
+  await settle();
+  expect(writes()).toEqual([{ raw: draft, expectedRevision: config(originalYaml).revision }]);
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Your draft is still intact");
+  expect(container.querySelector("textarea")?.value).toBe(draft);
+  await clickButton(container, "Reload from disk");
+  expect(container.querySelector("dialog")?.getAttribute("aria-label")).toBe("Discard unsaved changes?");
+  await clickButton(container, "Discard and reload");
+  await settle();
+  expect(calls.filter((call) => call.method === "GET")).toHaveLength(2);
+  expect(container.querySelector("textarea")?.value).toBe(disk);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+async function confirmReplace(container: ParentNode) {
+  const dialog = container.querySelector("dialog");
+  if (!dialog) throw new Error("Missing replacement confirmation");
+  await clickButton(dialog, "Replace newer file");
+  await settle();
+}
+
+test("keyboard saves never authorize replacement, and each new conflict needs confirmation", async () => {
+  const { container, write, writes } = await renderStaleConfig();
+  await edit(container, exactYaml);
+  const first = "# First external change\n";
+  write(first);
+  expect(await saveShortcut(container, "ctrlKey")).toBe(true);
+  await settle();
+  expect(await saveShortcut(container, "metaKey")).toBe(true);
+  await settle();
+  await clickButton(container, "Replace newer file");
+  expect(writes()).toHaveLength(2);
+  const second = "# Second external change\n";
+  write(second);
+  await confirmReplace(container);
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("changed on disk");
+  expect(container.querySelector("textarea")?.value).toBe(exactYaml);
+  await clickButton(container, "Replace newer file");
+  await confirmReplace(container);
+  expect(writes()).toEqual([originalYaml, originalYaml, first, second].map((raw) => ({ raw: exactYaml, expectedRevision: config(raw).revision })));
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(saveButton(container)?.disabled).toBe(true);
 });

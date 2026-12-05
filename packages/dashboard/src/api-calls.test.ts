@@ -115,7 +115,7 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["validateRegistry", () => api.validateRegistry({ path: "p" }), "POST /api/registry/validate"],
   ["config", () => api.config(user), "GET /api/config?scope=user"],
   ["saveConfig", () => api.saveConfig(user, {}), "PUT /api/config?scope=user"],
-  ["saveConfigYaml", () => api.saveConfigYaml(user, "configVersion: 1\n"), "PUT /api/config?scope=user"],
+  ["saveConfigYaml", () => api.saveConfigYaml(user, "configVersion: 1\n", "revision"), "PUT /api/config?scope=user"],
   ["keys", () => api.keys(), "GET /api/keys"],
   ["setKey", () => api.setKey("K", "v"), "PUT /api/keys/K"],
   ["deleteKey", () => api.deleteKey("K"), "DELETE /api/keys/K"],
@@ -150,6 +150,13 @@ describe("every api call maps onto the typed daemon route", () => {
     await api.setProfileSettings(true);
     await api.setProfileSettings(false);
     expect(putBodies).toEqual([{ autoSwitch: true }, { autoSwitch: false }]);
+  });
+
+  it("includes the expected revision only in Config YAML saves", async () => {
+    putBodies.length = 0;
+    await api.saveConfigYaml(user, "configVersion: 1\n", "revision");
+    await api.saveConfig(user, { configVersion: 1 });
+    expect(putBodies).toEqual([{ raw: "configVersion: 1\n", expectedRevision: "revision" }, { value: { configVersion: 1 } }]);
   });
 
   it("preserves rejection reasons, resume guidance and restart options", async () => {

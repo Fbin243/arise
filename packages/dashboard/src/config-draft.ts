@@ -2,7 +2,9 @@ import { createContext } from "react";
 
 export interface ConfigDraft {
   readonly baseline: string;
+  readonly revision: string;
   readonly value: string;
+  readonly conflictRevision?: string;
 }
 
 export class ConfigDraftStore {
@@ -24,6 +26,10 @@ export class ConfigDraftStore {
 
   clear(draft: ConfigDraft) {
     if (this.draft === draft) this.set(null);
+  }
+
+  conflict(draft: ConfigDraft, conflictRevision: string) {
+    if (this.draft === draft) this.set({ ...draft, conflictRevision });
   }
 }
 

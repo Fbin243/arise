@@ -51,6 +51,7 @@ export type WebhookView = Data<R["webhooks"]["$get"]>["items"][number];
 export type DeliveryView = Data<R["webhooks"][":id"]["deliveries"]["$get"]>["deliveries"][number];
 export type ModuleView = Data<R["integrations"]["$get"]>["items"][number];
 export type ConfigView = Data<R["config"]["$get"]>;
+
 export type PacksView = Data<R["packs"]["$get"]>;
 export type PackView = PacksView["packs"][number];
 export type InspectionView = Data<R["packs"]["inspect"]["$post"]>;
@@ -81,6 +82,35 @@ export function prOf(q: Pick<Quest, "facts">): { number: number; url: string } |
 export function problemsOf(err: unknown): string[] {
   if (err instanceof ApiError) return err.problems.length > 0 ? err.problems : [err.message];
   return [err instanceof Error ? err.message : "unknown error"];
+}
+
+export class ConfigConflict extends Error {
+  constructor(readonly currentRevision: string) {
+    super("Config YAML changed on disk");
+  }
+}
+
+async function saveConfigYaml(scope: Scope, raw: string, expectedRevision: string) {
+  const response = await http().api.config.$put({ query: scopeQuery(scope), json: { raw, expectedRevision } });
+  if (response.status !== 409) return unwrap(response);
+
+  let body: unknown;
+  try {
+    body = await response.clone().json();
+  } catch {
+    return unwrap(response);
+  }
+  if (
+    typeof body === "object" &&
+    body !== null &&
+    "code" in body &&
+    body.code === "config_conflict" &&
+    "currentRevision" in body &&
+    typeof body.currentRevision === "string"
+  ) {
+    throw new ConfigConflict(body.currentRevision);
+  }
+  return unwrap(response);
 }
 
 export function scopeQuery(scope: Scope): { scope: ScopeName; repo?: string } {
@@ -272,7 +302,7 @@ export const api = {
   validateRegistry: (body: { path?: string; scope?: string; repo?: string }) => unwrap(http().api.registry.validate.$post({ json: body })),
   config: (scope: Scope) => unwrap(http().api.config.$get({ query: scopeQuery(scope) })),
   saveConfig: (scope: Scope, value: unknown) => unwrap(http().api.config.$put({ query: scopeQuery(scope), json: { value } })),
-  saveConfigYaml: (scope: Scope, raw: string) => unwrap(http().api.config.$put({ query: scopeQuery(scope), json: { raw } })),
+  saveConfigYaml,
   keys: () => unwrap(http().api.keys.$get()),
   setKey: (name: string, value: string) => unwrap(http().api.keys[":name"].$put({ param: { name }, json: { value } })),
   deleteKey: (name: string) => unwrap(http().api.keys[":name"].$delete({ param: { name } })),

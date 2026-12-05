@@ -16,13 +16,13 @@ function isEditable(target: EventTarget | null): boolean {
 function ReloadAction({ guard }: { guard: RefreshGuard }) {
   useSyncExternalStore(guard.subscribe, guard.snapshot);
   const [confirm, setConfirm] = useState(false);
-  if (!guard.pending) return null;
+  if (!guard.pending && !guard.reloadRequired) return null;
   return (
     <div className="flex items-center gap-2" role="status">
       <button type="button" className={button} disabled={guard.saving} onClick={() => {
         if (guard.dirty) setConfirm(true);
         else guard.reload(false);
-      }}>Updated, reload</button>
+      }}>{guard.pending ? "Updated, reload" : "Reload from disk"}</button>
       {confirm && <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard and reload" danger disabled={guard.saving}
         onCancel={() => setConfirm(false)} onConfirm={() => {
           setConfirm(false);
@@ -46,14 +46,14 @@ export function RefreshBoundary({ children }: { children: ReactNode }) {
   );
 }
 
-export function useProtectDraft(dirty: boolean, saving: boolean, discard: () => void): void {
+export function useProtectDraft(dirty: boolean, saving: boolean, discard: () => void, reloadRequired = false): void {
   const guard = useContext(GuardContext);
   const [id] = useState(() => Symbol());
   const reset = useRef(discard);
   useLayoutEffect(() => { reset.current = discard; });
   useLayoutEffect(() => {
-    guard?.edit(id, { dirty, saving, discard: () => reset.current() });
-  }, [guard, id, dirty, saving]);
+    guard?.edit(id, { dirty, saving, discard: () => reset.current(), reloadRequired });
+  }, [guard, id, dirty, saving, reloadRequired]);
   useLayoutEffect(() => () => guard?.edit(id, null), [guard, id]);
 }
 
