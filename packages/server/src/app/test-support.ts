@@ -53,6 +53,7 @@ export function setup(
     telemetry?: Telemetry;
     onRegistriesReload?: ServiceOptions["onRegistriesReload"];
     staticHandler?: HttpDeps["staticHandler"];
+    repo?: ServiceOptions["ports"]["repo"];
   } = {},
 ) {
   const { telemetry, onRegistriesReload, staticHandler } = hooks;
@@ -72,7 +73,7 @@ export function setup(
   const fake = makeFakePorts(opts);
   const engine = new QuestService({
     dbPath: ":memory:",
-    ports: fake.ports,
+    ports: { ...fake.ports, repo: hooks.repo ?? fake.ports.repo },
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),
     home,

@@ -76,6 +76,16 @@ function findButton(container: ParentNode, label: string) {
   return [...container.querySelectorAll("button")].find((item) => item.textContent === label);
 }
 
+async function waitForVersion(container: ParentNode, label: string) {
+  const deadline = performance.now() + 5_000;
+  while (performance.now() < deadline) {
+    const button = findButton(container, label);
+    if (button !== undefined) return button;
+    await tick();
+  }
+  return findButton(container, label);
+}
+
 async function click(container: ParentNode, label: string, twice = false) {
   const element = required(findButton(container, label));
   await act(async () => { element.click(); if (twice) element.click(); });
@@ -308,12 +318,12 @@ test("version preserves last-known on disconnect and authenticated content remai
     if (url.endsWith("/version")) versions += 1;
     return defaultResponse(url);
   });
-  expect(container.textContent).toContain("v1.1.0");
+  const version = await waitForVersion(container, "v1.1.0");
+  expect(version).toBeDefined();
   expect(versions).toBe(1);
   offline = true;
   await act(async () => { await client.refetchQueries(); });
-  await tick();
-  expect(container.textContent).toContain("disconnected");
+  expect(await waitForVersion(container, "v1.1.0 (disconnected)")).toBe(version);
 });
 
 test("the button never invents a version before a successful daemon read", async () => {

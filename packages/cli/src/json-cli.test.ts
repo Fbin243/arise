@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 
 const home = mkdtempSync(join(tmpdir(), "arise-json-cli-"));
+const missingRepo = join(realpathSync(home), "missing-checkout");
 const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
 const calls: { method: string; path: string; body: unknown }[] = [];
 const factsQuestId = "facts-fixture-quest";
@@ -40,14 +41,22 @@ function factsFixtureResponse(method: string, path: string, body: string | undef
   return null;
 }
 
+function repoFixtureResponse(method: string, path: string, body: string | undefined) {
+  if (path !== "/api/repos" || method !== "POST") return null;
+  if (body === JSON.stringify({ path: missingRepo })) {
+    return Response.json({ error: `Repository path does not exist: ${missingRepo}` }, { status: 400 });
+  }
+  return Response.json({ name: "fixture-repo" });
+}
+
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const path = new URL(request.url).pathname;
     const body = request.method === "GET" ? undefined : await request.text();
     calls.push({ method: request.method, path, body });
-    const factsResponse = factsFixtureResponse(request.method, path, body);
-    if (factsResponse !== null) return factsResponse;
+    const fixtureResponse = factsFixtureResponse(request.method, path, body) ?? repoFixtureResponse(request.method, path, body);
+    if (fixtureResponse !== null) return fixtureResponse;
     if (path === "/api/events" || path === "/api/logs/stream") {
       return new Response('event: log\ndata: {"text":"fixture","url":"http://localhost/auth?token=private-stream-value"}\n\n', {
         headers: { "content-type": "text/event-stream" },
@@ -63,7 +72,6 @@ const server = Bun.serve({
     }
     if (path === "/api/stop" && request.method === "POST") stopped = true;
     if (path === "/api/status") return Response.json({ stopped });
-    if (path === "/api/repos" && request.method === "POST") return Response.json({ name: "fixture-repo" });
     if (path === "/api/registry/entries/cron") return Response.json({ items: [{ id: "nightly" }] });
     if (path === "/api/packs/a/b/settings") return Response.json({ path: "/fixture/config.yaml", reloadProblems: ["warning"] });
     if (path === "/api/providers") return Response.json([]);
@@ -138,6 +146,16 @@ test("repo add registers a resolved path without prompting or printing terminal 
     child.terminal?.close();
   }
 }, 35_000);
+
+test("repo add reports the missing repository path from the daemon and exits without registering", async () => {
+  const result = await run(["repo", "add", missingRepo]);
+  expect(result).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: expect.stringContaining(`Repository path does not exist: ${missingRepo}`),
+  });
+  expect(result.stderr).not.toContain("registered");
+});
 
 test("spawned existing and named read commands produce one native JSON result", async () => {
   const status = await run(["status", "--json"]);

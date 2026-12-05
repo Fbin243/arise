@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { Hono } from "hono";
 import { z } from "zod";
 import { SignalSchema } from "@arise/sdk/plugin";
@@ -54,6 +55,16 @@ function blank(value: string | undefined): string | undefined {
   return value === undefined || value === "" ? undefined : value;
 }
 
+async function repoPathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR")) return false;
+    throw error;
+  }
+}
+
 export function questRoutes(d: QuestRouteDeps) {
   const { engine } = d;
   const quests = engine.commands;
@@ -63,7 +74,9 @@ export function questRoutes(d: QuestRouteDeps) {
     .get("/agents/ask/:id", (c) => c.json(dialogueResult(engine, c.req.param("id"))))
     .get("/repos", (c) => c.json(engine.store.repos.all()))
     .post("/repos", valid("json", z.object({ path: requiredText("path") })), async (c) => {
-      const rt = await engine.connectRepo(c.req.valid("json").path);
+      const { path } = c.req.valid("json");
+      if (!(await repoPathExists(path))) return c.json({ error: `Repository path does not exist: ${path}` }, 400);
+      const rt = await engine.connectRepo(path);
       return c.json({ id: rt.id, name: rt.name });
     })
     .get("/quests", (c) => c.json(engine.queries.list()))
