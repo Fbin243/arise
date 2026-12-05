@@ -1,0 +1,106 @@
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-base-a; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-base-a/arise-pack.yaml
+id: qa/scope-base-a
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack scope-base-a
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-dep-a; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-dep-a/arise-pack.yaml
+id: qa/scope-dep-a
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack scope-dep-a
+requires:
+  packs:
+    qa/scope-base-a: "^1.0.0"
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-base-a"}'
+exit: 0
+HTTP 200 {"token": "<review-1>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/scope-base-a", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-1>", "confirm": "<review-1>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/scope-base-a@1.0.0"], "reloadProblemsCount": 45}
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-dep-a", "repo": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/lab-repo", "scope": "project"}'
+exit: 0
+HTTP 200 {"token": "<review-2>", "scope": "project", "intent": "add", "problems": [], "packs": [{"id": "qa/scope-dep-a", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-2>", "confirm": "<review-2>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/scope-dep-a@1.0.0"], "reloadProblemsCount": 45}
+$ bin/lab-api GET '/api/packs/qa/scope-base-a?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"tier": "user", "status": "active", "dependencies": {}, "problems": []}
+$ bin/lab-api GET '/api/packs/qa/scope-dep-a?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"tier": "project", "status": "active", "dependencies": {"qa/scope-base-a": "1.0.0"}, "problems": []}
+$ bin/lab-api DELETE /api/packs/qa/scope-base-a --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/scope-base-a"]}
+$ bin/lab-api GET '/api/packs/qa/scope-base-a?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 404 {"error": "unknown pack qa/scope-base-a"}
+$ bin/lab-api GET '/api/packs/qa/scope-dep-a?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"tier": "project", "status": "active", "dependencies": {"qa/scope-base-a": "1.0.0"}, "problems": []}
+$ bin/lab-api DELETE '/api/packs/qa/scope-dep-a?scope=project&repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/scope-dep-a"]}
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-base-b; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-base-b/arise-pack.yaml
+id: qa/scope-base-b
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack scope-base-b
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-dep-b; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-dep-b/arise-pack.yaml
+id: qa/scope-dep-b
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack scope-dep-b
+requires:
+  packs:
+    qa/scope-base-b: "^1.0.0"
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-base-b"}'
+exit: 0
+HTTP 200 {"token": "<review-3>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/scope-base-b", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-3>", "confirm": "<review-3>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/scope-base-b@1.0.0"], "reloadProblemsCount": 45}
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/scope-dep-b", "repo": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/lab-repo", "scope": "project"}'
+exit: 0
+HTTP 200 {"token": "<review-4>", "scope": "project", "intent": "add", "problems": [], "packs": [{"id": "qa/scope-dep-b", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-4>", "confirm": "<review-4>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/scope-dep-b@1.0.0"], "reloadProblemsCount": 45}
+$ bin/lab-api GET '/api/packs/qa/scope-base-b?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"tier": "user", "status": "active", "dependencies": {}, "problems": []}
+$ bin/lab-api GET '/api/packs/qa/scope-dep-b?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"tier": "project", "status": "active", "dependencies": {"qa/scope-base-b": "1.0.0"}, "problems": []}
+$ bin/lab-api DELETE /api/packs/qa/scope-base-b --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/scope-base-b"]}
+$ bin/lab-api GET '/api/packs/qa/scope-base-b?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 404 {"error": "unknown pack qa/scope-base-b"}
+$ bin/lab-api GET '/api/packs/qa/scope-dep-b?repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"tier": "project", "status": "active", "dependencies": {"qa/scope-base-b": "1.0.0"}, "problems": []}
+$ bin/lab-api DELETE '/api/packs/qa/scope-dep-b?scope=project&repo=%2FUsers%2Flap15223%2F.arise-qa%2Fruns%2F20261206-002105-v1.4.48%2Fdata%2Flab-repo' --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/scope-dep-b"]}
