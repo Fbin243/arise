@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { LogEntry, LogLevel } from "../api";
+import type { LogEntry, LogLevel, LogsView } from "../api";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
 import { FilterBar } from "../components/FilterBar";
@@ -31,6 +31,7 @@ function fieldsOf(entry: LogEntry): string {
 }
 
 function identity(entry: LogEntry): string {
+  if (entry.id !== undefined) return `file-${entry.id}`;
   let id = identities.get(entry);
   if (id === undefined) { id = nextIdentity++; identities.set(entry, id); }
   return String(id);
@@ -55,26 +56,48 @@ export function parseLogEvent(data: string): LogEntry | null {
     if (!isRecord(raw)) return null;
     const level = LEVELS.find((l) => l === raw["level"]);
     if (level === undefined || typeof raw["ts"] !== "number") return null;
-    return { ts: raw["ts"], level, msg: asString(raw["msg"]), fields: isRecord(raw["fields"]) ? raw["fields"] : {} };
+    const entry: LogEntry = { ts: raw["ts"], level, msg: asString(raw["msg"]), fields: isRecord(raw["fields"]) ? raw["fields"] : {} };
+    if (typeof raw["id"] === "string") entry.id = raw["id"];
+    return entry;
   } catch {
     return null;
   }
 }
 
-function useTail(level: LogLevel, live: boolean, initial: LogEntry[] | undefined): LogEntry[] {
-  const [extra, setExtra] = useState<LogEntry[]>([]);
-  useEffect(() => setExtra([]), [level]);
+function mergeLogs(current: LogEntry[], incoming: LogEntry[]): LogEntry[] {
+  const known = new Set(current.map((entry) => entry.id));
+  const added = incoming.filter((entry) => {
+    if (entry.id === undefined) return true;
+    if (known.has(entry.id)) return false;
+    known.add(entry.id);
+    return true;
+  });
+  return added.length === 0 ? current : [...current, ...added].slice(-KEEP);
+}
+
+function useTail(level: LogLevel, live: boolean, snapshot: LogsView): LogEntry[] {
+  const [entries, setEntries] = useState<LogEntry[]>(() => snapshot.entries.slice(-KEEP));
+  const cursor = useRef(snapshot.cursor);
   useEffect(() => {
     if (!live) return;
-    const es = new EventSource(`/api/logs/stream?level=${level}`);
-    const batch = frameBatch<LogEntry>((entries) => setExtra((current) => [...current, ...entries].slice(-KEEP)), undefined, KEEP);
+    const params = new URLSearchParams({ level });
+    if (cursor.current !== undefined) params.set("cursor", cursor.current);
+    const es = new EventSource(`/api/logs/stream?${params}`);
+    let closed = false;
+    const batch = frameBatch<LogEntry>((incoming) => setEntries((current) => mergeLogs(current, incoming)), undefined, KEEP);
     es.addEventListener("log", (ev) => {
-      const entry = parseLogEvent(ev instanceof MessageEvent && typeof ev.data === "string" ? ev.data : "");
-      if (entry) batch.push(entry);
+      if (closed || !(ev instanceof MessageEvent) || typeof ev.data !== "string") return;
+      const entry = parseLogEvent(ev.data);
+      if (entry === null) return;
+      if (entry.id !== undefined) cursor.current = entry.id;
+      batch.push(entry);
     });
-    return () => { batch.flush(); batch.cancel(); es.close(); };
+    es.addEventListener("ready", (ev) => {
+      if (!closed && ev instanceof MessageEvent && ev.lastEventId) cursor.current = ev.lastEventId;
+    });
+    return () => { closed = true; batch.flush(); es.close(); };
   }, [level, live]);
-  return useMemo(() => [...(initial ?? []), ...extra].slice(-KEEP), [initial, extra]);
+  return entries;
 }
 
 export const LogLine = memo(function LogLine({ entry: e, id, find }: { entry: LogEntry; id?: string; find?: Record<string, string | undefined> }) {
@@ -120,10 +143,8 @@ function LogRows({ entries, live }: { entries: LogEntry[]; live: boolean }) {
 export function LogsPage() {
   const [level, setLevel] = useState<LogLevel>("info");
   const [live, setLive] = useState(true);
-  const query = useQuery({ queryKey: ["logs", level], queryFn: () => api.logs(level, 300), refetchOnWindowFocus: false });
-  const tail = useTail(level, live, query.data?.entries);
   const [text, setText] = useState("");
-  const entries = useMemo(() => tail.filter((entry) => matchesQuery(text, entry.msg, fieldsOf(entry))), [tail, text]);
+  const query = useQuery({ queryKey: ["logs", level], queryFn: () => api.logs(level, 300, true), staleTime: "static", gcTime: 0 });
   return (
     <PageLayout>
       <PageTitle
@@ -143,20 +164,31 @@ export function LogsPage() {
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
-      {tail.length > 0 && (
-        <FilterBar
-          query={text}
-          onQuery={setText}
-          label="Search logs"
-          placeholder="Search message or fields…"
-          shown={entries.length}
-          total={tail.length}
-        />
-      )}
-      {query.data && tail.length === 0 && <EmptyState title="No log entries" />}
-      {tail.length > 0 && entries.length === 0 && <EmptyState title="No matching log entries" />}
-      {entries.length > 0 && <LogRows entries={entries} live={live} />}
+        {query.data && <LogTail key={level} level={level} live={live} snapshot={query.data} text={text} setText={setText} />}
       </Reveal>
     </PageLayout>
   );
+}
+
+function LogTail({ level, live, snapshot, text, setText }: {
+  level: LogLevel;
+  live: boolean;
+  snapshot: LogsView;
+  text: string;
+  setText: (value: string) => void;
+}) {
+  const tail = useTail(level, live, snapshot);
+  const entries = useMemo(() => tail.filter((entry) => matchesQuery(text, entry.msg, fieldsOf(entry))), [tail, text]);
+  if (tail.length === 0) return <EmptyState title="No log entries" />;
+  return <>
+    <FilterBar
+      query={text}
+      onQuery={setText}
+      label="Search logs"
+      placeholder="Search message or fields…"
+      shown={entries.length}
+      total={tail.length}
+    />
+    {entries.length === 0 ? <EmptyState title="No matching log entries" /> : <LogRows entries={entries} live={live} />}
+  </>;
 }
