@@ -7,6 +7,7 @@ import { setHttpClient } from "../api";
 import { Shell } from "../Shell";
 import { resetSettings } from "../settings-store";
 import { parseHash } from "../router";
+import { requestPageFind } from "../page-find-state";
 
 const window = new Window({ url: "http://global-panels.test/#/agents" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -15,6 +16,7 @@ for (const [key, value] of Object.entries({
   HTMLElement: window.HTMLElement, HTMLInputElement: window.HTMLInputElement, HTMLButtonElement: window.HTMLButtonElement,
   HTMLAnchorElement: window.HTMLAnchorElement, HTMLTextAreaElement: window.HTMLTextAreaElement, HTMLSelectElement: window.HTMLSelectElement,
   MutationObserver: window.MutationObserver, Event: window.Event, KeyboardEvent: window.KeyboardEvent, IS_REACT_ACT_ENVIRONMENT: true,
+  getComputedStyle: window.getComputedStyle.bind(window),
 })) {
   original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -39,13 +41,16 @@ function required<T extends Element>(selector: string): T {
   return element;
 }
 
-async function render(globalStop: (path: string) => Response | Promise<Response> = () => Response.json({ stop: false })) {
+async function render(
+  globalStop: (path: string) => Response | Promise<Response> = () => Response.json({ stop: false }),
+  doctor: () => Response | Promise<Response> = () => Response.json({ at: 1, status: "ok", checks: [] }),
+) {
   document.documentElement.setAttribute("data-motion", "reduce");
   window.location.hash = "#/agents";
   setHttpClient(createApiClient("http://global-panels.test", async (input) => {
     const path = new URL(String(input)).pathname;
     if (path === "/api/status" || path === "/api/stop" || path === "/api/resume") return globalStop(path);
-    if (path === "/api/health/doctor") return Response.json({ at: 1, status: "ok", checks: [] });
+    if (path === "/api/health/doctor") return doctor();
     if (path === "/api/provider-profiles") return Response.json([
       { id: "home", provider: "openai", label: "Home", method: "oauth", active: true, needsAuth: false,
         usage: { status: "unavailable", windows: [], checkedAt: 1 } },
@@ -73,10 +78,12 @@ async function pointer(target: Element) {
   await act(async () => { target.dispatchEvent(event); });
 }
 
-async function key(keyValue: string, ctrlKey = false) {
+async function key(keyValue: string, modifiers: { ctrlKey?: boolean; shiftKey?: boolean } = {}) {
+  const event = new KeyboardEvent("keydown", { key: keyValue, ...modifiers, bubbles: true, cancelable: true });
   await act(async () => {
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: keyValue, ctrlKey, bubbles: true, cancelable: true }));
+    (document.activeElement ?? document).dispatchEvent(event);
   });
+  return event.defaultPrevented;
 }
 
 async function click(selector: string) {
@@ -115,7 +122,7 @@ test("Usage remains open across sidebar navigation and route changes, displays O
   await pointer(required("#main"));
   expect(document.querySelector('[aria-label="Provider usage status"]')).toBeNull();
   await click('[aria-label="Show usage"]');
-  await key("c", true);
+  await key("c", { ctrlKey: true });
   expect(document.querySelector('[aria-label="Provider usage status"]')).toBeNull();
   await click('[aria-label="Show usage"]');
   await click('aside[aria-label="Provider usage status"] [aria-label="Hide usage"]');
@@ -135,6 +142,9 @@ test("Doctor receives focus on open, stays open through navigation and supports 
   await draw();
   expect(required("#main").textContent).toContain("#/skills");
   expect(document.querySelector(dialog)).not.toBeNull();
+  expect(document.activeElement === link).toBe(true);
+  expect(await key("Tab")).toBe(true);
+  expect(required(dialog).contains(document.activeElement)).toBe(true);
   await act(async () => { window.location.hash = "#/settings"; });
   await draw();
   expect(document.querySelector(dialog)).not.toBeNull();
@@ -147,10 +157,46 @@ test("Doctor receives focus on open, stays open through navigation and supports 
   for (const [value, ctrl] of [["Escape", false], ["c", true]] as const) {
     await click(trigger);
     expect(document.activeElement?.matches(dialog)).toBe(true);
-    await key(value, ctrl);
+    await key(value, { ctrlKey: ctrl });
     expect(document.querySelector(dialog)).toBeNull();
     expect(document.activeElement?.matches(trigger)).toBe(true);
   }
+});
+
+test("Doctor skips a pending Re-check and releases Tab when dismissed", async () => {
+  const report = Promise.withResolvers<Response>();
+  await render(undefined, () => report.promise);
+  const trigger = 'button[aria-label="Health checks"]';
+  await click(trigger);
+  const panel = required('[role="dialog"][aria-label="Health checks"]');
+  const close = required('[aria-label="Close Doctor"]');
+  expect(panel.querySelector("button:disabled")?.textContent).toBe("Re-check");
+  expect(await key("Tab")).toBe(true);
+  expect(document.activeElement === close).toBe(true);
+  expect(await key("Tab", { shiftKey: true })).toBe(true);
+  expect(document.activeElement === close).toBe(true);
+
+  await key("Escape");
+  expect(panel.isConnected).toBe(false);
+  expect(document.activeElement?.matches(trigger)).toBe(true);
+  expect(await key("Tab")).toBe(false);
+  await act(async () => {
+    report.resolve(Response.json({ at: 1, status: "ok", checks: [] }));
+    await Bun.sleep(20);
+  });
+});
+
+test("Doctor leaves Tab alone while another dismissal layer is on top", async () => {
+  await render();
+  await click('button[aria-label="Health checks"]');
+  await act(async () => requestPageFind());
+  const panel = required('[role="dialog"][aria-label="Health checks"]');
+  expect(document.activeElement?.matches('input[aria-label="Find in page"]')).toBe(true);
+  expect(await key("Tab")).toBe(false);
+  await key("Escape");
+  expect(panel.isConnected).toBe(true);
+  expect(await key("Tab", { shiftKey: true })).toBe(true);
+  expect(document.activeElement?.matches('[aria-label="Close Doctor"]')).toBe(true);
 });
 
 test("reopening Usage during its exit cannot be undone by the old transition timer", async () => {

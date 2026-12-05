@@ -5,6 +5,7 @@ import { identityFixture } from "../src/upgrade-fixtures";
 
 const mobile = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
+const compactDesktop = { width: 1024, height: 700 };
 const doctor: DoctorReport = {
   at: 1,
   status: "fail",
@@ -136,3 +137,33 @@ test("desktop uses the same diagnostics and can re-check them", async ({ page })
   ]);
   expect(response.ok()).toBe(true);
 });
+
+for (const viewport of [desktop, compactDesktop]) {
+  test.describe(`Doctor keyboard focus at ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport, colorScheme: "dark" });
+
+    test("wraps Tab in both directions and returns focus on Escape", async ({ page }) => {
+      const trigger = healthButton(await openPage(page, "quests"));
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const dialog = await expectDoctor(page);
+      const recheck = dialog.getByRole("button", { name: "Re-check" });
+      const close = dialog.getByRole("button", { name: "Close Doctor" });
+      await expect(recheck).toBeEnabled();
+
+      await page.keyboard.press("Tab");
+      await expect(recheck).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(recheck).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(recheck).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+  });
+}

@@ -3,6 +3,7 @@ interface DismissLayer {
   trigger: () => HTMLElement | null;
   close: () => void;
   preserveNavigation?: boolean;
+  onTab?: ((event: KeyboardEvent, element: HTMLElement) => void) | undefined;
 }
 
 const layers: DismissLayer[] = [];
@@ -82,6 +83,14 @@ function escape(event: KeyboardEvent): void {
   if (closeTopmost()) event.preventDefault();
 }
 
+function tab(event: KeyboardEvent): void {
+  if (event.key !== "Tab" || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+  const layer = topLayer();
+  if (!layer?.onTab) return;
+  const element = layer.element();
+  if (element) layer.onTab(event, element);
+}
+
 function listen(): () => void {
   let backdrop: DismissLayer | undefined;
   const down = (event: PointerEvent) => {
@@ -103,12 +112,14 @@ function listen(): () => void {
   const cancel = () => { backdrop = undefined; };
   window.addEventListener("keydown", alias, true);
   window.addEventListener("keydown", escape);
+  window.addEventListener("keydown", tab);
   window.addEventListener("pointerdown", down, true);
   window.addEventListener("click", click, true);
   window.addEventListener("pointercancel", cancel, true);
   return () => {
     window.removeEventListener("keydown", alias, true);
     window.removeEventListener("keydown", escape);
+    window.removeEventListener("keydown", tab);
     window.removeEventListener("pointerdown", down, true);
     window.removeEventListener("click", click, true);
     window.removeEventListener("pointercancel", cancel, true);

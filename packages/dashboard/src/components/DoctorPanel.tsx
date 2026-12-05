@@ -25,12 +25,21 @@ function stateOf(known: boolean, stopped: boolean): string {
   return stopped ? "Halted" : "Online";
 }
 
+function tabWithinDoctor(event: KeyboardEvent, panel: HTMLElement): void {
+  const controls = [...panel.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
+  const current = controls.findIndex((control) => control === panel.ownerDocument.activeElement);
+  const next = event.shiftKey ? current - 1 : current + 1;
+  const target = next < 0 ? controls.at(-1) : controls[next] ?? controls[0];
+  event.preventDefault();
+  target?.focus();
+}
+
 export function HealthIndicator({ stopped, known }: { stopped: boolean; known: boolean }) {
   const [open, setOpen] = useState(false);
   const presence = usePresence(open);
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLElement>(null);
-  useDismissLayer(open, popup, () => setOpen(false), { trigger, preserveNavigation: true });
+  useDismissLayer(open, popup, () => setOpen(false), { trigger, preserveNavigation: true, onTab: tabWithinDoctor });
   useEffect(() => {
     if (open) popup.current?.focus({ preventScroll: true });
   }, [open]);
