@@ -2,7 +2,7 @@ import type { Components } from "react-markdown";
 import { memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
+import { markdownImageLinks, markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
 import { ContentLink } from "./LinkedText";
 import { QuestImage } from "./QuestImage";
 import { useLinePreview } from "./line-preview";
@@ -47,15 +47,16 @@ export const Markdown = memo(function Markdown({ text, clippedWord = false, imag
     if (imageQuestId === undefined) return components;
     return {
       ...components,
-      img: ({ src, alt }) => {
+      img: ({ src, alt, node }) => {
         const source = typeof src === "string" ? src : "";
-        return <QuestImage key={source} source={source} alt={alt ?? ""} questId={imageQuestId} />;
+        const href = node?.properties["data-image-link"];
+        return <QuestImage key={source} source={source} alt={alt ?? ""} questId={imageQuestId} link={typeof href === "string" ? href : undefined} />;
       },
     };
   }, [imageQuestId]);
   return (
     <div className="text-sm wrap-anywhere text-fg">
-      <ReactMarkdown skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} remarkPlugins={[remarkGfm]} rehypePlugins={[markdownLinks]} urlTransform={markdownUrl} components={renderers}>
+      <ReactMarkdown skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} remarkPlugins={[remarkGfm]} rehypePlugins={imageQuestId === undefined ? [markdownLinks] : [markdownLinks, markdownImageLinks]} urlTransform={markdownUrl} components={renderers}>
         {text}
       </ReactMarkdown>
     </div>

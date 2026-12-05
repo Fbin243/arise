@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ExternalLink, linkStyle } from "./ExternalLink";
+import { ContentLink } from "./LinkedText";
 
 const githubBlob = /^https:\/\/github\.com\/[a-z0-9-]+\/[a-z0-9_.-]+\/blob\/(?:[a-f0-9]{7,40}|arise-evidence)\/[^?#]+\?raw=true$/i;
-const credentialParam = /^(?:.*(?:token|secret|password|signature|authorization|credential)|auth|api[-_]?key|key|sig|x-amz-.*|x-goog-.*)$/i;
+const credentialParam = /^(?:.*(?:token|secret|password|signature|authorization|credential)|auth|api[-_]?key|key|sig|jwt|x-amz-.*|x-goog-.*)$/i;
 
 function safeSource(source: string): URL | undefined {
   if (!source || /[\\\p{Cc}]/u.test(source)) return;
@@ -18,7 +19,7 @@ function safeSource(source: string): URL | undefined {
   }
 }
 
-export function QuestImage({ source, alt, questId }: { source: string; alt: string; questId: string }) {
+export function QuestImage({ source, alt, questId, link }: { source: string; alt: string; questId: string; link: string | undefined }) {
   const original = safeSource(source);
   const [status, setStatus] = useState<"original" | "resolve" | "failed">("original");
   if (!original || status === "failed") {
@@ -36,10 +37,11 @@ export function QuestImage({ source, alt, questId }: { source: string; alt: stri
   const src = status === "resolve"
     ? `/api/quests/${encodeURIComponent(questId)}/evidence-image?${new URLSearchParams({ source })}`
     : source;
-  return <img
+  const image = <img
     src={src}
     alt={alt}
     className="my-2 h-auto max-w-full"
     onError={() => setStatus(status === "original" && githubBlob.test(source) ? "resolve" : "failed")}
   />;
+  return link === undefined ? image : <ContentLink href={link}>{image}</ContentLink>;
 }

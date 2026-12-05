@@ -97,6 +97,8 @@ async function connectEvidence(page: Page, address: { origin: string; login: str
     if (url.startsWith("https://github.com/")) blobResponses.push({ url, status: response.status(), contentType: response.headers()["content-type"] });
   });
   await page.route("https://github.com/**", (route) => route.fulfill({ status: 404, contentType: "text/html", body: "Private blob fixture" }));
+  await page.route("https://images.example.test/evidence.png?**", (route) => route.fulfill({ status: 404 }));
+  await page.route("https://images.example.test/missing.png", (route) => route.fulfill({ status: 404 }));
   await page.route("https://images.example.test/public.png", async (route) => {
     const response = await route.fetch({ url: `${address.origin}/__fixture/public.png` });
     await route.fulfill({ response, contentType: "image/png" });
@@ -150,12 +152,18 @@ async function assertFallbacks(page: Page) {
     await expect(fallback).toBeVisible({ timeout: 12_000 });
     await expect(fallback.getByRole("link")).toHaveAttribute("href", new RegExp(`/blob/[^/]+/screenshots/${name}\\.png\\?raw=true$`));
   }
-  for (const name of ["unsafe", "credential", "signed"]) {
+  for (const name of ["unsafe", "credential", "signed", "JWT"]) {
     const fallback = page.getByRole("status").filter({ hasText: `Image unavailable: ${name} proof` });
     await expect(fallback).toBeVisible();
     await expect(fallback.getByRole("link")).toHaveCount(0);
   }
   await expect(page.getByAltText("raw html proof")).toHaveCount(0);
+  const linked = page.getByRole("status").filter({ hasText: "Image unavailable: linked proof" });
+  const source = linked.getByRole("link", { name: "Open original image: linked proof" });
+  await expect(source).toHaveAttribute("href", "https://images.example.test/missing.png");
+  expect(await source.evaluate((node) => node.parentElement?.closest("a, button"))).toBeNull();
+  await expect(page.getByRole("link", { name: "Open report", exact: true })).toHaveAttribute("href", "https://reports.example.test/report");
+  await expect(page.getByRole("link", { name: "public image" })).toHaveAttribute("href", "https://reports.example.test/public-report");
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -173,7 +181,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       expect(await page.getByAltText(captions[0] ?? "").getAttribute("src")).toMatch(/^\/api\/quests\/evidence\/evidence-image\?source=/);
       await page.clock.runFor(46_000);
       expect(requests.get(`${address.origin}${questPath}`)).toBeGreaterThan(1);
-      expect(imageRequests).toHaveLength((captions.length + 1 + failures.length) * 2 + 1);
+      expect(imageRequests.some((url) => new URL(url).searchParams.has("jwt"))).toBe(false);
+      expect(await page.content()).not.toContain("fixture-signed-credential");
+      expect(imageRequests).toHaveLength((captions.length + 1 + failures.length) * 2 + 2);
       expect(imageRequests.every((url) => requests.get(url) === 1)).toBe(true);
       const originalRequests = imageRequests.filter((url) => url.startsWith("https://github.com/"));
       expect(originalRequests).toHaveLength(captions.length + 1 + failures.length);
