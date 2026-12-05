@@ -1,0 +1,73 @@
+$ bin/arise-lab quest page --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest resolve --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest activity --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest transcript-page --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest submit --help
+Submit the full request contract (arise quest submit)
+USAGE arise quest submit [OPTIONS] --input=<input>
+OPTIONS
+  --input=<input>    JSON file or - for stdin (Required)
+EXAMPLES
+exit=0
+$ bin/arise-lab quest page --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest resolve --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest activity --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest transcript-page --help
+Start a quest (arise quest v1.4.13)
+USAGE arise quest [OPTIONS] <PROMPT>
+ARGUMENTS
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+OPTIONS
+exit=0
+$ bin/arise-lab quest submit --help
+Submit the full request contract (arise quest submit)
+USAGE arise quest submit [OPTIONS] --input=<input>
+OPTIONS
+  --input=<input>    JSON file or - for stdin (Required)
+EXAMPLES
+exit=0
+$ sed -n 122p source/docs/agent-setup.md
+Use `arise quest page --limit 100 --json` for bounded candidate windows, and keep following `next` even when search/filter results are empty. Summaries explicitly omit child-derived detail. `arise quest resolve <prefix> --json` preserves native missing/ambiguous errors. `arise quest transcript-page <id> --session <session-id> --json` reads one already known authorized session; its metadata states live consistency, text-only heuristic redaction, unknown upstream storage work and unverified runtime-version compatibility. Legacy quest detail/transcript collections remain unchanged, not bounded replacements.
+exit=0
