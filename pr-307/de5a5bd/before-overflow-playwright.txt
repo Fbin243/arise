@@ -1,0 +1,71 @@
+$ bun run playwright test browser/health-checks.spec.ts --browser=chromium --output=reports/browser -g "overflowing diagnostic"
+
+Running 2 tests using 1 worker
+
+  ✘  1 [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1440×900 › includes an overflowing diagnostic in the Tab loop and lets End scroll it (5.4s)
+  ✘  2 [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1024×700 › includes an overflowing diagnostic in the Tab loop and lets End scroll it (5.2s)
+
+
+  1) [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1440×900 › includes an overflowing diagnostic in the Tab loop and lets End scroll it 
+
+    Error: expect(locator).toBeFocused() failed
+
+    Locator:  getByRole('dialog', { name: 'Health checks' }).getByText(/Registry problem 80/)
+    Expected: focused
+    Received: inactive
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeFocused" getByRole('dialog', { name: 'Health checks' }).getByText(/Registry problem 80/) with timeout 5000ms
+      - waiting for getByRole('dialog', { name: 'Health checks' }).getByText(/Registry problem 80/)
+        14 × locator resolved to <div class="min-w-0 max-w-full max-h-64 overflow-y-auto overscroll-contain text-left wrap-anywhere whitespace-pre-wrap">Registry problem 1↵Registry problem 2↵Registry pr…</div>
+           - unexpected value "inactive"
+
+
+      189 |       await expect(close).toBeFocused();
+      190 |       await page.keyboard.press("Tab");
+    > 191 |       await expect(diagnostic).toBeFocused();
+          |                                ^
+      192 |       await page.keyboard.press("End");
+      193 |       await expect.poll(() => diagnostic.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
+      194 |
+        at /Users/lap15223/.arise/worktrees/arise/arise_doctor-dialog-focus-cc1a340c/packages/dashboard/browser/health-checks.spec.ts:191:32
+
+    Error Context: reports/browser/browser-health-checks-Doct-49de3-loop-and-lets-End-scroll-it-chromium/error-context.md
+
+    Error Context: reports/browser/browser-health-checks-Doct-49de3-loop-and-lets-End-scroll-it-chromium/error-context.md
+
+  2) [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1024×700 › includes an overflowing diagnostic in the Tab loop and lets End scroll it 
+
+    Error: expect(locator).toBeFocused() failed
+
+    Locator:  getByRole('dialog', { name: 'Health checks' }).getByText(/Registry problem 80/)
+    Expected: focused
+    Received: inactive
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeFocused" getByRole('dialog', { name: 'Health checks' }).getByText(/Registry problem 80/) with timeout 5000ms
+      - waiting for getByRole('dialog', { name: 'Health checks' }).getByText(/Registry problem 80/)
+        14 × locator resolved to <div class="min-w-0 max-w-full max-h-64 overflow-y-auto overscroll-contain text-left wrap-anywhere whitespace-pre-wrap">Registry problem 1↵Registry problem 2↵Registry pr…</div>
+           - unexpected value "inactive"
+
+
+      189 |       await expect(close).toBeFocused();
+      190 |       await page.keyboard.press("Tab");
+    > 191 |       await expect(diagnostic).toBeFocused();
+          |                                ^
+      192 |       await page.keyboard.press("End");
+      193 |       await expect.poll(() => diagnostic.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
+      194 |
+        at /Users/lap15223/.arise/worktrees/arise/arise_doctor-dialog-focus-cc1a340c/packages/dashboard/browser/health-checks.spec.ts:191:32
+
+    Error Context: reports/browser/browser-health-checks-Doct-ffc2e-loop-and-lets-End-scroll-it-chromium/error-context.md
+
+    Error Context: reports/browser/browser-health-checks-Doct-ffc2e-loop-and-lets-End-scroll-it-chromium/error-context.md
+
+  2 failed
+    [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1440×900 › includes an overflowing diagnostic in the Tab loop and lets End scroll it 
+    [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1024×700 › includes an overflowing diagnostic in the Tab loop and lets End scroll it 
+error: "playwright" exited with code 1
+Exit code: 1

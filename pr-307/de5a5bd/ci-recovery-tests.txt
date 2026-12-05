@@ -1,0 +1,8 @@
+$ bun test --isolate --ci --coverage --coverage-reporter=lcov --coverage-dir=.arise-evidence/recovery-coverage --timeout 60000 ./packages/server/src/app/recovery.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 17 pass
+ 0 fail
+ 72 expect() calls
+Ran 17 tests across 1 file. [5.84s]
+Exit code: 0
