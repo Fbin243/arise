@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.47] - 2026-12-05
+
+### Changed
+
+- fix(ci): harden subprocess tests for release verification (#317)
+- fix(server): return 404 for missing quest activity (#314)
+
 ## [1.4.45] - 2026-12-05
 
 ### Changed
