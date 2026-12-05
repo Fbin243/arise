@@ -79,15 +79,17 @@ function factsCommand(client: AriseApi, resolve: Resolve) {
       replace: { type: "boolean", description: "with --file: remove facts that are not in the file" },
     },
     async run({ args }) {
+      const file = typeof args.file === "string" && args.file !== "" ? args.file : undefined;
+      const replace = args.replace === true;
+      if (replace && file === undefined) throw new Error("--replace requires --file");
       const id = await resolve(String(args.id));
       const sets = flagValues(args.set);
-      const file = typeof args.file === "string" && args.file !== "" ? args.file : undefined;
       if (sets.length === 0 && file === undefined) {
         console.log(JSON.stringify((await client.quest(id)).facts, null, 2));
         return;
       }
       const facts = { ...(file === undefined ? {} : factsFromFile(file)), ...parseFactFlags(sets) };
-      const r = await client.editFacts(id, facts, args.replace === true);
+      const r = await client.editFacts(id, facts, replace);
       console.log(r.changed.length === 0 ? "no changes" : r.changed.join(", "));
     },
   });
