@@ -1,0 +1,370 @@
+[
+  {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "images": [
+      {
+        "caption": "390x844-header-no-health",
+        "width": 346.875,
+        "height": 173.4375,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "390x844-palette-no-doctor",
+        "width": 346.875,
+        "height": 173.4375,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "1440x900-doctor-comparison",
+        "width": 346.875,
+        "height": 173.4375,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "branch proof",
+        "width": 346.875,
+        "height": 173.4375,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "public image",
+        "width": 346.875,
+        "height": 173.4375,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      }
+    ],
+    "documentSize": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "imagesRequested": 24,
+    "blobFailures": [],
+    "blobResponses": [
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/390x844-header-no-health.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/390x844-palette-no-doctor.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/1440x900-doctor-comparison.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/arise-evidence/screenshots/with%20spaces.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/missing.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/denied.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/invalid.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/timeout.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/redirect.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/oversized.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/declared-large.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      }
+    ],
+    "upstream": [
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/390x844-header-no-health.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/390x844-palette-no-doctor.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/1440x900-doctor-comparison.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/missing.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/with%20spaces.png?ref=arise-evidence",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/denied.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/invalid.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/redirect.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/oversized.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/timeout.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/declared-large.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      }
+    ]
+  },
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "images": [
+      {
+        "caption": "390x844-header-no-health",
+        "width": 1177.4375,
+        "height": 588.71875,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "390x844-palette-no-doctor",
+        "width": 1177.4375,
+        "height": 588.71875,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "1440x900-doctor-comparison",
+        "width": 1177.4375,
+        "height": 588.71875,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "branch proof",
+        "width": 1177.4375,
+        "height": 588.71875,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      },
+      {
+        "caption": "public image",
+        "width": 1177.4375,
+        "height": 588.71875,
+        "naturalWidth": 1600,
+        "naturalHeight": 800,
+        "fits": true,
+        "autoHeight": true
+      }
+    ],
+    "documentSize": {
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    "imagesRequested": 24,
+    "blobFailures": [],
+    "blobResponses": [
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/390x844-header-no-health.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/390x844-palette-no-doctor.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/1440x900-doctor-comparison.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/arise-evidence/screenshots/with%20spaces.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/missing.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/denied.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/invalid.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/timeout.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/redirect.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/oversized.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      },
+      {
+        "url": "https://github.com/demo/evidence/blob/0123456789abcdef0123456789abcdef01234567/screenshots/declared-large.png?raw=true",
+        "status": 404,
+        "contentType": "text/html"
+      }
+    ],
+    "upstream": [
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/390x844-header-no-health.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/390x844-palette-no-doctor.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/1440x900-doctor-comparison.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/with%20spaces.png?ref=arise-evidence",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/missing.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/invalid.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/denied.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/timeout.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/redirect.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/oversized.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      },
+      {
+        "url": "https://api.github.com/repos/demo/evidence/contents/screenshots/declared-large.png?ref=0123456789abcdef0123456789abcdef01234567",
+        "authorized": true,
+        "redirect": "error",
+        "leaked": false
+      }
+    ]
+  }
+]

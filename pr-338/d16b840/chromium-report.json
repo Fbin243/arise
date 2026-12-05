@@ -1,0 +1,887 @@
+{
+  "config": {
+    "argv": [
+      "/Users/lap15223/.nvm/versions/node/v24.18.0/bin/node",
+      "/Users/lap15223/.arise/worktrees/arise/arise_fix-evidence-images-4d6ad928/packages/dashboard/node_modules/.bin/playwright",
+      "test",
+      "browser/quest-events.spec.ts",
+      "browser/quest-detail.spec.ts",
+      "browser/health-checks.spec.ts",
+      "browser/command-palette.spec.ts",
+      "--browser=chromium",
+      "--output=reports/browser",
+      "--reporter=list,json"
+    ],
+    "rootDir": "/Users/lap15223/.arise/worktrees/arise/arise_fix-evidence-images-4d6ad928/packages/dashboard",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 4
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/lap15223/.arise/worktrees/arise/arise_fix-evidence-images-4d6ad928/packages/dashboard/reports/browser",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 4
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/Users/lap15223/.arise/worktrees/arise/arise_fix-evidence-images-4d6ad928/packages/dashboard",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/lap15223/.arise/worktrees/arise/arise_fix-evidence-images-4d6ad928/packages/dashboard/reports/browser",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 4
+        },
+        "name": "chromium",
+        "testDir": "/Users/lap15223/.arise/worktrees/arise/arise_fix-evidence-images-4d6ad928/packages/dashboard",
+        "snapshotDir": "/Users/lap15223/.arise/worktrees/arise/arise_fix-evidence-images-4d6ad928/packages/dashboard",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "browserName": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 4,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "browser/command-palette.spec.ts",
+      "file": "browser/command-palette.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "Escape returns focus to the launcher at 1440×900 (no-preference)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1063,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:07.265Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-a60e868c3bf086e16e46",
+          "file": "browser/command-palette.spec.ts",
+          "line": 52,
+          "column": 5
+        },
+        {
+          "title": "Escape returns focus to the launcher at 1024×700 (no-preference)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 368,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:11.103Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-5261c438f03db1b57517",
+          "file": "browser/command-palette.spec.ts",
+          "line": 52,
+          "column": 5
+        },
+        {
+          "title": "Escape returns focus to the launcher at 390×844 (no-preference)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 419,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:11.488Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-6001b87fcfa3912750ab",
+          "file": "browser/command-palette.spec.ts",
+          "line": 52,
+          "column": 5
+        },
+        {
+          "title": "Escape returns focus to the launcher at 1440×900 (reduce)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 384,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:11.916Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-f6f77ed317659c6907b8",
+          "file": "browser/command-palette.spec.ts",
+          "line": 52,
+          "column": 5
+        },
+        {
+          "title": "Escape returns focus to the launcher at 1024×700 (reduce)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 295,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:12.308Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-95bc4cc8c9660b4db4ec",
+          "file": "browser/command-palette.spec.ts",
+          "line": 52,
+          "column": 5
+        },
+        {
+          "title": "Escape returns focus to the launcher at 390×844 (reduce)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 294,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:12.622Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-dbe3b17630b9a3e93f0d",
+          "file": "browser/command-palette.spec.ts",
+          "line": 52,
+          "column": 5
+        },
+        {
+          "title": "shortcut dismissal and native cancellation restore the previously focused element",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 366,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:12.928Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-63e6065e2c9522197e54",
+          "file": "browser/command-palette.spec.ts",
+          "line": 68,
+          "column": 1
+        },
+        {
+          "title": "the launcher can reopen the palette during its exit transition",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 245,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:13.307Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a2fd944c1253ec5fa70a-ab1993663a379d41e224",
+          "file": "browser/command-palette.spec.ts",
+          "line": 87,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "browser/health-checks.spec.ts",
+      "file": "browser/health-checks.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "desktop uses the same diagnostics and can re-check them",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 462,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:11.933Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2670a8773ec17678f992-2a15cd033aee78693fab",
+          "file": "browser/health-checks.spec.ts",
+          "line": 127,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "mobile health checks",
+          "file": "browser/health-checks.spec.ts",
+          "line": 90,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Quests exposes diagnostics to Tab and Enter and restores focus on Escape",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1083,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T17:28:07.291Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2670a8773ec17678f992-6e77744afe322cbbfd97",
+              "file": "browser/health-checks.spec.ts",
+              "line": 93,
+              "column": 3
+            },
+            {
+              "title": "Config opens diagnostics by touch and supports Close and outside dismissal",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 804,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T17:28:11.122Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2670a8773ec17678f992-eeb1118cf86e3cb2f714",
+              "file": "browser/health-checks.spec.ts",
+              "line": 108,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "title": "Doctor keyboard focus at 1440×900",
+          "file": "browser/health-checks.spec.ts",
+          "line": 142,
+          "column": 8,
+          "specs": [
+            {
+              "title": "wraps Tab in both directions and returns focus on Escape",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 286,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T17:28:12.404Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2670a8773ec17678f992-f34bea6a9c0a7530d994",
+              "file": "browser/health-checks.spec.ts",
+              "line": 145,
+              "column": 5
+            },
+            {
+              "title": "includes an overflowing diagnostic in the Tab loop and lets End scroll it",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 728,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T17:28:12.697Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2670a8773ec17678f992-142538ffe5b4c3087a10",
+              "file": "browser/health-checks.spec.ts",
+              "line": 169,
+              "column": 5
+            }
+          ]
+        },
+        {
+          "title": "Doctor keyboard focus at 1024×700",
+          "file": "browser/health-checks.spec.ts",
+          "line": 142,
+          "column": 8,
+          "specs": [
+            {
+              "title": "wraps Tab in both directions and returns focus on Escape",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 241,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T17:28:13.432Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2670a8773ec17678f992-e5667bc5fb9c6ae3fd45",
+              "file": "browser/health-checks.spec.ts",
+              "line": 145,
+              "column": 5
+            },
+            {
+              "title": "includes an overflowing diagnostic in the Tab loop and lets End scroll it",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 556,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T17:28:13.678Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2670a8773ec17678f992-4a42be551cfa5b8d4304",
+              "file": "browser/health-checks.spec.ts",
+              "line": 169,
+              "column": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "browser/quest-detail.spec.ts",
+      "file": "browser/quest-detail.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "a missing quest shows not found without retrying",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 991,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:07.280Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "907662a052ee7abfa31f-fd7de47f3cc315592cdb",
+          "file": "browser/quest-detail.spec.ts",
+          "line": 19,
+          "column": 1
+        },
+        {
+          "title": "quest evidence loads securely and fits at 390×844",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 11862,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:11.034Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "evidence-assertions",
+                      "contentType": "application/json",
+                      "body": "ewogICJ2aWV3cG9ydCI6IHsKICAgICJ3aWR0aCI6IDM5MCwKICAgICJoZWlnaHQiOiA4NDQKICB9LAogICJpbWFnZXMiOiBbCiAgICB7CiAgICAgICJjYXB0aW9uIjogIjM5MHg4NDQtaGVhZGVyLW5vLWhlYWx0aCIsCiAgICAgICJ3aWR0aCI6IDM0Ni44NzUsCiAgICAgICJoZWlnaHQiOiAxNzMuNDM3NSwKICAgICAgIm5hdHVyYWxXaWR0aCI6IDE2MDAsCiAgICAgICJuYXR1cmFsSGVpZ2h0IjogODAwLAogICAgICAiZml0cyI6IHRydWUsCiAgICAgICJhdXRvSGVpZ2h0IjogdHJ1ZQogICAgfSwKICAgIHsKICAgICAgImNhcHRpb24iOiAiMzkweDg0NC1wYWxldHRlLW5vLWRvY3RvciIsCiAgICAgICJ3aWR0aCI6IDM0Ni44NzUsCiAgICAgICJoZWlnaHQiOiAxNzMuNDM3NSwKICAgICAgIm5hdHVyYWxXaWR0aCI6IDE2MDAsCiAgICAgICJuYXR1cmFsSGVpZ2h0IjogODAwLAogICAgICAiZml0cyI6IHRydWUsCiAgICAgICJhdXRvSGVpZ2h0IjogdHJ1ZQogICAgfSwKICAgIHsKICAgICAgImNhcHRpb24iOiAiMTQ0MHg5MDAtZG9jdG9yLWNvbXBhcmlzb24iLAogICAgICAid2lkdGgiOiAzNDYuODc1LAogICAgICAiaGVpZ2h0IjogMTczLjQzNzUsCiAgICAgICJuYXR1cmFsV2lkdGgiOiAxNjAwLAogICAgICAibmF0dXJhbEhlaWdodCI6IDgwMCwKICAgICAgImZpdHMiOiB0cnVlLAogICAgICAiYXV0b0hlaWdodCI6IHRydWUKICAgIH0sCiAgICB7CiAgICAgICJjYXB0aW9uIjogImJyYW5jaCBwcm9vZiIsCiAgICAgICJ3aWR0aCI6IDM0Ni44NzUsCiAgICAgICJoZWlnaHQiOiAxNzMuNDM3NSwKICAgICAgIm5hdHVyYWxXaWR0aCI6IDE2MDAsCiAgICAgICJuYXR1cmFsSGVpZ2h0IjogODAwLAogICAgICAiZml0cyI6IHRydWUsCiAgICAgICJhdXRvSGVpZ2h0IjogdHJ1ZQogICAgfSwKICAgIHsKICAgICAgImNhcHRpb24iOiAicHVibGljIGltYWdlIiwKICAgICAgIndpZHRoIjogMzQ2Ljg3NSwKICAgICAgImhlaWdodCI6IDE3My40Mzc1LAogICAgICAibmF0dXJhbFdpZHRoIjogMTYwMCwKICAgICAgIm5hdHVyYWxIZWlnaHQiOiA4MDAsCiAgICAgICJmaXRzIjogdHJ1ZSwKICAgICAgImF1dG9IZWlnaHQiOiB0cnVlCiAgICB9CiAgXSwKICAiZG9jdW1lbnRTaXplIjogewogICAgInNjcm9sbFdpZHRoIjogMzkwLAogICAgImNsaWVudFdpZHRoIjogMzkwCiAgfSwKICAiaW1hZ2VzUmVxdWVzdGVkIjogMjQsCiAgImJsb2JGYWlsdXJlcyI6IFtdLAogICJibG9iUmVzcG9uc2VzIjogWwogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy8zOTB4ODQ0LWhlYWRlci1uby1oZWFsdGgucG5nP3Jhdz10cnVlIiwKICAgICAgInN0YXR1cyI6IDQwNCwKICAgICAgImNvbnRlbnRUeXBlIjogInRleHQvaHRtbCIKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9naXRodWIuY29tL2RlbW8vZXZpZGVuY2UvYmxvYi8wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3L3NjcmVlbnNob3RzLzM5MHg4NDQtcGFsZXR0ZS1uby1kb2N0b3IucG5nP3Jhdz10cnVlIiwKICAgICAgInN0YXR1cyI6IDQwNCwKICAgICAgImNvbnRlbnRUeXBlIjogInRleHQvaHRtbCIKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9naXRodWIuY29tL2RlbW8vZXZpZGVuY2UvYmxvYi8wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3L3NjcmVlbnNob3RzLzE0NDB4OTAwLWRvY3Rvci1jb21wYXJpc29uLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvYXJpc2UtZXZpZGVuY2Uvc2NyZWVuc2hvdHMvd2l0aCUyMHNwYWNlcy5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2dpdGh1Yi5jb20vZGVtby9ldmlkZW5jZS9ibG9iLzAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njcvc2NyZWVuc2hvdHMvbWlzc2luZy5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2dpdGh1Yi5jb20vZGVtby9ldmlkZW5jZS9ibG9iLzAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njcvc2NyZWVuc2hvdHMvZGVuaWVkLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy9pbnZhbGlkLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy90aW1lb3V0LnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy9yZWRpcmVjdC5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2dpdGh1Yi5jb20vZGVtby9ldmlkZW5jZS9ibG9iLzAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njcvc2NyZWVuc2hvdHMvb3ZlcnNpemVkLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy9kZWNsYXJlZC1sYXJnZS5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfQogIF0sCiAgInVwc3RyZWFtIjogWwogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy8zOTB4ODQ0LWhlYWRlci1uby1oZWFsdGgucG5nP3JlZj0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3IiwKICAgICAgImF1dGhvcml6ZWQiOiB0cnVlLAogICAgICAicmVkaXJlY3QiOiAiZXJyb3IiLAogICAgICAibGVha2VkIjogZmFsc2UKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9kZW1vL2V2aWRlbmNlL2NvbnRlbnRzL3NjcmVlbnNob3RzLzM5MHg4NDQtcGFsZXR0ZS1uby1kb2N0b3IucG5nP3JlZj0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3IiwKICAgICAgImF1dGhvcml6ZWQiOiB0cnVlLAogICAgICAicmVkaXJlY3QiOiAiZXJyb3IiLAogICAgICAibGVha2VkIjogZmFsc2UKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9kZW1vL2V2aWRlbmNlL2NvbnRlbnRzL3NjcmVlbnNob3RzLzE0NDB4OTAwLWRvY3Rvci1jb21wYXJpc29uLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy9taXNzaW5nLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy93aXRoJTIwc3BhY2VzLnBuZz9yZWY9YXJpc2UtZXZpZGVuY2UiLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2RlbW8vZXZpZGVuY2UvY29udGVudHMvc2NyZWVuc2hvdHMvZGVuaWVkLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy9pbnZhbGlkLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy9yZWRpcmVjdC5wbmc/cmVmPTAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2RlbW8vZXZpZGVuY2UvY29udGVudHMvc2NyZWVuc2hvdHMvb3ZlcnNpemVkLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy90aW1lb3V0LnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy9kZWNsYXJlZC1sYXJnZS5wbmc/cmVmPTAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfQogIF0KfQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "907662a052ee7abfa31f-4f6bdbe963f9faaf3833",
+          "file": "browser/quest-detail.spec.ts",
+          "line": 170,
+          "column": 3
+        },
+        {
+          "title": "quest evidence loads securely and fits at 1440×900",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 6192,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:22.910Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "evidence-assertions",
+                      "contentType": "application/json",
+                      "body": "ewogICJ2aWV3cG9ydCI6IHsKICAgICJ3aWR0aCI6IDE0NDAsCiAgICAiaGVpZ2h0IjogOTAwCiAgfSwKICAiaW1hZ2VzIjogWwogICAgewogICAgICAiY2FwdGlvbiI6ICIzOTB4ODQ0LWhlYWRlci1uby1oZWFsdGgiLAogICAgICAid2lkdGgiOiAxMTc3LjQzNzUsCiAgICAgICJoZWlnaHQiOiA1ODguNzE4NzUsCiAgICAgICJuYXR1cmFsV2lkdGgiOiAxNjAwLAogICAgICAibmF0dXJhbEhlaWdodCI6IDgwMCwKICAgICAgImZpdHMiOiB0cnVlLAogICAgICAiYXV0b0hlaWdodCI6IHRydWUKICAgIH0sCiAgICB7CiAgICAgICJjYXB0aW9uIjogIjM5MHg4NDQtcGFsZXR0ZS1uby1kb2N0b3IiLAogICAgICAid2lkdGgiOiAxMTc3LjQzNzUsCiAgICAgICJoZWlnaHQiOiA1ODguNzE4NzUsCiAgICAgICJuYXR1cmFsV2lkdGgiOiAxNjAwLAogICAgICAibmF0dXJhbEhlaWdodCI6IDgwMCwKICAgICAgImZpdHMiOiB0cnVlLAogICAgICAiYXV0b0hlaWdodCI6IHRydWUKICAgIH0sCiAgICB7CiAgICAgICJjYXB0aW9uIjogIjE0NDB4OTAwLWRvY3Rvci1jb21wYXJpc29uIiwKICAgICAgIndpZHRoIjogMTE3Ny40Mzc1LAogICAgICAiaGVpZ2h0IjogNTg4LjcxODc1LAogICAgICAibmF0dXJhbFdpZHRoIjogMTYwMCwKICAgICAgIm5hdHVyYWxIZWlnaHQiOiA4MDAsCiAgICAgICJmaXRzIjogdHJ1ZSwKICAgICAgImF1dG9IZWlnaHQiOiB0cnVlCiAgICB9LAogICAgewogICAgICAiY2FwdGlvbiI6ICJicmFuY2ggcHJvb2YiLAogICAgICAid2lkdGgiOiAxMTc3LjQzNzUsCiAgICAgICJoZWlnaHQiOiA1ODguNzE4NzUsCiAgICAgICJuYXR1cmFsV2lkdGgiOiAxNjAwLAogICAgICAibmF0dXJhbEhlaWdodCI6IDgwMCwKICAgICAgImZpdHMiOiB0cnVlLAogICAgICAiYXV0b0hlaWdodCI6IHRydWUKICAgIH0sCiAgICB7CiAgICAgICJjYXB0aW9uIjogInB1YmxpYyBpbWFnZSIsCiAgICAgICJ3aWR0aCI6IDExNzcuNDM3NSwKICAgICAgImhlaWdodCI6IDU4OC43MTg3NSwKICAgICAgIm5hdHVyYWxXaWR0aCI6IDE2MDAsCiAgICAgICJuYXR1cmFsSGVpZ2h0IjogODAwLAogICAgICAiZml0cyI6IHRydWUsCiAgICAgICJhdXRvSGVpZ2h0IjogdHJ1ZQogICAgfQogIF0sCiAgImRvY3VtZW50U2l6ZSI6IHsKICAgICJzY3JvbGxXaWR0aCI6IDE0NDAsCiAgICAiY2xpZW50V2lkdGgiOiAxNDQwCiAgfSwKICAiaW1hZ2VzUmVxdWVzdGVkIjogMjQsCiAgImJsb2JGYWlsdXJlcyI6IFtdLAogICJibG9iUmVzcG9uc2VzIjogWwogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy8zOTB4ODQ0LWhlYWRlci1uby1oZWFsdGgucG5nP3Jhdz10cnVlIiwKICAgICAgInN0YXR1cyI6IDQwNCwKICAgICAgImNvbnRlbnRUeXBlIjogInRleHQvaHRtbCIKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9naXRodWIuY29tL2RlbW8vZXZpZGVuY2UvYmxvYi8wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3L3NjcmVlbnNob3RzLzM5MHg4NDQtcGFsZXR0ZS1uby1kb2N0b3IucG5nP3Jhdz10cnVlIiwKICAgICAgInN0YXR1cyI6IDQwNCwKICAgICAgImNvbnRlbnRUeXBlIjogInRleHQvaHRtbCIKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9naXRodWIuY29tL2RlbW8vZXZpZGVuY2UvYmxvYi8wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3L3NjcmVlbnNob3RzLzE0NDB4OTAwLWRvY3Rvci1jb21wYXJpc29uLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvYXJpc2UtZXZpZGVuY2Uvc2NyZWVuc2hvdHMvd2l0aCUyMHNwYWNlcy5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2dpdGh1Yi5jb20vZGVtby9ldmlkZW5jZS9ibG9iLzAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njcvc2NyZWVuc2hvdHMvbWlzc2luZy5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2dpdGh1Yi5jb20vZGVtby9ldmlkZW5jZS9ibG9iLzAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njcvc2NyZWVuc2hvdHMvZGVuaWVkLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy9pbnZhbGlkLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy90aW1lb3V0LnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy9yZWRpcmVjdC5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2dpdGh1Yi5jb20vZGVtby9ldmlkZW5jZS9ibG9iLzAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njcvc2NyZWVuc2hvdHMvb3ZlcnNpemVkLnBuZz9yYXc9dHJ1ZSIsCiAgICAgICJzdGF0dXMiOiA0MDQsCiAgICAgICJjb250ZW50VHlwZSI6ICJ0ZXh0L2h0bWwiCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9kZW1vL2V2aWRlbmNlL2Jsb2IvMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Ny9zY3JlZW5zaG90cy9kZWNsYXJlZC1sYXJnZS5wbmc/cmF3PXRydWUiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiY29udGVudFR5cGUiOiAidGV4dC9odG1sIgogICAgfQogIF0sCiAgInVwc3RyZWFtIjogWwogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy8zOTB4ODQ0LWhlYWRlci1uby1oZWFsdGgucG5nP3JlZj0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3IiwKICAgICAgImF1dGhvcml6ZWQiOiB0cnVlLAogICAgICAicmVkaXJlY3QiOiAiZXJyb3IiLAogICAgICAibGVha2VkIjogZmFsc2UKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9kZW1vL2V2aWRlbmNlL2NvbnRlbnRzL3NjcmVlbnNob3RzLzM5MHg4NDQtcGFsZXR0ZS1uby1kb2N0b3IucG5nP3JlZj0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3IiwKICAgICAgImF1dGhvcml6ZWQiOiB0cnVlLAogICAgICAicmVkaXJlY3QiOiAiZXJyb3IiLAogICAgICAibGVha2VkIjogZmFsc2UKICAgIH0sCiAgICB7CiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9kZW1vL2V2aWRlbmNlL2NvbnRlbnRzL3NjcmVlbnNob3RzLzE0NDB4OTAwLWRvY3Rvci1jb21wYXJpc29uLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy93aXRoJTIwc3BhY2VzLnBuZz9yZWY9YXJpc2UtZXZpZGVuY2UiLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2RlbW8vZXZpZGVuY2UvY29udGVudHMvc2NyZWVuc2hvdHMvbWlzc2luZy5wbmc/cmVmPTAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2RlbW8vZXZpZGVuY2UvY29udGVudHMvc2NyZWVuc2hvdHMvaW52YWxpZC5wbmc/cmVmPTAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2RlbW8vZXZpZGVuY2UvY29udGVudHMvc2NyZWVuc2hvdHMvZGVuaWVkLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy90aW1lb3V0LnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy9yZWRpcmVjdC5wbmc/cmVmPTAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfSwKICAgIHsKICAgICAgInVybCI6ICJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2RlbW8vZXZpZGVuY2UvY29udGVudHMvc2NyZWVuc2hvdHMvb3ZlcnNpemVkLnBuZz9yZWY9MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsCiAgICAgICJhdXRob3JpemVkIjogdHJ1ZSwKICAgICAgInJlZGlyZWN0IjogImVycm9yIiwKICAgICAgImxlYWtlZCI6IGZhbHNlCiAgICB9LAogICAgewogICAgICAidXJsIjogImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZGVtby9ldmlkZW5jZS9jb250ZW50cy9zY3JlZW5zaG90cy9kZWNsYXJlZC1sYXJnZS5wbmc/cmVmPTAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLAogICAgICAiYXV0aG9yaXplZCI6IHRydWUsCiAgICAgICJyZWRpcmVjdCI6ICJlcnJvciIsCiAgICAgICJsZWFrZWQiOiBmYWxzZQogICAgfQogIF0KfQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "907662a052ee7abfa31f-6d00740b3efd74e8fa92",
+          "file": "browser/quest-detail.spec.ts",
+          "line": 170,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "title": "browser/quest-events.spec.ts",
+      "file": "browser/quest-events.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "awaiting_approval: opening Events keeps overflow inside its tables",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 3,
+                  "status": "passed",
+                  "duration": 1522,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:07.333Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "0b9f3e145e8b1c84218d-be984c06c9fd2e16e6fa",
+          "file": "browser/quest-events.spec.ts",
+          "line": 138,
+          "column": 3
+        },
+        {
+          "title": "done: opening Events keeps overflow inside its tables",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 3,
+                  "status": "passed",
+                  "duration": 1011,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:11.559Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "0b9f3e145e8b1c84218d-0f721d6fb21c59ddb9fc",
+          "file": "browser/quest-events.spec.ts",
+          "line": 138,
+          "column": 3
+        },
+        {
+          "title": "an open Events history leaves vertical scrolling in the quest workspace",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 3,
+                  "status": "passed",
+                  "duration": 421,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T17:28:12.589Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "0b9f3e145e8b1c84218d-3e396e98a0e54b8f9a61",
+          "file": "browser/quest-events.spec.ts",
+          "line": 173,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-05T17:28:05.889Z",
+    "duration": 23266.560999999998,
+    "expected": 21,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,25 @@
+before: isolated branch preview, real daemon routes, real GitHub upstream where available. Credentials are read only in memory and redacted from the transcript.
+$ git rev-parse HEAD
+5a7a6a63aea4b0ab3d7d173c938905ee57b0db94
+exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT '/api/pipelines/evidence-fixture?scope=user' '{"value": {"id": "evidence-fixture", "steps": [{"id": "wait", "uses": "wait", "with": {"triggers": [{"when": "quest.steer", "then": {"uses": "wait.resolve", "with": {"outcome": "success"}}}]}}]}}'
+{"ok":true,"id":"evidence-fixture","scope":"user","paths":["/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/19e5599372/home/pipelines/evidence-fixture.yaml"],"reloadProblems":["base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml"],"entry":{"id":"evidence-fixture","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/19e5599372/home/pipelines/evidence-fixture.yaml","value":{"id":"evidence-fixture","description":"","guardrails":[],"deliver":[],"steps":[{"id":"wait","uses":"wait","with":{"triggers":[{"when":"quest.steer","then":{"uses":"wait.resolve","with":{"outcome":"success"}}}]},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/19e5599372/home/pipelines/evidence-fixture.yaml":"id: evidence-fixture\nsteps:\n  - id: wait\n    uses: wait\n    with:\n      triggers:\n        - when: quest.steer\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\n"},"doc":{"id":"evidence-fixture","steps":[{"id":"wait","uses":"wait","with":{"triggers":[{"when":"quest.steer","then":{"uses":"wait.resolve","with":{"outcome":"success"}}}]}}]}}}
+exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "_Captured by arise-qa-sweep on v1.4.1._\n\n**390x844-header-no-health**\n\n![390x844-header-no-health](https://github.com/Fbin243/arise/blob/1c710082cbad70db68b090f378b73a3a1738651a/qa/v1.4.1/web-doctor-hidden-mobile/390x844-header-no-health.png?raw=true)\n\n**390x844-palette-no-doctor**\n\n![390x844-palette-no-doctor](https://github.com/Fbin243/arise/blob/1c710082cbad70db68b090f378b73a3a1738651a/qa/v1.4.1/web-doctor-hidden-mobile/390x844-palette-no-doctor.png?raw=true)\n\n**1440x900-doctor-comparison**\n\n![1440x900-doctor-comparison](https://github.com/Fbin243/arise/blob/1c710082cbad70db68b090f378b73a3a1738651a/qa/v1.4.1/web-doctor-hidden-mobile/1440x900-doctor-comparison.png?raw=true)", "source": "fixture", "pipeline": "evidence-fixture", "repo": "workspace"}'
+{"id":"1f27fae2-7832-4816-a769-39c98885f138","pipeline":"evidence-fixture","route":{"by":"explicit","rule":"evidence-fixture"}}
+exit 0
+$ curl -sS -w '
+%{http_code} %{content_type} %{num_redirects}' -H 'Authorization: Bearer [REDACTED]' 'http://127.0.0.1:7952/api/quests/1f27fae2-7832-4816-a769-39c98885f138/evidence-image?source=https%3A%2F%2Fgithub.com%2FFbin243%2Farise%2Fblob%2F1c710082cbad70db68b090f378b73a3a1738651a%2Fqa%2Fv1.4.1%2Fweb-doctor-hidden-mobile%2F390x844-header-no-health.png%3Fraw%3Dtrue'
+HTTP 404, application/json, redirects=0
+{"error":"not found"}
+exit 0
+$ curl -sS -w '
+%{http_code} %{content_type} %{num_redirects}' -H 'Authorization: Bearer [REDACTED]' 'http://127.0.0.1:7952/api/quests/1f27fae2-7832-4816-a769-39c98885f138/evidence-image?source=https%3A%2F%2Fgithub.com%2FFbin243%2Farise%2Fblob%2F1c710082cbad70db68b090f378b73a3a1738651a%2Fqa%2Fv1.4.1%2Fweb-doctor-hidden-mobile%2F390x844-palette-no-doctor.png%3Fraw%3Dtrue'
+HTTP 404, application/json, redirects=0
+{"error":"not found"}
+exit 0
+$ curl -sS -w '
+%{http_code} %{content_type} %{num_redirects}' -H 'Authorization: Bearer [REDACTED]' 'http://127.0.0.1:7952/api/quests/1f27fae2-7832-4816-a769-39c98885f138/evidence-image?source=https%3A%2F%2Fgithub.com%2FFbin243%2Farise%2Fblob%2F1c710082cbad70db68b090f378b73a3a1738651a%2Fqa%2Fv1.4.1%2Fweb-doctor-hidden-mobile%2F1440x900-doctor-comparison.png%3Fraw%3Dtrue'
+HTTP 404, application/json, redirects=0
+{"error":"not found"}
+exit 0
