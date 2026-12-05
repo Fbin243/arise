@@ -17,7 +17,10 @@ export interface OpsRouteDeps {
 
 const level = z.enum(LEVELS, { error: (issue) => `bad level ${String(issue.input)}` });
 const configBody = z.union(
-  [z.object({ raw: z.string(), value: z.never().optional() }), z.object({ raw: z.never().optional(), value: z.unknown() })],
+  [
+    z.object({ raw: z.string(), value: z.never().optional(), expectedRevision: z.string().optional() }),
+    z.object({ raw: z.never().optional(), value: z.unknown() }),
+  ],
   { error: "Provide exactly one of raw or value" },
 );
 const keyBody = z.object({
@@ -106,7 +109,10 @@ export function opsRoutes(d: OpsRouteDeps) {
       const q = c.req.valid("query");
       const t = targetOf(engine, q.scope, q.repo);
       const body = c.req.valid("json");
-      const r = body.raw !== undefined ? writeConfigYaml(engine, t, body.raw) : writeConfig(engine, t, body.value);
+      const r = body.raw !== undefined ? writeConfigYaml(engine, t, body.raw, body.expectedRevision) : writeConfig(engine, t, body.value);
+      if ("currentRevision" in r) {
+        return c.json({ error: "Config YAML changed on disk", code: "config_conflict", currentRevision: r.currentRevision } as const, 409);
+      }
       d.onChange?.();
       return c.json({ ok: true, ...r, config: readConfig(engine, t) });
     })

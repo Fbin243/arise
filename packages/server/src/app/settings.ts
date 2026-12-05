@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
@@ -21,11 +22,21 @@ export function configPathOf(t: Target): string {
   return userConfigPath(t.dir);
 }
 
+export const missingConfigRevision = "missing";
+
+export function configSnapshot(path: string) {
+  try {
+    const bytes = readFileSync(path);
+    return { exists: true, raw: bytes.toString("utf8"), revision: createHash("sha256").update(bytes).digest("hex") };
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    return { exists: false, raw: "", revision: missingConfigRevision };
+  }
+}
+
 export function readConfig(engine: QuestService, t: Target) {
   const path = configPathOf(t);
-  const exists = existsSync(path);
-  const raw = exists ? readFileSync(path, "utf8") : "";
-  const view = { scope: t.scope, repo: t.repo?.id ?? null, path, exists, raw };
+  const view = { scope: t.scope, repo: t.repo?.id ?? null, path, ...configSnapshot(path) };
   const effective = t.repo?.config ?? engine.config.baseConfig;
   try {
     if (t.repo === undefined) loadConfigFile(path);

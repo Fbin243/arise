@@ -6,7 +6,7 @@ import { PacksSettingsSchema } from "../packs/discover.js";
 import { withoutPacks } from "../packs/settings.js";
 import { HttpError, type Target, assertWritable } from "./registry-store.js";
 import type { QuestService } from "./quest-service.js";
-import { configPathOf } from "./settings.js";
+import { configPathOf, configSnapshot, missingConfigRevision } from "./settings.js";
 
 function configValue(raw: string): Record<string, unknown> {
   try {
@@ -20,7 +20,12 @@ function configValue(raw: string): Record<string, unknown> {
   }
 }
 
-export function writeConfigYaml(engine: QuestService, target: Target, raw: string): { path: string; reloadProblems: string[] } {
+export function writeConfigYaml(
+  engine: QuestService,
+  target: Target,
+  raw: string,
+  expectedRevision?: string,
+): { path: string; reloadProblems: string[] } | { currentRevision: string } {
   const value = configValue(raw);
   const parsed = ConfigSchema.safeParse(withoutPacks(value));
   if (!parsed.success) {
@@ -41,7 +46,11 @@ export function writeConfigYaml(engine: QuestService, target: Target, raw: strin
   }
   const path = configPathOf(target);
   assertWritable(path);
-  mkdirSync(dirname(path), { recursive: true });
+  if (expectedRevision === undefined || expectedRevision === missingConfigRevision) mkdirSync(dirname(path), { recursive: true });
+  if (expectedRevision !== undefined) {
+    const { revision } = configSnapshot(path);
+    if (revision !== expectedRevision) return { currentRevision: revision };
+  }
   writeFileSync(path, raw);
   return { path, reloadProblems: engine.reloadAll() };
 }
