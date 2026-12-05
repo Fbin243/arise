@@ -1,0 +1,117 @@
+$ bun test ./packages/server/src/app/requests.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/app/requests.test.ts:
+234 | 
+235 | describe("quest CLI planning flags", () => {
+236 |   it("preserves --direct with --mode interactive", async () => {
+237 |     const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+238 |     const { id } = JSON.parse(await runQuestCli(s, ["--direct", "--mode", "interactive"])) as { id: string };
+239 |     expect(await questFacts(s, id)).toMatchObject({ "plan.mode": "direct" });
+                                          ^
+error: expect(received).toMatchObject(expected)
+
+  {
+-   "plan.mode": "direct",
++   "route": {
++     "by": "static",
++     "request": "bcc8384b-65a5-464f-a8b0-eadf8b51b185",
++     "rule": "0",
++   },
++   "route.with": {},
+  }
+
+- Expected  - 1
++ Received  + 6
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/server/src/app/requests.test.ts:239:37)
+(fail) quest CLI planning flags > preserves --direct with --mode interactive [224.63ms]
+243 |     const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+244 |     const flags = ["--grill", "--key", "planning-replay"];
+245 |     const first = JSON.parse(await runQuestCli(s, flags)) as { id: string };
+246 |     expect(JSON.parse(await runQuestCli(s, flags))).toMatchObject({ id: first.id });
+247 |     expect(s.engine.store.quests.all()).toHaveLength(1);
+248 |     expect(await questFacts(s, first.id)).toMatchObject({ "plan.mode": "grill" });
+                                                ^
+error: expect(received).toMatchObject(expected)
+
+  {
+-   "plan.mode": "grill",
++   "route": {
++     "by": "static",
++     "request": "5cd8a603-f3f0-4533-a758-654e99d54138",
++     "rule": "0",
++   },
++   "route.with": {},
+  }
+
+- Expected  - 1
++ Received  + 6
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/server/src/app/requests.test.ts:248:43)
+(fail) quest CLI planning flags > preserves --grill with --key and replays the original quest [317.52ms]
+266 |   ] as const)("preserves unrelated facts with %s", async (_label, { flags, inputMode, planMode, executionMode }) => {
+267 |     const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+268 |     const file = join(s.dir, "facts.json");
+269 |     writeFileSync(file, JSON.stringify({ "plan.mode": inputMode, "qa.context": { keep: true } }));
+270 |     const { id } = JSON.parse(await runQuestCli(s, ["--facts", file, ...flags])) as { id: string };
+271 |     expect(await questFacts(s, id)).toMatchObject({ "plan.mode": planMode, "qa.context": { keep: true } });
+                                          ^
+error: expect(received).toMatchObject(expected)
+
+@@ -1,3 +1,3 @@
+  {
+-   "plan.mode": "direct",
++   "plan.mode": "grill",
+    "qa.context": {
+@@ -5,2 +5,8 @@
+    },
++   "route": {
++     "by": "static",
++     "request": "6c230049-9ef9-4a90-93fe-35a2dd6de869",
++     "rule": "0",
++   },
++   "route.with": {},
+  }
+
+- Expected  - 1
++ Received  + 7
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/server/src/app/requests.test.ts:271:37)
+(fail) quest CLI planning flags > preserves unrelated facts with an explicit flag [156.02ms]
+266 |   ] as const)("preserves unrelated facts with %s", async (_label, { flags, inputMode, planMode, executionMode }) => {
+267 |     const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+268 |     const file = join(s.dir, "facts.json");
+269 |     writeFileSync(file, JSON.stringify({ "plan.mode": inputMode, "qa.context": { keep: true } }));
+270 |     const { id } = JSON.parse(await runQuestCli(s, ["--facts", file, ...flags])) as { id: string };
+271 |     expect(await questFacts(s, id)).toMatchObject({ "plan.mode": planMode, "qa.context": { keep: true } });
+                                          ^
+error: expect(received).toMatchObject(expected)
+
+@@ -1,3 +1,3 @@
+  {
+-   "plan.mode": "grill",
++   "plan.mode": "direct",
+    "qa.context": {
+@@ -5,2 +5,8 @@
+    },
++   "route": {
++     "by": "static",
++     "request": "3fd483a1-62bd-42d2-a18b-fc69d74fc851",
++     "rule": "0",
++   },
++   "route.with": {},
+  }
+
+- Expected  - 1
++ Received  + 7
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/server/src/app/requests.test.ts:271:37)
+(fail) quest CLI planning flags > preserves unrelated facts with both flags [165.07ms]
+
+ 28 pass
+ 4 fail
+ 94 expect() calls
+Ran 32 tests across 1 file. [2.33s]
+
+Exit code: 1

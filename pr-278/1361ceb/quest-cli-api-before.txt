@@ -1,0 +1,128 @@
+$ bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-210-evidence.ts
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--grill" "--key" "planning-replay")
+stdout:
+{"id":"bea39b5e-8f34-4017-a402-3c1cc6a6fc60","pipeline":"chat","route":{"by":"static","rule":"0"}}
+stderr:
+
+Exit code: 0
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--grill" "--key" "planning-replay")
+stdout:
+{"id":"bea39b5e-8f34-4017-a402-3c1cc6a6fc60","pipeline":"chat","route":{"by":"static","rule":"0"}}
+stderr:
+
+Exit code: 0
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests")
+stdout:
+[{"id":"bea39b5e-8f34-4017-a402-3c1cc6a6fc60","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/bea39b5e-8f34-4017-a402-3c1cc6a6fc60","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"route":{"by":"static","rule":"0","request":"c3cb6632-9a01-48fd-8309-e117dd301ba8"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456916847,"startedAt":1796456916851,"updatedAt":1796456916862}]
+HTTP 200
+stderr:
+
+Exit code: 0
+Replay matched original ID: true; quest count: 1
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests/bea39b5e-8f34-4017-a402-3c1cc6a6fc60")
+stdout:
+{"id":"bea39b5e-8f34-4017-a402-3c1cc6a6fc60","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/bea39b5e-8f34-4017-a402-3c1cc6a6fc60","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"route":{"by":"static","rule":"0","request":"c3cb6632-9a01-48fd-8309-e117dd301ba8"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456916847,"startedAt":1796456916851,"updatedAt":1796456916862,"sessions":["s-bea39b5e-8f34-4017-a402-3c1cc6a6fc60"],"prompt":"hello","sessionId":"s-bea39b5e-8f34-4017-a402-3c1cc6a6fc60","pipeline":"chat","route":{"by":"static","rule":"0"},"events":[{"id":"d02861fe-d31b-47b0-9c5c-af96f0b0537a","kind":"queued","detail":"hello","ts":1796456916848},{"id":"2f55b65f-d975-4c73-91ca-a8073110056f","kind":"stage","detail":"talk","ts":1796456916851},{"id":"def7f746-04ba-4ce1-9fce-3150b4ae7bd2","kind":"stage","detail":"talk","ts":1796456916853},{"id":"80727ebc-61f4-414c-82f9-117fe68e58e9","kind":"agent:worker","detail":"worker done","ts":1796456916859},{"id":"6e507522-ed5a-428e-8059-503714e2dac4","kind":"workspace.range","detail":"{\"stepId\":\"talk\",\"runId\":\"76a42b16-68db-49e5-aead-ebb6eb1810aa\",\"before\":\"sha1\",\"after\":\"sha1\"}","ts":1796456916860},{"id":"cad99584-3c25-44e7-8d9b-fc09b299292f","kind":"quest.completed","detail":"quest done","ts":1796456916862}],"costs":[{"agent":"worker","usd":0.1,"tokens":100,"runs":1}],"steps":[{"id":"talk","kind":"agent","stage":"talk","bot":"worker","needs":[],"on":{},"status":"success","attempts":1,"detail":"worker done","outputFile":null,"updatedAt":1796456916861,"enteredAt":1796456916853,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+HTTP 200
+stderr:
+
+Exit code: 0
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--direct" "--mode" "interactive")
+stdout:
+{"id":"1d268e94-bfeb-4064-acc8-b9aa4ab99a40","pipeline":"chat","route":{"by":"static","rule":"0"}}
+stderr:
+
+Exit code: 0
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests/1d268e94-bfeb-4064-acc8-b9aa4ab99a40")
+stdout:
+{"id":"1d268e94-bfeb-4064-acc8-b9aa4ab99a40","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/1d268e94-bfeb-4064-acc8-b9aa4ab99a40","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"route":{"by":"static","rule":"0","request":"44045705-5606-4b64-b14a-e415962b2281"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456917153,"startedAt":1796456917154,"updatedAt":1796456917157,"sessions":["s-1d268e94-bfeb-4064-acc8-b9aa4ab99a40"],"prompt":"hello","sessionId":"s-1d268e94-bfeb-4064-acc8-b9aa4ab99a40","pipeline":"chat","route":{"by":"static","rule":"0"},"events":[{"id":"b5500c3e-9de8-40a7-ab13-78be0d702b6a","kind":"queued","detail":"hello","ts":1796456917153},{"id":"f990c964-3725-420d-8d69-41625920f5e5","kind":"stage","detail":"talk","ts":1796456917154},{"id":"a501bcec-64da-4b6b-bb10-c6def1842b50","kind":"stage","detail":"talk","ts":1796456917155},{"id":"5be16556-cd8b-4be0-bd9b-66c2c8b8a3f6","kind":"agent:worker","detail":"worker done","ts":1796456917156},{"id":"3a229869-2116-4a84-9186-eb46d541ccf0","kind":"workspace.range","detail":"{\"stepId\":\"talk\",\"runId\":\"3ca5e3e2-d98c-4a57-80f8-9d74148223c8\",\"before\":\"sha1\",\"after\":\"sha1\"}","ts":1796456917157},{"id":"71d2ac48-e46e-472b-ada6-c7406b2c423a","kind":"quest.completed","detail":"quest done","ts":1796456917157}],"costs":[{"agent":"worker","usd":0.1,"tokens":100,"runs":1}],"steps":[{"id":"talk","kind":"agent","stage":"talk","bot":"worker","needs":[],"on":{},"status":"success","attempts":1,"detail":"worker done","outputFile":null,"updatedAt":1796456917157,"enteredAt":1796456917155,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+HTTP 200
+stderr:
+
+Exit code: 0
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--direct")
+stdout:
+quest 9fe0f3fe-8018-472b-aca2-28a299b24231 accepted
+stderr:
+
+Exit code: 0
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests/9fe0f3fe-8018-472b-aca2-28a299b24231")
+stdout:
+{"id":"9fe0f3fe-8018-472b-aca2-28a299b24231","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/9fe0f3fe-8018-472b-aca2-28a299b24231","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"plan.mode":"direct","route":{"by":"static","rule":"0","request":"adc1a40d-3c6d-4a63-b77e-1bb88a9549a1"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456917309,"startedAt":1796456917310,"updatedAt":1796456917313,"sessions":["s-9fe0f3fe-8018-472b-aca2-28a299b24231"],"prompt":"hello","sessionId":"s-9fe0f3fe-8018-472b-aca2-28a299b24231","pipeline":"chat","route":{"by":"static","rule":"0"},"events":[{"id":"ec1f0114-5346-4955-88e0-c6d36a4b5439","kind":"queued","detail":"hello","ts":1796456917309},{"id":"af77b14a-1a77-4cf2-aa44-4ebd94c93e14","kind":"stage","detail":"talk","ts":1796456917310},{"id":"353a38f1-017a-4d6d-81a6-cc837eb6ac2a","kind":"stage","detail":"talk","ts":1796456917311},{"id":"e277c117-9a3a-4d70-9394-a8dd077a381e","kind":"agent:worker","detail":"worker done","ts":1796456917312},{"id":"eaaf7ddf-98cb-406c-9696-35637c0673c5","kind":"workspace.range","detail":"{\"stepId\":\"talk\",\"runId\":\"a8363ee2-87df-49e9-9176-b47518ddb0b3\",\"before\":\"sha1\",\"after\":\"sha1\"}","ts":1796456917312},{"id":"b64e5bd4-79b9-4113-a5b3-79908775b92e","kind":"quest.completed","detail":"quest done","ts":1796456917313}],"costs":[{"agent":"worker","usd":0.1,"tokens":100,"runs":1}],"steps":[{"id":"talk","kind":"agent","stage":"talk","bot":"worker","needs":[],"on":{},"status":"success","attempts":1,"detail":"worker done","outputFile":null,"updatedAt":1796456917312,"enteredAt":1796456917311,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+HTTP 200
+stderr:
+
+Exit code: 0
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--grill")
+stdout:
+quest ee6aa092-03df-4e7d-b28b-e9d8e566ca8e accepted
+stderr:
+
+Exit code: 0
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests/ee6aa092-03df-4e7d-b28b-e9d8e566ca8e")
+stdout:
+{"id":"ee6aa092-03df-4e7d-b28b-e9d8e566ca8e","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/ee6aa092-03df-4e7d-b28b-e9d8e566ca8e","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"plan.mode":"grill","route":{"by":"static","rule":"0","request":"e67c58ac-84c4-4eda-93cc-2d73cd6e1ceb"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456917456,"startedAt":1796456917457,"updatedAt":1796456917459,"sessions":["s-ee6aa092-03df-4e7d-b28b-e9d8e566ca8e"],"prompt":"hello","sessionId":"s-ee6aa092-03df-4e7d-b28b-e9d8e566ca8e","pipeline":"chat","route":{"by":"static","rule":"0"},"events":[{"id":"7f1216b9-eb10-46ff-bbb9-f4519cbd2ff7","kind":"queued","detail":"hello","ts":1796456917456},{"id":"d8623902-5c05-4b32-be94-730e0d80d669","kind":"stage","detail":"talk","ts":1796456917457},{"id":"0113e82f-4c97-4af3-a0f8-5231678f1d63","kind":"stage","detail":"talk","ts":1796456917457},{"id":"bc2f548f-e57c-46d4-97a2-bc91cda56b3d","kind":"agent:worker","detail":"worker done","ts":1796456917458},{"id":"35f70f0c-05ec-4473-83a7-d5d15aa96b9f","kind":"workspace.range","detail":"{\"stepId\":\"talk\",\"runId\":\"bc83425d-93c6-4e42-8fb4-4fe2379b8090\",\"before\":\"sha1\",\"after\":\"sha1\"}","ts":1796456917459},{"id":"01b51f15-a813-48f5-9536-efe0c69f646e","kind":"quest.completed","detail":"quest done","ts":1796456917459}],"costs":[{"agent":"worker","usd":0.1,"tokens":100,"runs":1}],"steps":[{"id":"talk","kind":"agent","stage":"talk","bot":"worker","needs":[],"on":{},"status":"success","attempts":1,"detail":"worker done","outputFile":null,"updatedAt":1796456917459,"enteredAt":1796456917458,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+HTTP 200
+stderr:
+
+Exit code: 0
+
+Fixture file /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/facts.json: {"plan.mode":"grill","qa.context":{"keep":true}}
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--facts" "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/facts.json" "--direct" "--mode" "autonomous")
+stdout:
+{"id":"b25404e2-7a09-48b8-b1d7-66881fb6a621","pipeline":"chat","route":{"by":"static","rule":"0"}}
+stderr:
+
+Exit code: 0
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests/b25404e2-7a09-48b8-b1d7-66881fb6a621")
+stdout:
+{"id":"b25404e2-7a09-48b8-b1d7-66881fb6a621","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/b25404e2-7a09-48b8-b1d7-66881fb6a621","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"plan.mode":"grill","qa.context":{"keep":true},"route":{"by":"static","rule":"0","request":"4d120268-901a-4b04-b0df-0683b5ad2a7c"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456917600,"startedAt":1796456917601,"updatedAt":1796456917604,"sessions":["s-b25404e2-7a09-48b8-b1d7-66881fb6a621"],"prompt":"hello","sessionId":"s-b25404e2-7a09-48b8-b1d7-66881fb6a621","pipeline":"chat","route":{"by":"static","rule":"0"},"events":[{"id":"be573fcc-4d32-45da-a84d-61061a9cf62d","kind":"queued","detail":"hello","ts":1796456917600},{"id":"be2fe6af-8f4b-43df-a4ab-ec6f2ec6cf3b","kind":"stage","detail":"talk","ts":1796456917601},{"id":"9ee53f11-a973-4276-8585-317c07ed9684","kind":"stage","detail":"talk","ts":1796456917602},{"id":"c17a406f-a819-43d1-be26-e8e01b10478f","kind":"agent:worker","detail":"worker done","ts":1796456917603},{"id":"94e72750-d110-4739-af09-7669844e2d4d","kind":"workspace.range","detail":"{\"stepId\":\"talk\",\"runId\":\"64af6455-3944-4720-8b7b-47aca06a4e45\",\"before\":\"sha1\",\"after\":\"sha1\"}","ts":1796456917603},{"id":"1b5705c1-8145-46df-8185-89740ab9e050","kind":"quest.completed","detail":"quest done","ts":1796456917604}],"costs":[{"agent":"worker","usd":0.1,"tokens":100,"runs":1}],"steps":[{"id":"talk","kind":"agent","stage":"talk","bot":"worker","needs":[],"on":{},"status":"success","attempts":1,"detail":"worker done","outputFile":null,"updatedAt":1796456917603,"enteredAt":1796456917602,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+HTTP 200
+stderr:
+
+Exit code: 0
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--facts" "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/facts.json")
+stdout:
+{"id":"ec3004c0-7080-4c60-a16e-35abe51f5656","pipeline":"chat","route":{"by":"static","rule":"0"}}
+stderr:
+
+Exit code: 0
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests/ec3004c0-7080-4c60-a16e-35abe51f5656")
+stdout:
+{"id":"ec3004c0-7080-4c60-a16e-35abe51f5656","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/ec3004c0-7080-4c60-a16e-35abe51f5656","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"plan.mode":"grill","qa.context":{"keep":true},"route":{"by":"static","rule":"0","request":"a59deaa9-b814-43a7-ad94-95f10b97fb3d"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456917757,"startedAt":1796456917758,"updatedAt":1796456917761,"sessions":["s-ec3004c0-7080-4c60-a16e-35abe51f5656"],"prompt":"hello","sessionId":"s-ec3004c0-7080-4c60-a16e-35abe51f5656","pipeline":"chat","route":{"by":"static","rule":"0"},"events":[{"id":"c27c6242-33cf-4a61-bf8a-89ce76c1362e","kind":"queued","detail":"hello","ts":1796456917757},{"id":"27a8151d-692a-4316-b088-14e41ed92e3f","kind":"stage","detail":"talk","ts":1796456917758},{"id":"cab116b2-e36b-4eac-bb2f-b7720152bcd6","kind":"stage","detail":"talk","ts":1796456917758},{"id":"9d1b0e4b-ad1a-4322-9018-f2e0a26d4ce2","kind":"agent:worker","detail":"worker done","ts":1796456917760},{"id":"b8a540fb-3da3-43ee-8a2f-813df61d2d69","kind":"workspace.range","detail":"{\"stepId\":\"talk\",\"runId\":\"076a0465-f659-4f53-96e2-c422dd50b54d\",\"before\":\"sha1\",\"after\":\"sha1\"}","ts":1796456917760},{"id":"58e4dc9a-a97c-4041-a5d7-d57a339740e7","kind":"quest.completed","detail":"quest done","ts":1796456917761}],"costs":[{"agent":"worker","usd":0.1,"tokens":100,"runs":1}],"steps":[{"id":"talk","kind":"agent","stage":"talk","bot":"worker","needs":[],"on":{},"status":"success","attempts":1,"detail":"worker done","outputFile":null,"updatedAt":1796456917760,"enteredAt":1796456917759,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+HTTP 200
+stderr:
+
+Exit code: 0
+
+Fixture file /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/facts.json: {"plan.mode":"direct","qa.context":{"keep":true}}
+
+$ (cd "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" && HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L" ARISE_HOME="/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home" ARISE_API_URL="http://127.0.0.1:65355" ARISE_API_TOKEN="[REDACTED]" ARISE_TUNNEL="none" "/Users/lap15223/.bun/bin/bun" "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c/packages/cli/src/main.ts" "quest" "hello" "--facts" "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/facts.json" "--grill" "--direct")
+stdout:
+{"id":"5a01533a-1398-4c33-a24b-121c563a0cbd","pipeline":"chat","route":{"by":"static","rule":"0"}}
+stderr:
+
+Exit code: 0
+
+$ (cd "/Users/lap15223/.arise/worktrees/arise/arise_preserve-planning-flags-bd91357c" && "curl" "-sS" "--fail-with-body" "-w" "\\nHTTP %{http_code}\\n" "-H" "Authorization: Bearer [REDACTED]" "http://127.0.0.1:65355/api/quests/5a01533a-1398-4c33-a24b-121c563a0cbd")
+stdout:
+{"id":"5a01533a-1398-4c33-a24b-121c563a0cbd","repoId":null,"title":"hello","branch":null,"worktree":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Z3Sm7L/home/workspaces/5a01533a-1398-4c33-a24b-121c563a0cbd","slug":null,"stage":"done","activity":"exited","status":"done","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"talk","status":"success"}],"fixLoops":0,"costUsd":0.1,"facts":{"plan.mode":"direct","qa.context":{"keep":true},"route":{"by":"static","rule":"0","request":"98aa61ce-e8b6-4fe4-bae5-9ae24ebc5b97"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796456917935,"startedAt":1796456917936,"updatedAt":1796456917939,"sessions":["s-5a01533a-1398-4c33-a24b-121c563a0cbd"],"prompt":"hello","sessionId":"s-5a01533a-1398-4c33-a24b-121c563a0cbd","pipeline":"chat","route":{"by":"static","rule":"0"},"events":[{"id":"80be19b0-98bb-4474-8bbc-86d4ab8e58a7","kind":"queued","detail":"hello","ts":1796456917935},{"id":"96203536-aecd-4503-a945-6748dae2e961","kind":"stage","detail":"talk","ts":1796456917936},{"id":"a1b3674f-2f82-41c5-8106-75af9f838c30","kind":"stage","detail":"talk","ts":1796456917937},{"id":"2bae7476-55e6-4413-a68f-52aa90bbb6bb","kind":"agent:worker","detail":"worker done","ts":1796456917938},{"id":"c5fb9ec0-d274-4e4e-88de-af59b97fcf5f","kind":"workspace.range","detail":"{\"stepId\":\"talk\",\"runId\":\"d96e7eb4-c3ed-4cd4-9efd-5c3c9d7382b1\",\"before\":\"sha1\",\"after\":\"sha1\"}","ts":1796456917938},{"id":"63216085-5d20-4e8e-9312-96253fb63e9c","kind":"quest.completed","detail":"quest done","ts":1796456917940}],"costs":[{"agent":"worker","usd":0.1,"tokens":100,"runs":1}],"steps":[{"id":"talk","kind":"agent","stage":"talk","bot":"worker","needs":[],"on":{},"status":"success","attempts":1,"detail":"worker done","outputFile":null,"updatedAt":1796456917939,"enteredAt":1796456917937,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+HTTP 200
+stderr:
+
+Exit code: 0
+
+Fixture runner exit code: 0
