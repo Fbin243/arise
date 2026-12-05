@@ -149,7 +149,7 @@ This is a body-shape example; `daily-report` must name an installed, enabled pip
 
 Resolution is explicit pipeline → channel shorthand (deprecated) → first matching route. The daemon records `request.received`, creates the quest and records `quest.routed` in one transaction after resolution.
 
-Accepted work returns `201 { id, pipeline, route: { by, rule } }`; accepted-key replay returns `200` with the same shape. No matching route returns `422 { error, suggestions, problems }`, with enabled pipelines in suggestions. Invalid bodies return `400`; an unknown managed repo fails rather than registering a path implicitly. See [Routes](config.md#routes) for selection and enrichment.
+Accepted work returns `201 { id, pipeline, route: { by, rule } }`; accepted-key replay returns `200` with the same shape before looking up the repository or resolving a route. No matching route returns `422 { error, suggestions, problems }`, with enabled pipelines in suggestions. Invalid bodies return `400`. If a supplied nonempty `repo` cannot be resolved, the daemon returns `404` with `{"error":"unknown repo <ref>"}` and creates neither a repository nor a quest. See [Routes](config.md#routes) for selection and enrichment.
 
 ### Route preview
 
@@ -160,7 +160,7 @@ Accepted work returns `201 { id, pipeline, route: { by, rule } }`; accepted-key 
 
 `router` is `{ pipelines }` when the selected route offers an allowlist to the router, otherwise `null`. Problems lists route/filter failures.
 
-Preview creates no quest or routing events, increments no route-resolution metrics and does not call the LLM router. **Route/filter scripts still execute and can have side effects.** Invalid bodies return `400`; unknown repos fail as for real requests.
+Preview creates no quest or routing events, increments no route-resolution metrics and does not call the LLM router. **Route/filter scripts still execute and can have side effects.** Invalid bodies return `400`. If a supplied nonempty `repo` cannot be resolved, preview returns `404` with `{"error":"unknown repo <ref>"}` before route resolution and creates neither a repository nor a quest.
 
 ## Registry
 

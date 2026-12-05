@@ -18,6 +18,7 @@ import type { ConfigRuntime, QuestRuntime, RepoRuntime } from "./config-runtime.
 import type { Kernel } from "./kernel.js";
 import { finishStart, prepareStart, questExtras } from "./quest-create.js";
 import type { AutomationService } from "./automation-service.js";
+import { HttpError } from "./registry-store.js";
 
 export interface RequestInput {
   text: string;
@@ -154,7 +155,9 @@ export class RequestService {
   private async resolve(input: RequestInput) {
     const parsed = RequestSchema.safeParse(payloadOf(input));
     if (!parsed.success) throw new Error(`invalid request: ${parsed.error.message}`);
-    const repo = input.repo === undefined || input.repo === "" ? undefined : this.config.repoByRef(input.repo);
+    const ref = input.repo;
+    const repo = ref ? this.config.findRepoByRef(ref) : undefined;
+    if (ref && repo === undefined) throw new HttpError(404, `unknown repo ${ref}`);
     const runtime = repo ?? this.config.base;
     const received = {
       event: {
