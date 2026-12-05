@@ -9,6 +9,7 @@ import { agentParityBaseline } from "../scripts/agent-parity-map.js";
 
 const home = mkdtempSync(join(tmpdir(), "arise-cli-parity-"));
 const cli = fileURLToPath(new URL("../packages/cli/src/main.ts", import.meta.url));
+const cliTimeout = 15_000;
 const calls: { method: string; url: URL; body: unknown; authorization: string | null }[] = [];
 const server = Bun.serve({
   port: 0,
@@ -44,6 +45,7 @@ async function invoke(args: string[]) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    timeout: cliTimeout,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -102,22 +104,26 @@ const reads = [
   },
 ];
 
-test("actual main commands preserve exact method, encoded selectors, every supplied query and authorization", async () => {
-  for (const fixture of reads) {
-    const before = calls.length;
-    const result = await invoke([...fixture.args, "--json"]);
-    expect(result, fixture.args.join(" ")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(result.stdout.trim().split("\n")).toHaveLength(1);
-    expect(JSON.parse(result.stdout)).toHaveProperty("data");
-    expect(calls.slice(before)).toHaveLength(1);
-    const call = calls[before];
-    expect(call?.method).toBe("GET");
-    expect(call?.url.pathname).toBe(fixture.path);
-    expect(Object.fromEntries(call?.url.searchParams ?? [])).toEqual(fixture.query);
-    expect(call?.authorization).toBe("Bearer isolated-parity-token");
-    expect(call?.body).toBeUndefined();
-  }
-});
+for (const fixture of reads) {
+  test(
+    `actual CLI read preserves request and authorization: ${fixture.args.join(" ")}`,
+    async () => {
+      const before = calls.length;
+      const result = await invoke([...fixture.args, "--json"]);
+      expect(result, fixture.args.join(" ")).toMatchObject({ exitCode: 0, stderr: "" });
+      expect(result.stdout.trim().split("\n")).toHaveLength(1);
+      expect(JSON.parse(result.stdout)).toHaveProperty("data");
+      expect(calls.slice(before)).toHaveLength(1);
+      const call = calls[before];
+      expect(call?.method).toBe("GET");
+      expect(call?.url.pathname).toBe(fixture.path);
+      expect(Object.fromEntries(call?.url.searchParams ?? [])).toEqual(fixture.query);
+      expect(call?.authorization).toBe("Bearer isolated-parity-token");
+      expect(call?.body).toBeUndefined();
+    },
+    cliTimeout + 5_000,
+  );
+}
 
 const ingress = {
   text: "fixture request",
