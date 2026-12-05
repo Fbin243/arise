@@ -1,0 +1,4 @@
+- `bun scripts/dashboard-baseline/run.ts build` and `check`: both clean builds agreed, report checks passed, and `cmp` matched both published inventories. [Transcript](dashboard-builds.txt)
+- `./node_modules/.bin/tsc -p scripts/dashboard-baseline/tsconfig.json`: reproduced the strict type errors and passed after the fixes. [Before](dashboard-typecheck-before.txt) · [After](dashboard-typecheck-after.txt)
+- `bun test scripts/dashboard-baseline`: 10 passed, including YAML placement and deterministic inventory order. [Transcript](dashboard-tests.txt)
+- `bun run check:fast` and `bun run forbidden-paths`: passed; 263 smoke tests passed. [Fast checks](check-fast.txt) · [Tracked paths](forbidden-paths.txt)

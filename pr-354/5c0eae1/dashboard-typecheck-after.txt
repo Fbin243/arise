@@ -1,0 +1,2 @@
+$ ./node_modules/.bin/tsc -p scripts/dashboard-baseline/tsconfig.json
+exit: 0

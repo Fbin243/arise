@@ -1,0 +1,9 @@
+$ bun test scripts/dashboard-baseline
+bun test v1.4.4 (38afee6c8)
+Per-file totals, comparison, decision and candidate references checked against builds A and B.
+
+ 10 pass
+ 0 fail
+ 39 expect() calls
+Ran 10 tests across 3 files. [547.00ms]
+exit: 0
