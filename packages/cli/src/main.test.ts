@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { fileURLToPath } from "node:url";
+import { AriseApi } from "./api.js";
 import { main, runCli } from "./main.js";
 
 test("exposes HTTP-only daemon upgrade as a root command", () => {
@@ -28,6 +29,39 @@ test("renders submit help from the required input option without running the com
     await runCli(["quest", "submit", "--help", "--json"]);
     expect(log).not.toHaveBeenCalled();
   } finally {
+    log.mockRestore();
+  }
+});
+
+test("dispatches stop only when a quest ID or --all is supplied", async () => {
+  const exitCode = process.exitCode;
+  const log = spyOn(console, "log").mockImplementation(() => undefined);
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
+  const questIdentity = spyOn(AriseApi.prototype, "questIdentity").mockResolvedValue({ id: "fixture-quest" });
+  const stopQuest = spyOn(AriseApi.prototype, "stopQuest").mockResolvedValue({ ok: true });
+  const stopAll = spyOn(AriseApi.prototype, "stopAll").mockResolvedValue({ ok: true });
+  try {
+    await runCli(["stop"]);
+    expect(process.exitCode).toBe(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("arise stop --all"));
+    expect(questIdentity).not.toHaveBeenCalled();
+    expect(stopQuest).not.toHaveBeenCalled();
+    expect(stopAll).not.toHaveBeenCalled();
+
+    await runCli(["stop", "fixture", "--reason", "fixture reason"]);
+    expect(questIdentity).toHaveBeenCalledWith("fixture");
+    expect(stopQuest).toHaveBeenCalledWith("fixture-quest", "fixture reason");
+    expect(stopAll).not.toHaveBeenCalled();
+
+    await runCli(["stop", "--all"]);
+    expect(stopAll).toHaveBeenCalledTimes(1);
+    expect(stopQuest).toHaveBeenCalledTimes(1);
+  } finally {
+    process.exitCode = exitCode;
+    stopAll.mockRestore();
+    stopQuest.mockRestore();
+    questIdentity.mockRestore();
+    error.mockRestore();
     log.mockRestore();
   }
 });
