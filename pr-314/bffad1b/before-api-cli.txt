@@ -1,0 +1,97 @@
+Before the route fix (with the test fixture exposing its ActivityHub).
+$ bun - <<\BUN
+const { setup } = await import(`${process.cwd()}/packages/server/src/app/test-support.ts`);
+const missingId = "12d3660e-8dbb-4a8e-996b-44e7ddd5ba82";
+const { activity, app, engine, rt, dir, home } = setup();
+const quietId = engine.life.createQuest(rt.id, "quiet", "simple");
+const activeId = engine.life.createQuest(rt.id, "active", "simple");
+activity.push({ questId: activeId, agent: "worker", kind: "tool", text: "older", ts: 1 });
+activity.push({ questId: activeId, agent: "worker", kind: "tool", text: "newest", ts: 2 });
+
+const calls: string[] = [];
+const server = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  fetch(request) {
+    const { pathname, search } = new URL(request.url);
+    calls.push(`${request.method} ${pathname}${search}`);
+    return app.fetch(request);
+  },
+});
+
+try {
+  for (const path of [
+    `/api/quests/${missingId}/activity`,
+    `/api/quests/${missingId}/activity?limit=0`,
+    `/api/quests/${quietId}/activity`,
+    `/api/quests/${activeId}/activity`,
+    `/api/quests/${activeId}/activity?limit=1`,
+  ]) {
+    const url = new URL(path, server.url);
+    console.log(`$ curl --silent --show-error --write-out '\\nHTTP %{http_code}\\n' '${url}'`);
+    const curl = Bun.spawn(["curl", "--silent", "--show-error", "--write-out", "\nHTTP %{http_code}\n", url.href], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(curl.stdout).text(),
+      new Response(curl.stderr).text(),
+      curl.exited,
+    ]);
+    process.stdout.write(stdout + stderr);
+    console.log(`curl exit code: ${exitCode}\n`);
+  }
+
+  calls.length = 0;
+  const args = [process.execPath, "packages/cli/src/main.ts", "quest", "activity", missingId, "--json"];
+  console.log(`$ ARISE_API_URL=${server.url.origin} ARISE_API_TOKEN=[REDACTED] ARISE_HOME=${home} ARISE_TUNNEL=none ${args.join(" ")}`);
+  const child = Bun.spawn(args, {
+    env: { ARISE_API_URL: server.url.origin, ARISE_API_TOKEN: "[REDACTED]", ARISE_HOME: home, ARISE_TUNNEL: "none" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  console.log(`CLI stdout:\n${stdout}CLI stderr: ${stderr || "(empty)"}\nCLI exit code: ${exitCode}`);
+  console.log(`Fixture requests: ${JSON.stringify(calls)}`);
+} finally {
+  server.stop(true);
+  const { rmSync } = await import("node:fs");
+  rmSync(dir, { recursive: true, force: true });
+}
+BUN
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' 'http://127.0.0.1:54190/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/activity'
+[]
+HTTP 200
+curl exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' 'http://127.0.0.1:54190/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/activity?limit=0'
+{"error":"limit: Too small: expected number to be >=1"}
+HTTP 400
+curl exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' 'http://127.0.0.1:54190/api/quests/4ffe084a-0eca-4a16-be09-f2c1e28fb85d/activity'
+[]
+HTTP 200
+curl exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' 'http://127.0.0.1:54190/api/quests/fa84b75d-8022-4a81-b03f-cc436c6c1864/activity'
+[{"questId":"fa84b75d-8022-4a81-b03f-cc436c6c1864","agent":"worker","kind":"tool","text":"older","ts":1},{"questId":"fa84b75d-8022-4a81-b03f-cc436c6c1864","agent":"worker","kind":"tool","text":"newest","ts":2}]
+HTTP 200
+curl exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' 'http://127.0.0.1:54190/api/quests/fa84b75d-8022-4a81-b03f-cc436c6c1864/activity?limit=1'
+[{"questId":"fa84b75d-8022-4a81-b03f-cc436c6c1864","agent":"worker","kind":"tool","text":"newest","ts":2}]
+HTTP 200
+curl exit code: 0
+
+$ ARISE_API_URL=http://127.0.0.1:54190 ARISE_API_TOKEN=[REDACTED] ARISE_HOME=/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-oGtbta/home ARISE_TUNNEL=none /Users/lap15223/.bun/bin/bun packages/cli/src/main.ts quest activity 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82 --json
+CLI stdout:
+{"data":[]}
+CLI stderr: (empty)
+CLI exit code: 0
+Fixture requests: ["GET /api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/activity?limit=100"]
+fixture exit code: 0
