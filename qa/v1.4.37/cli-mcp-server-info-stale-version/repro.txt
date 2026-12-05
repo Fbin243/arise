@@ -1,0 +1,17 @@
+Run 1
+$ bin/arise-lab --json version
+exit=0
+{"data":{"version":"1.4.37","summary":"arise 1.4.37 (api 1, config 1)"}}
+$ printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "qa", "version": "1"}}}' | bin/arise-lab mcp serve
+exit=0
+{"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"arise","version":"1.0.0"}},"jsonrpc":"2.0","id":1}
+Run 2
+$ bin/arise-lab --json version
+exit=0
+{"data":{"version":"1.4.37","summary":"arise 1.4.37 (api 1, config 1)"}}
+$ printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "qa", "version": "1"}}}' | bin/arise-lab mcp serve
+exit=0
+{"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"arise","version":"1.0.0"}},"jsonrpc":"2.0","id":1}
+$ jq -r .version source/packages/mcp/package.json
+exit=0
+1.4.37
