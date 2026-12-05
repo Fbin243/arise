@@ -1,0 +1,54 @@
+$ bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-229-evidence.ts file
+Spawned CLI against the real recovery API in an isolated server fixture (authentication omitted).
+Fixture in CLI working directory: --set=fixture.json contains {"version":2,"fromFile":true}
+Fixture in CLI working directory: --set=version=9 contains {"version":2,"fromFile":true}
+Seeded dfc45cdd-8872-4baf-aafe-0a47bbcca03f: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts dfc45cdd-8872-4baf-aafe-0a47bbcca03f --file --set=fixture.json
+HTTP GET /api/quest-identities/dfc45cdd-8872-4baf-aafe-0a47bbcca03f → 200
+stdout:
+(empty)
+stderr:
+--set expects KEY=JSON, got "fixture.json"
+Exit code: 1
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts dfc45cdd-8872-4baf-aafe-0a47bbcca03f
+HTTP GET /api/quest-identities/dfc45cdd-8872-4baf-aafe-0a47bbcca03f → 200
+HTTP GET /api/quests/dfc45cdd-8872-4baf-aafe-0a47bbcca03f → 200
+stdout:
+{
+  "obsolete": true,
+  "version": 1
+}
+stderr:
+(empty)
+Exit code: 0
+
+Seeded 63e447b1-baee-4782-b9ce-18da0f2bc318: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 63e447b1-baee-4782-b9ce-18da0f2bc318 --set=version=3 --file --set=version=9 --set enabled=true
+HTTP GET /api/quest-identities/63e447b1-baee-4782-b9ce-18da0f2bc318 → 200
+HTTP PUT /api/quests/63e447b1-baee-4782-b9ce-18da0f2bc318/facts
+Request: {"facts":{"version":9,"fromFile":true,"enabled":true},"replace":false}
+HTTP 200
+Response: {"ok":true,"changed":["version","+fromFile","+enabled"]}
+stdout:
+version, +fromFile, +enabled
+stderr:
+(empty)
+Exit code: 0
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 63e447b1-baee-4782-b9ce-18da0f2bc318
+HTTP GET /api/quest-identities/63e447b1-baee-4782-b9ce-18da0f2bc318 → 200
+HTTP GET /api/quests/63e447b1-baee-4782-b9ce-18da0f2bc318 → 200
+stdout:
+{
+  "enabled": true,
+  "fromFile": true,
+  "obsolete": true,
+  "version": 9
+}
+stderr:
+(empty)
+Exit code: 0
+
+
+Exit code: 1

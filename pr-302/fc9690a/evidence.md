@@ -1,0 +1,4 @@
+- `bun test` before the fixes: 4 dropped-edit failures, 2 filename failures, and 1 subprocess-phase failure. [Repeatable](regression-before.txt), [file](file-regression-before.txt), [CI phase](ci-phases-before.txt)
+- `bun test --ci --isolate`: 117 passed across quest requests, scheduling, and CLI/recovery tests. [tests-after.txt](tests-after.txt)
+- `bun run check:fast`: 263 passed; `bun run forbidden-paths`: passed. [check-fast.txt](check-fast.txt), [forbidden-paths.txt](forbidden-paths.txt)
+- `arise facts` against the recovery API: commands, exit codes, requests, and saved reads. [Repeatable before](facts-before.txt), [repeatable after](facts-after.txt), [file before](facts-file-before.txt), [file after](facts-file-after.txt)

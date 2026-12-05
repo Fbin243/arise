@@ -1,0 +1,59 @@
+$ bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-229-evidence.ts file
+Spawned CLI against the real recovery API in an isolated server fixture (authentication omitted).
+Fixture in CLI working directory: --set=fixture.json contains {"version":2,"fromFile":true}
+Fixture in CLI working directory: --set=version=9 contains {"version":2,"fromFile":true}
+Seeded 444cee2d-e742-4fc6-893e-cf0e213ba753: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 444cee2d-e742-4fc6-893e-cf0e213ba753 --file --set=fixture.json
+HTTP GET /api/quest-identities/444cee2d-e742-4fc6-893e-cf0e213ba753 → 200
+HTTP PUT /api/quests/444cee2d-e742-4fc6-893e-cf0e213ba753/facts
+Request: {"facts":{"version":2,"fromFile":true},"replace":false}
+HTTP 200
+Response: {"ok":true,"changed":["version","+fromFile"]}
+stdout:
+version, +fromFile
+stderr:
+(empty)
+Exit code: 0
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 444cee2d-e742-4fc6-893e-cf0e213ba753
+HTTP GET /api/quest-identities/444cee2d-e742-4fc6-893e-cf0e213ba753 → 200
+HTTP GET /api/quests/444cee2d-e742-4fc6-893e-cf0e213ba753 → 200
+stdout:
+{
+  "fromFile": true,
+  "obsolete": true,
+  "version": 2
+}
+stderr:
+(empty)
+Exit code: 0
+
+Seeded c92a03a2-af79-462e-88a5-fc6a1c233310: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts c92a03a2-af79-462e-88a5-fc6a1c233310 --set=version=3 --file --set=version=9 --set enabled=true
+HTTP GET /api/quest-identities/c92a03a2-af79-462e-88a5-fc6a1c233310 → 200
+HTTP PUT /api/quests/c92a03a2-af79-462e-88a5-fc6a1c233310/facts
+Request: {"facts":{"version":3,"fromFile":true,"enabled":true},"replace":false}
+HTTP 200
+Response: {"ok":true,"changed":["version","+fromFile","+enabled"]}
+stdout:
+version, +fromFile, +enabled
+stderr:
+(empty)
+Exit code: 0
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts c92a03a2-af79-462e-88a5-fc6a1c233310
+HTTP GET /api/quest-identities/c92a03a2-af79-462e-88a5-fc6a1c233310 → 200
+HTTP GET /api/quests/c92a03a2-af79-462e-88a5-fc6a1c233310 → 200
+stdout:
+{
+  "enabled": true,
+  "fromFile": true,
+  "obsolete": true,
+  "version": 3
+}
+stderr:
+(empty)
+Exit code: 0
+
+
+Exit code: 0

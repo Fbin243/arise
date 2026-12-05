@@ -1,0 +1,108 @@
+$ bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-229-evidence.ts
+Spawned CLI against the real recovery API in an isolated server fixture (authentication omitted).
+Seeded e758c9ec-122c-4b28-8756-0efc003fc2d6: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts e758c9ec-122c-4b28-8756-0efc003fc2d6 --set alpha=2 --set beta=true
+HTTP GET /api/quest-identities/e758c9ec-122c-4b28-8756-0efc003fc2d6 → 200
+HTTP PUT /api/quests/e758c9ec-122c-4b28-8756-0efc003fc2d6/facts
+Request: {"facts":{"alpha":2,"beta":true},"replace":false}
+HTTP 200
+Response: {"ok":true,"changed":["+alpha","+beta"]}
+stdout:
++alpha, +beta
+stderr:
+(empty)
+Exit code: 0
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts e758c9ec-122c-4b28-8756-0efc003fc2d6
+HTTP GET /api/quest-identities/e758c9ec-122c-4b28-8756-0efc003fc2d6 → 200
+HTTP GET /api/quests/e758c9ec-122c-4b28-8756-0efc003fc2d6 → 200
+stdout:
+{
+  "alpha": 2,
+  "beta": true,
+  "obsolete": true,
+  "version": 1
+}
+stderr:
+(empty)
+Exit code: 0
+
+Seeded 9110002f-d0f2-42a7-b014-92bb810a4122: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 9110002f-d0f2-42a7-b014-92bb810a4122 --set=version=2 --set=label=ready
+HTTP GET /api/quest-identities/9110002f-d0f2-42a7-b014-92bb810a4122 → 200
+HTTP PUT /api/quests/9110002f-d0f2-42a7-b014-92bb810a4122/facts
+Request: {"facts":{"version":2,"label":"ready"},"replace":false}
+HTTP 200
+Response: {"ok":true,"changed":["version","+label"]}
+stdout:
+version, +label
+stderr:
+(empty)
+Exit code: 0
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 9110002f-d0f2-42a7-b014-92bb810a4122
+HTTP GET /api/quest-identities/9110002f-d0f2-42a7-b014-92bb810a4122 → 200
+HTTP GET /api/quests/9110002f-d0f2-42a7-b014-92bb810a4122 → 200
+stdout:
+{
+  "label": "ready",
+  "obsolete": true,
+  "version": 2
+}
+stderr:
+(empty)
+Exit code: 0
+
+Seeded e272494d-a2d1-4d11-adfa-5d7cf4efee44: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts e272494d-a2d1-4d11-adfa-5d7cf4efee44 --set obsolete=null --set=enabled=true
+HTTP GET /api/quest-identities/e272494d-a2d1-4d11-adfa-5d7cf4efee44 → 200
+HTTP PUT /api/quests/e272494d-a2d1-4d11-adfa-5d7cf4efee44/facts
+Request: {"facts":{"obsolete":null,"enabled":true},"replace":false}
+HTTP 200
+Response: {"ok":true,"changed":["-obsolete","+enabled"]}
+stdout:
+-obsolete, +enabled
+stderr:
+(empty)
+Exit code: 0
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts e272494d-a2d1-4d11-adfa-5d7cf4efee44
+HTTP GET /api/quest-identities/e272494d-a2d1-4d11-adfa-5d7cf4efee44 → 200
+HTTP GET /api/quests/e272494d-a2d1-4d11-adfa-5d7cf4efee44 → 200
+stdout:
+{
+  "enabled": true,
+  "version": 1
+}
+stderr:
+(empty)
+Exit code: 0
+
+Seeded 0d53a346-e65f-40bf-8b87-563678d0c2d3: {"version":1,"obsolete":true}
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 0d53a346-e65f-40bf-8b87-563678d0c2d3 --set=version=2 --set version=3 --set=enabled=true
+HTTP GET /api/quest-identities/0d53a346-e65f-40bf-8b87-563678d0c2d3 → 200
+HTTP PUT /api/quests/0d53a346-e65f-40bf-8b87-563678d0c2d3/facts
+Request: {"facts":{"version":3,"enabled":true},"replace":false}
+HTTP 200
+Response: {"ok":true,"changed":["version","+enabled"]}
+stdout:
+version, +enabled
+stderr:
+(empty)
+Exit code: 0
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/main.ts facts 0d53a346-e65f-40bf-8b87-563678d0c2d3
+HTTP GET /api/quest-identities/0d53a346-e65f-40bf-8b87-563678d0c2d3 → 200
+HTTP GET /api/quests/0d53a346-e65f-40bf-8b87-563678d0c2d3 → 200
+stdout:
+{
+  "enabled": true,
+  "obsolete": true,
+  "version": 3
+}
+stderr:
+(empty)
+Exit code: 0
+
+
+Exit code: 0

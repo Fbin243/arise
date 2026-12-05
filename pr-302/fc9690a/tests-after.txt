@@ -1,0 +1,13 @@
+$ bun test --ci --isolate --timeout 60000 scripts/test-phases.test.ts packages/server/src/app/requests.test.ts packages/cli/src/json-cli.test.ts packages/cli/src/recovery-commands.test.ts packages/cli/src/script-command.test.ts packages/cli/src/watch-command.test.ts packages/server/src/app/recovery.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/script-command.test.ts:
+silent: nothing would be delivered
+silent: nothing would be delivered
+
+ 117 pass
+ 0 fail
+ 439 expect() calls
+Ran 117 tests across 7 files. [34.38s]
+
+Exit code: 0

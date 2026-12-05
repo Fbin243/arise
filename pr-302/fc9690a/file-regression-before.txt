@@ -1,0 +1,67 @@
+$ bun test packages/cli/src/json-cli.test.ts --test-name-pattern 'as the --file value'
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+255 |   const before = calls.length;
+256 |   const result = await run(["facts", factsQuestId, ...flags], undefined, home);
+257 |   expect({
+258 |     ...result,
+259 |     requests: calls.slice(before).filter((call) => call.method !== "GET"),
+260 |   }).toEqual({
+           ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "exitCode": 0,
+-   "requests": [
+-     {
+-       "body": "{"facts":{"version":2,"fromFile":true},"replace":false}",
+-       "method": "PUT",
+-       "path": "/api/quests/facts-fixture-quest/facts",
+-     },
+-   ],
+-   "stderr": "",
+-   "stdout": 
+- "version, +fromFile
++   "exitCode": 1,
++   "requests": [],
++   "stderr": 
++ "--set expects KEY=JSON, got "fixture.json"
+  "
+  ,
++   "stdout": "",
+  }
+
+- Expected  - 11
++ Received  + 5
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/json-cli.test.ts:260:6)
+(fail) facts treats --set=fixture.json as the --file value [213.06ms]
+255 |   const before = calls.length;
+256 |   const result = await run(["facts", factsQuestId, ...flags], undefined, home);
+257 |   expect({
+258 |     ...result,
+259 |     requests: calls.slice(before).filter((call) => call.method !== "GET"),
+260 |   }).toEqual({
+           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+      {
+-       "body": "{"facts":{"version":3,"fromFile":true,"enabled":true},"replace":false}",
++       "body": "{"facts":{"version":9,"fromFile":true,"enabled":true},"replace":false}",
+        "method": "PUT",
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/json-cli.test.ts:260:6)
+(fail) facts treats --set=version=9 as the --file value [132.81ms]
+
+ 0 pass
+ 33 filtered out
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 file. [378.00ms]
+
+Exit code: 1
