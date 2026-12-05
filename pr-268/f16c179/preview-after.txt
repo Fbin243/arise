@@ -1,0 +1,43 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py start
+{"dir": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/99369bc1ac", "home": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/99369bc1ac/home", "port": 7950, "worktree": "/Users/lap15223/.arise/worktrees/arise/arise_confirm-quest-rejection-83223e97", "log": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/99369bc1ac/daemon.log", "pid": 87492, "url": "http://127.0.0.1:7950"}
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT /api/pipelines/rejection-demo '{"value": {"id": "rejection-demo", "steps": [{"id": "deploy", "uses": "approval", "with": {"message": "Review the demo deployment."}}]}}'
+{"ok":true,"id":"rejection-demo","scope":"user","paths":["/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/99369bc1ac/home/pipelines/rejection-demo.yaml"],"reloadProblems":["base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml"],"entry":{"id":"rejection-demo","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/99369bc1ac/home/pipelines/rejection-demo.yaml","value":{"id":"rejection-demo","description":"","guardrails":[],"deliver":[],"steps":[{"id":"deploy","uses":"approval","with":{"message":"Review the demo deployment."},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/99369bc1ac/home/pipelines/rejection-demo.yaml":"id: rejection-demo\nsteps:\n  - id: deploy\n    uses: approval\n    with:\n      message: Review the demo deployment.\n"},"doc":{"id":"rejection-demo","steps":[{"id":"deploy","uses":"approval","with":{"message":"Review the demo deployment."}}]}}}
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "Review the demo deployment", "source": "http", "pipeline": "rejection-demo"}'
+{"id":"addf88bf-4782-4efe-928a-20937fe49f58","pipeline":"rejection-demo","route":{"by":"explicit","rule":"rejection-demo"}}
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "Review the demo deployment", "source": "http", "pipeline": "rejection-demo"}'
+{"id":"17af3296-ec11-4bff-ae06-0cbe0e6596af","pipeline":"rejection-demo","route":{"by":"explicit","rule":"rejection-demo"}}
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[login URL redacted]
+Exit code: 0
+
+Chrome 1440×900, activate footer Reject:
+{"viewport":[1440,900],"dialog":"Reject quest?Rejecting will terminate this quest.CancelReject quest","focus":"Cancel","status":"awaiting approval","panel":true,"stopRequests":0}
+Press Escape; reopen and click Cancel (same result each time):
+{"viewport":[1440,900],"dialog":null,"focus":"Reject","status":"awaiting approval","panel":true,"stopRequests":0}
+Reopen and navigate to a different approval quest. At 390×844, before activating Reject:
+{"viewport":[390,844],"dialog":null,"focus":"BODY","status":"awaiting approval","panel":true,"stopRequests":0}
+Activate footer Reject:
+{"viewport":[390,844],"dialog":"Reject quest?Rejecting will terminate this quest.CancelReject quest","focus":"Cancel","status":"awaiting approval","panel":true,"stopRequests":0}
+Invoke the Reject quest button twice in the same browser callback:
+{"viewport":[390,844],"dialog":null,"focus":"BODY","status":"terminated","panel":false,"stopRequests":1}
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/addf88bf-4782-4efe-928a-20937fe49f58
+{"id":"addf88bf-4782-4efe-928a-20937fe49f58","repoId":null,"title":"Review the demo deployment","branch":null,"worktree":null,"slug":null,"stage":"deploy","activity":"idle","status":"awaiting_approval","lane":"needs_you","needsHumanReason":null,"pause":null,"progress":[{"id":"deploy","status":"wait"}],"fixLoops":0,"costUsd":0,"facts":{"route":{"by":"explicit","rule":"rejection-demo","request":"096d311d-f57d-4890-9b61-143e82bc29af"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796447621481,"startedAt":1796447621484,"updatedAt":1796447621486,"sessions":[],"prompt":"Review the demo deployment","sessionId":null,"pipeline":"rejection-demo","route":{"by":"explicit","rule":"rejection-demo"},"events":[{"id":"59971fcb-cb71-47ca-80de-4f74cecb6130","kind":"queued","detail":"Review the demo deployment","ts":1796447621481},{"id":"37e74a19-5618-413c-8822-6761ce45bfc0","kind":"stage","detail":"deploy","ts":1796447621485},{"id":"6ec30b05-a638-4512-b0f2-1732fdb6efbd","kind":"stage","detail":"deploy","ts":1796447621486},{"id":"67a790f4-6928-453d-8677-7f18241539c6","kind":"approval_requested","detail":"Review the demo deployment.","ts":1796447621491},{"id":"4a1aeaac-709c-4a4e-ab45-03e01697bea7","kind":"workspace.range","detail":"{\"stepId\":\"deploy\",\"runId\":\"5ee33624-042e-48e4-9510-cc6c36bcb686\",\"before\":null,\"after\":null}","ts":1796447621500}],"costs":[],"steps":[{"id":"deploy","kind":"approval","stage":"deploy","bot":null,"needs":[],"on":{},"status":"wait","attempts":1,"detail":"awaiting approval","outputFile":null,"updatedAt":1796447621504,"enteredAt":1796447621487,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/17af3296-ec11-4bff-ae06-0cbe0e6596af
+{"id":"17af3296-ec11-4bff-ae06-0cbe0e6596af","repoId":null,"title":"Review the demo deployment","branch":null,"worktree":null,"slug":null,"stage":"failed","activity":"exited","status":"terminated","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"deploy","status":"wait"}],"fixLoops":0,"costUsd":0,"facts":{"route":{"by":"explicit","rule":"rejection-demo","request":"dbbc4950-fd3a-4f62-89e5-fe6cd712e4e4"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796447621609,"startedAt":1796447621611,"updatedAt":1796447682548,"sessions":[],"prompt":"Review the demo deployment","sessionId":null,"pipeline":"rejection-demo","route":{"by":"explicit","rule":"rejection-demo"},"events":[{"id":"ca84d561-e8d8-400f-9a03-05da75aaaac3","kind":"queued","detail":"Review the demo deployment","ts":1796447621609},{"id":"42dd6f30-3f96-45f3-b2ed-678fc44d93db","kind":"stage","detail":"deploy","ts":1796447621611},{"id":"e2c7a588-65ed-4d06-9e96-8952e88a6992","kind":"stage","detail":"deploy","ts":1796447621614},{"id":"e5aa36f4-0dc5-45d7-ba50-ca6babfa2cd3","kind":"approval_requested","detail":"Review the demo deployment.","ts":1796447621625},{"id":"59df8993-d360-4d3e-a783-196571016494","kind":"workspace.range","detail":"{\"stepId\":\"deploy\",\"runId\":\"7a70e50e-2286-42be-9b50-067dc5c79c53\",\"before\":null,\"after\":null}","ts":1796447621629},{"id":"126d66f9-79a5-4001-a11f-96102ea52232","kind":"terminated","detail":"rejected by human","ts":1796447682549}],"costs":[],"steps":[{"id":"deploy","kind":"approval","stage":"deploy","bot":null,"needs":[],"on":{},"status":"wait","attempts":1,"detail":"awaiting approval","outputFile":null,"updatedAt":1796447621634,"enteredAt":1796447621614,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+Exit code: 0
+

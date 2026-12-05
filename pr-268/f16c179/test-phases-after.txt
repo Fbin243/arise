@@ -1,0 +1,9 @@
+$ bun test --isolate scripts/test-phases.test.ts packages/dashboard/src/pages/QuestDetail.test.tsx packages/dashboard/src/pages/quest-detail-content.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 21 pass
+ 0 fail
+ 205 expect() calls
+Ran 21 tests across 3 files. [5.70s]
+
+Exit code: 0

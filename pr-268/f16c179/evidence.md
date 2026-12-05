@@ -1,0 +1,4 @@
+- Targeted `bun test --isolate`: 21 passed. The missing CI registration reproduced before the fix (`test-phases-before.txt`, `test-phases-after.txt`).
+- Isolated coverage-phase run: the cancellation and rejection regression and both relocated tests passed; LCOV includes `DecisionPanel.tsx` (`ci-test-phase.txt`).
+- `bun run check:fast`: 263 passed; dashboard build and forbidden paths passed (`check-fast.txt`, `dashboard-build.txt`, `forbidden-paths.txt`).
+- Dashboard preview: immediate stop before, confirmation and one stop after (`preview-before.txt`, `preview-after.txt`; `before-*.png`, `after-*.png` at 1440×900 and 390×844).

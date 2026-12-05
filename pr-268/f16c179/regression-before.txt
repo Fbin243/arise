@@ -1,0 +1,37 @@
+$ bun test --ci packages/dashboard/src/pages/QuestDetail.test.tsx --test-name-pattern 'rejecting a pipeline approval requires confirmation'
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/QuestDetail.test.tsx:
+343 |     const reject = decisionButton(view.host, "Reject");
+344 |     const dialog = () => view.host.querySelector<HTMLDialogElement>('dialog[aria-label="Reject quest?"][open]');
+345 |     expect(view.host.textContent).toContain("awaiting approval");
+346 |     expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.Deploy the build");
+347 |     await clickDecision(reject);
+348 |     expect(calls).toEqual([]);
+                        ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   [
++     "POST",
++     "/api/quests/q/stop",
++     {
++       "reason": "rejected by human",
++     },
++   ],
++ ]
+
+- Expected  - 1
++ Received  + 9
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_confirm-quest-rejection-83223e97/packages/dashboard/src/pages/QuestDetail.test.tsx:348:19)
+(fail) rejecting a pipeline approval requires confirmation and refreshes the terminated quest [121.44ms]
+
+ 0 pass
+ 19 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [459.00ms]
+
+Exit code: 1

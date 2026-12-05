@@ -1,0 +1,137 @@
+Isolated temporary directory: registered suite paths contain trivial fixtures except for the two quest-detail suites, which import the actual worktree tests.
+$ bun /Users/lap15223/.arise/worktrees/arise/arise_confirm-quest-rejection-83223e97/scripts/test-phases.ts --ci --coverage --coverage-reporter=lcov --reporter=junit --reporter-outfile=/dev/stdout
+bun test v1.4.4 (38afee6c8)
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="1" assertions="1" failures="0" skipped="0" time="0.085389">
+  <testsuite name="packages/core/src/jobs/bench.test.ts" file="packages/core/src/jobs/bench.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.003377" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000037" file="packages/core/src/jobs/bench.test.ts" line="1" assertions="1" />
+  </testsuite>
+</testsuites>
+bun test v1.4.4 (38afee6c8)
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="45" assertions="199" failures="0" skipped="0" time="3.665848">
+  <testsuite name="packages/adapters/src/runtime-opencode/server.test.ts" file="packages/adapters/src/runtime-opencode/server.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.002299" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000042" file="packages/adapters/src/runtime-opencode/server.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/adapters/src/script-runner.test.ts" file="packages/adapters/src/script-runner.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.001697" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000017" file="packages/adapters/src/script-runner.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/cli/src/json-cli.test.ts" file="packages/cli/src/json-cli.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.001828" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000015" file="packages/cli/src/json-cli.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/dashboard/src/pages/ConfigPage.test.tsx" file="packages/dashboard/src/pages/ConfigPage.test.tsx" tests="1" assertions="1" failures="0" skipped="0" time="0.001501" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000012" file="packages/dashboard/src/pages/ConfigPage.test.tsx" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/dashboard/src/pages/NewQuest.test.tsx" file="packages/dashboard/src/pages/NewQuest.test.tsx" tests="1" assertions="1" failures="0" skipped="0" time="0.001333" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000008" file="packages/dashboard/src/pages/NewQuest.test.tsx" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/dashboard/src/pages/QuestDetail.test.tsx" file="packages/dashboard/src/pages/QuestDetail.test.tsx" tests="18" assertions="149" failures="0" skipped="0" time="3.192286" hostname="[redacted]">
+    <testcase name="plan review precedes Approve and uses the existing decision API" classname="" time="0.132525" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="54" assertions="5" />
+    <testcase name="plan review precedes Reject and uses the existing decision API" classname="" time="0.128356" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="54" assertions="5" />
+    <testcase name="plan changes preserve a draft on failure and serialize all panel decisions" classname="" time="0.169194" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="76" assertions="14" />
+    <testcase name="Approve blocks a concurrent Stop quest across the toolbar and panel" classname="" time="0.150503" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="138" assertions="4" />
+    <testcase name="Reject quest blocks a concurrent Stop quest across the toolbar and panel" classname="" time="0.183311" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="138" assertions="4" />
+    <testcase name="Stop quest blocks a concurrent Approve across the toolbar and panel" classname="" time="0.151552" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="138" assertions="5" />
+    <testcase name="Approve blocks a concurrent Re-arise across the toolbar and panel" classname="" time="0.134027" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="138" assertions="5" />
+    <testcase name="Re-arise blocks a concurrent Approve across the toolbar and panel" classname="" time="0.124332" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="138" assertions="5" />
+    <testcase name="Approve blocks a concurrent Restart across the toolbar and panel" classname="" time="0.156083" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="138" assertions="5" />
+    <testcase name="Restart blocks a concurrent Approve across the toolbar and panel" classname="" time="0.156671" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="138" assertions="6" />
+    <testcase name="questions show all recommendations and route Approve and Reject through their existing endpoints" classname="" time="0.172452" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="186" assertions="9" />
+    <testcase name="individual and custom question answers survive a failed submission and can be resent" classname="" time="0.191143" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="216" assertions="3" />
+    <testcase name="freeform answers preserve their draft when approval fails and refresh the quest after saving" classname="" time="0.143631" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="238" assertions="8" />
+    <testcase name="quest drafts survive data refresh and failed submits without rebuilding large log history" classname="" time="0.208752" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="269" assertions="10" />
+    <testcase name="rejecting a pipeline approval requires confirmation and refreshes the terminated quest" classname="" time="0.257533" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="330" assertions="18" />
+    <testcase name="a needs-you status hint does not hide the first waiting approval behind PR facts" classname="" time="0.069123" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="381" assertions="6" />
+    <testcase name="pipeline approval shows only the current attempt, scrolls long content, and resets pending state on replacement" classname="" time="0.240175" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="404" assertions="23" />
+    <testcase name="PR approval uses quest facts and does not appear outside the existing approval lane" classname="" time="0.150068" file="packages/dashboard/src/pages/QuestDetail.test.tsx" line="461" assertions="14" />
+  </testsuite>
+  <testsuite name="packages/dashboard/src/pages/quest-detail-content.test.tsx" file="packages/dashboard/src/pages/quest-detail-content.test.tsx" tests="2" assertions="25" failures="0" skipped="0" time="0.262502" hostname="[redacted]">
+    <testcase name="quest links share repository context without offering an OpenChamber control for an existing session" classname="" time="0.114908" file="packages/dashboard/src/pages/quest-detail-content.test.tsx" line="13" assertions="15" />
+    <testcase name="running logs follow the current agent step rather than the persistent implementer conversation" classname="" time="0.093543" file="packages/dashboard/src/pages/quest-detail-content.test.tsx" line="57" assertions="10" />
+  </testsuite>
+  <testsuite name="packages/dashboard/src/pages/quest-repository.test.tsx" file="packages/dashboard/src/pages/quest-repository.test.tsx" tests="1" assertions="1" failures="0" skipped="0" time="0.004027" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000019" file="packages/dashboard/src/pages/quest-repository.test.tsx" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/dashboard/src/pages/quest-running.test.tsx" file="packages/dashboard/src/pages/quest-running.test.tsx" tests="1" assertions="1" failures="0" skipped="0" time="0.003311" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000016" file="packages/dashboard/src/pages/quest-running.test.tsx" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/app/quest-crash.test.ts" file="packages/server/src/app/quest-crash.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.003573" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000017" file="packages/server/src/app/quest-crash.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/boot/daemon.test.ts" file="packages/server/src/boot/daemon.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.004013" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000016" file="packages/server/src/boot/daemon.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/boot/registry-reload.test.ts" file="packages/server/src/boot/registry-reload.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.004559" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000019" file="packages/server/src/boot/registry-reload.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/packs/resolve.test.ts" file="packages/server/src/packs/resolve.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.005113" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000017" file="packages/server/src/packs/resolve.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/packs/tools.test.ts" file="packages/server/src/packs/tools.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.00387" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000014" file="packages/server/src/packs/tools.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/upgrade/backup.test.ts" file="packages/server/src/upgrade/backup.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.005679" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000022" file="packages/server/src/upgrade/backup.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/upgrade/native-mutex.test.ts" file="packages/server/src/upgrade/native-mutex.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.003881" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000021" file="packages/server/src/upgrade/native-mutex.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="packages/server/src/upgrade/worker-ports.test.ts" file="packages/server/src/upgrade/worker-ports.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.005757" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000017" file="packages/server/src/upgrade/worker-ports.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="scripts/install.test.ts" file="scripts/install.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.003649" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000019" file="scripts/install.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="scripts/local-linux-process.test.ts" file="scripts/local-linux-process.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.005067" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.00002" file="scripts/local-linux-process.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="scripts/upgrade-worker-ordering.test.ts" file="scripts/upgrade-worker-ordering.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.008177" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.00002" file="scripts/upgrade-worker-ordering.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/agent-binary.test.ts" file="tests/agent-binary.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.028699" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000025" file="tests/agent-binary.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/agent-config-input.test.ts" file="tests/agent-config-input.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.004845" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.00002" file="tests/agent-config-input.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/agent-nested-input.test.ts" file="tests/agent-nested-input.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.004318" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000018" file="tests/agent-nested-input.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/agent-onboarding-source.test.ts" file="tests/agent-onboarding-source.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.00508" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000037" file="tests/agent-onboarding-source.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/packs-research.test.ts" file="tests/packs-research.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.003184" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.00002" file="tests/packs-research.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/packs-support-triage.test.ts" file="tests/packs-support-triage.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.003446" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000016" file="tests/packs-support-triage.test.ts" line="1" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/packs-tooling.test.ts" file="tests/packs-tooling.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.002656" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000012" file="tests/packs-tooling.test.ts" line="1" assertions="1" />
+  </testsuite>
+</testsuites>
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="1" assertions="1" failures="0" skipped="0" time="0.093791">
+  <testsuite name="parallel-fixture.test.ts" file="parallel-fixture.test.ts" tests="1" assertions="1" failures="0" skipped="0" time="0.007195" hostname="[redacted]">
+    <testcase name="phase fixture" classname="" time="0.000068" file="parallel-fixture.test.ts" line="1" assertions="1" />
+  </testsuite>
+</testsuites>
+
+ 1 pass
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [85.00ms]
+
+ 45 pass
+ 0 fail
+ 199 expect() calls
+Ran 45 tests across 27 files. [3.67s]
+
+ 1 pass
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [93.00ms]
+
+Exit code: 0
+Verified actual rejection regression and both relocated tests passed; the subprocess phase LCOV includes DecisionPanel.tsx.

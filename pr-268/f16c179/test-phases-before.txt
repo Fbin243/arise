@@ -1,0 +1,30 @@
+$ bun test scripts/test-phases.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/test-phases.test.ts:
+47 |     for (const [phase, sources] of [[benchmark], subprocess, [regular]].entries()) {
+48 |       for (const source of sources) {
+49 |         expect(
+50 |           reports.flatMap((report, index) => (report.includes(source) ? [index] : [])),
+51 |           source,
+52 |         ).toEqual([phase]);
+               ^
+error: packages/dashboard/src/pages/QuestDetail-fixture.ts
+
+- [
+-   1,
+- ]
++ []
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_confirm-quest-rejection-83223e97/scripts/test-phases.test.ts:52:11)
+(fail) benchmark and subprocess suites stay out of the parallel phase and contribute coverage [360.52ms]
+
+ 0 pass
+ 1 fail
+ 8 expect() calls
+Ran 1 test across 1 file. [372.00ms]
+
+Exit code: 1
