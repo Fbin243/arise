@@ -1,0 +1,14 @@
+$ FIXTURE_MODULE=/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/onboarding-before.z6ANw4.fixture.ts bun -e const\ \{\ cliStatus,\ ready,\ startOnboarding,\ stopOnboarding\ \}\ =\ await\ import\(process.env.FIXTURE_MODULE\)\;\ const\ cli\ =\ \[process.execPath,\ \`\$\{process.cwd\(\)\}/packages/cli/src/main.ts\`\]\;\ const\ fixture\ =\ await\ startOnboarding\(cli\)\;\ try\ \{\ await\ ready\(fixture\)\;\ fixture.command\ =\ \[\"/bin/sh\",\ \"-c\",\ \"sleep\ 6\;\ exec\ \\\"\$@\\\"\",\ \"delayed-cli\",\ ...cli\]\;\ const\ result\ =\ await\ cliStatus\(fixture\)\;\ if\ \(result.body\?.data\?.ok\ !==\ true\)\ throw\ new\ Error\(\"CLI\ status\ did\ not\ report\ readiness\"\)\;\ console.log\(JSON.stringify\(result.body\)\)\;\ \}\ finally\ \{\ await\ stopOnboarding\(fixture\)\;\ \}
+168 |     stdout: "pipe",
+169 |     stderr: "pipe",
+170 |     timeout: 5000,
+171 |   });
+172 |   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+173 |   const body: unknown = JSON.parse(stdout);
+                                   ^
+SyntaxError: JSON Parse error: Unexpected EOF
+      at cliStatus (/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/onboarding-before.z6ANw4.fixture.ts:173:30)
+
+Bun v1.4.4 (macOS arm64)
+
+Exit status: 1
