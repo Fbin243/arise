@@ -1,0 +1,80 @@
+% NO_COLOR=1 bun test packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+111 | });
+112 | 
+113 | test("bare stop prints both usages without sending a request or turning on STOP", async () => {
+114 |   const before = calls.length;
+115 |   const result = await run(["stop"]);
+116 |   expect({ ...result, requests: calls.slice(before), stopped }).toEqual({
+                                                                      ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "exitCode": 1,
+-   "requests": [],
+-   "stderr": StringContaining "arise stop <id>",
+-   "stdout": "",
+-   "stopped": false,
++   "exitCode": 0,
++   "requests": [
++     {
++       "body": "",
++       "method": "POST",
++       "path": "/api/stop",
++     },
++   ],
++   "stderr": "",
++   "stdout": 
++ "ok
++ "
++ ,
++   "stopped": true,
+  }
+
+- Expected  - 5
++ Received  + 14
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_require-quest-id-to-stop-a06d8528/packages/cli/src/json-cli.test.ts:116:65)
+(fail) bare stop prints both usages without sending a request or turning on STOP [36.20ms]
+124 | });
+125 | 
+126 | test("bare stop reports INVALID_ARGUMENT in JSON without turning on STOP", async () => {
+127 |   const before = calls.length;
+128 |   const result = await run(["stop", "--json"]);
+129 |   expect({ exitCode: result.exitCode, error: JSON.parse(result.stdout).error, requests: calls.slice(before), stopped }).toEqual({
+                                                                                                                              ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "error": {
+-     "code": "INVALID_ARGUMENT",
+-     "message": StringContaining "arise stop <id>",
+-   },
+-   "exitCode": 1,
+-   "requests": [],
+-   "stopped": false,
++   "error": undefined,
++   "exitCode": 0,
++   "requests": [
++     {
++       "body": "",
++       "method": "POST",
++       "path": "/api/stop",
++     },
++   ],
++   "stopped": true,
+  }
+
+- Expected  - 7
++ Received  + 10
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_require-quest-id-to-stop-a06d8528/packages/cli/src/json-cli.test.ts:129:121)
+(fail) bare stop reports INVALID_ARGUMENT in JSON without turning on STOP [35.68ms]
+
+ 15 pass
+ 2 fail
+ 79 expect() calls
+Ran 17 tests across 1 file. [2.05s]
+exit: 1

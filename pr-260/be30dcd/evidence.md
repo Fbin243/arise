@@ -1,0 +1,4 @@
+- `bun test packages/cli/src/json-cli.test.ts`: baseline reproduced both bare-stop failures; fix passed 17/17. [Before](cli-regression-before.txt) · [After](cli-regression-after.txt)
+- `bun run check:fast` passed (263 tests); `bun run forbidden-paths` passed. [Fast checks](check-fast.txt) · [Tracked paths](forbidden-paths.txt)
+- Isolated preview `cli stop` and `api GET /api/status`: bare stop turned STOP on before the fix and exited 1 with STOP off after it. Quest stop preserved the reason; `--all` turned STOP on. [Before](stop-preview-before.txt) · [After](stop-preview-after.txt)
+- Dashboard after bare `stop`: 1440×900 [before](before-1440x900-bare-stop.png) / [after](after-1440x900-bare-stop.png); 390×844 [before](before-390x844-bare-stop.png) / [after](after-390x844-bare-stop.png).

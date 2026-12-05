@@ -1,0 +1,8 @@
+% NO_COLOR=1 bun test packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 17 pass
+ 0 fail
+ 80 expect() calls
+Ran 17 tests across 1 file. [2.10s]
+exit: 0
