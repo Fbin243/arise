@@ -45,6 +45,28 @@ describe("schedule parsing", () => {
     expect(bad.ok ? "" : bad.error).toContain("bad cron expression");
   });
 
+  it("rejects invalid timezones when parsing calendar schedules", () => {
+    expect(parseSchedule("daily at 09:00", "Invalid/Timezone")).toEqual({
+      ok: false,
+      error: 'invalid timezone "Invalid/Timezone"',
+    });
+    expect(parseSchedule("0 9 * * *", "Europe/NotACity")).toEqual({
+      ok: false,
+      error: 'invalid timezone "Europe/NotACity"',
+    });
+    expect(parseSchedule("0 9 * * *")).toEqual({ ok: true, schedule: { kind: "cron", expr: "0 9 * * *" } });
+  });
+
+  it("ignores timezone when parsing intervals, delays and one-shot timestamps", () => {
+    const timezone = "Invalid/Timezone";
+    expect(parseSchedule("every 2h", timezone)).toEqual({ ok: true, schedule: { kind: "every", ms: 7_200_000 } });
+    expect(parseSchedule("in 30m", timezone)).toEqual({ ok: true, schedule: { kind: "in", ms: 1_800_000 } });
+    expect(parseSchedule("once 2026-03-01T09:00:00Z", timezone)).toEqual({
+      ok: true,
+      schedule: { kind: "once", at: Date.UTC(2026, 2, 1, 9) },
+    });
+  });
+
   it("computes next runs", () => {
     const every = { kind: "every" as const, ms: 60_000 };
     expect(nextRun(every, T0)).toBe(T0 + 60_000);

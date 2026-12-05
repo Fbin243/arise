@@ -21,7 +21,18 @@ function errorOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+export function isValidTimezone(timezone: string): boolean {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: timezone });
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
 function parseCron(expr: string, timezone: string | undefined): ParsedSchedule {
+  if (timezone !== undefined && !isValidTimezone(timezone)) return { ok: false, error: `invalid timezone "${timezone}"` };
   try {
     new Cron(expr, { paused: true, ...(timezone === undefined ? {} : { timezone }) }).stop();
     return { ok: true, schedule: { kind: "cron", expr, ...(timezone === undefined ? {} : { timezone }) } };

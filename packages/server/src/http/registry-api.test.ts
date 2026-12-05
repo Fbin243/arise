@@ -1,72 +1,10 @@
-import { createEnv } from "../app/env.js";
 import { describe, expect, it } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { makeFakePorts, hmacHeader } from "@arise/core";
-import type { ProviderAuthPort as AccountsPort } from "@arise/sdk/ports";
-import { ActivityHub } from "../infra/activity.js";
-import { ChangeBroadcaster } from "../infra/cdc.js";
-import { QuestService } from "../app/quest-service.js";
-import { createApp } from "./app.js";
-import { FileLog } from "../infra/logger.js";
+import { hmacHeader } from "@arise/core";
 import { insideAriseTree } from "../app/registry-store.js";
 import { sourceRoot } from "../boot/assets.js";
-import { ModuleHost } from "../app/module-host.js";
-import { ApiAuth } from "./auth.js";
-import { createWebhookApp } from "./webhooks.js";
-
-const accounts: AccountsPort = {
-  models: () => Promise.resolve([]),
-  providers: () => Promise.resolve([]),
-  connectKey: () => Promise.resolve(),
-  startOauth: () => Promise.resolve({ attemptId: "", url: "", instructions: "", needsCode: false }),
-  oauthStatus: () => Promise.resolve({ status: "pending" }),
-  completeOauth: () => Promise.resolve(),
-};
-
-async function setup() {
-  const dir = mkdtempSync(join(tmpdir(), "arise-reg-api-"));
-  const home = join(dir, "home");
-  const repo = join(dir, "proj");
-  mkdirSync(join(repo, ".arise"), { recursive: true });
-  mkdirSync(home, { recursive: true });
-  writeFileSync(join(home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
-  writeFileSync(join(repo, ".arise", "config.yaml"), "configVersion: 1\n");
-  const fake = makeFakePorts();
-  const integrations = new ModuleHost({ env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
-  const engine = new QuestService({
-    dbPath: ":memory:",
-    ports: fake.ports,
-    stopFile: join(dir, "STOP"),
-    home,
-    modules: integrations,
-    env: createEnv(process.env),
-    runtimes: () => fake.runtimeRegistry,
-  });
-  const rt = engine.config.registerRepo(repo);
-  const log = new FileLog(join(home, "logs", "daemon.log"));
-  const app = createApp({
-    auth: new ApiAuth("test-api-token"),
-    engine,
-    accounts: accounts,
-    cdc: new ChangeBroadcaster(engine.store),
-    activity: new ActivityHub(),
-    allowedOrigins: [],
-    stopFile: join(dir, "STOP"),
-    integrations,
-    log,
-  });
-  const call = async (method: string, path: string, body?: unknown) => {
-    const res = await app.request(`/api${path}`, {
-      method,
-      headers: { authorization: "Bearer test-api-token", ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    return { status: res.status, data: (await res.json()) as Record<string, unknown> };
-  };
-  return { dir, home, repo, engine, rt, app: createWebhookApp(engine), call, log, fake };
-}
+import { setup } from "./__tests__/registry-fixture.js";
 
 function items(data: Record<string, unknown>): { id: string; source: string; enabled: boolean }[] {
   return data["items"] as { id: string; source: string; enabled: boolean }[];
@@ -245,6 +183,64 @@ describe("strict settings", () => {
 describe("cron api", () => {
   const JOB = "schedule: every 2h\nenabled: false\nthen:\n  uses: pipeline.start\n  with:\n    pipeline: shell-only\n    repo: proj\n";
   const PIPE = "steps:\n  - id: a\n    uses: channel.send\n    with:\n      message: hi\n";
+  const dailySchedule = "daily at 09:00";
+  const dailyYaml = (timezone: string) =>
+    `schedule: ${dailySchedule}\ntimezone: ${timezone}\nthen: { uses: script, with: { run: a.sh } }\n`;
+  const daily = Bun.YAML.parse(dailyYaml("UTC"));
+
+  it.each([{ value: Bun.YAML.parse(dailyYaml("Invalid/Timezone")) }, { raw: dailyYaml("Europe/NotACity") }])(
+    "rejects invalid cron timezone saves without changing disk or the active job (%j)",
+    async (body) => {
+      const ctx = await setup();
+      expect((await ctx.call("PUT", "/cron/daily?scope=user", { value: daily })).status).toBe(200);
+      const file = join(ctx.home, "cron", "daily.yaml");
+      const before = readFileSync(file, "utf8");
+      const modified = statSync(file).mtimeMs;
+      for (const id of ["new-job", "daily"]) {
+        const rejected = await ctx.call("PUT", `/cron/${id}?scope=user`, body);
+        expect(rejected).toMatchObject({ status: 422, data: { error: "schema validation failed" } });
+        expect(rejected.data["problems"]).toEqual([expect.stringContaining("timezone expected a valid timezone")]);
+
+        const list = await ctx.call("GET", "/cron");
+        expect(list).toMatchObject({
+          status: 200,
+          data: { items: [{ id: "daily", schedule: dailySchedule, timezone: "UTC" }] },
+        });
+        const [job] = list.data["items"] as { upcoming: number[] }[];
+        expect(job?.upcoming.map((run) => new Date(run).toISOString().slice(11))).toEqual(Array(3).fill("09:00:00.000Z"));
+      }
+      expect(existsSync(join(ctx.home, "cron", "new-job.yaml"))).toBe(false);
+      expect((await ctx.call("GET", "/cron/new-job")).status).toBe(404);
+      expect(readFileSync(file, "utf8")).toBe(before);
+      expect(statSync(file).mtimeMs).toBe(modified);
+      expect(await ctx.call("GET", "/cron/daily")).toMatchObject({ status: 200, data: { value: daily } });
+    },
+  );
+
+  it("skips a cron file with an invalid timezone on load and exposes its raw configuration for repair", async () => {
+    const raw = dailyYaml("Europe/NotACity");
+    const ctx = await setup({ daily: dailyYaml("UTC"), malformed: raw, removable: raw });
+    const list = await ctx.call("GET", "/cron");
+    expect(list).toMatchObject({ status: 200, data: { items: [{ id: "daily", timezone: "UTC" }] } });
+    const file = join(ctx.home, "cron", "malformed.yaml");
+    const detail = await ctx.call("GET", "/cron/malformed");
+    expect(detail).toMatchObject({
+      status: 200,
+      data: {
+        doc: { timezone: "Europe/NotACity" },
+        files: { [file]: raw },
+        problems: [expect.stringContaining("timezone expected a valid timezone")],
+      },
+    });
+    expect((await ctx.call("PUT", "/cron/malformed?scope=user", { raw: dailyYaml("Europe/Paris") })).status).toBe(200);
+    expect(
+      items((await ctx.call("GET", "/cron")).data)
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(["daily", "malformed"]);
+    expect((await ctx.call("DELETE", "/cron/removable?scope=user")).status).toBe(200);
+    expect(existsSync(join(ctx.home, "cron", "removable.yaml"))).toBe(false);
+  });
 
   async function withJob() {
     const ctx = await setup();
