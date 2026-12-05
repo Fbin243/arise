@@ -1,0 +1,43 @@
+Arise v1.4.13 — repeated approval on an existing quest
+
+$ bin/lab-api POST /api/requests --data '{"source":"qa","pipeline":"lab-approval","text":"Approval replay evidence 1"}' -w '\nHTTP %{http_code}\n'
+exit=0
+{"id":"d9dadcea-4369-49aa-8a89-3a266dc2c9ee","pipeline":"lab-approval","route":{"by":"explicit","rule":"lab-approval"}}
+HTTP 201
+$ bin/lab-api GET /api/quests/d9dadcea-4369-49aa-8a89-3a266dc2c9ee -w '\nHTTP %{http_code}\n'
+exit=0
+{"id":"d9dadcea-4369-49aa-8a89-3a266dc2c9ee","status":"awaiting_approval","approved":null}
+HTTP 200
+$ bin/lab-api POST /api/quests/d9dadcea-4369-49aa-8a89-3a266dc2c9ee/decide --data '{"choice":"approve"}' -w '\nHTTP %{http_code}\n'
+{"ok":true}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/quests/d9dadcea-4369-49aa-8a89-3a266dc2c9ee -w '\nHTTP %{http_code}\n'
+exit=0
+{"id":"d9dadcea-4369-49aa-8a89-3a266dc2c9ee","status":"done","approved":true}
+HTTP 200
+$ bin/lab-api POST /api/quests/d9dadcea-4369-49aa-8a89-3a266dc2c9ee/decide --data '{"choice":"approve"}' -w '\nHTTP %{http_code}\n'
+{"error":"nothing is waiting for that"}
+HTTP 500
+exit=0
+
+$ bin/lab-api POST /api/requests --data '{"source":"qa","pipeline":"lab-approval","text":"Approval replay evidence 2"}' -w '\nHTTP %{http_code}\n'
+exit=0
+{"id":"96e46595-49dd-4c4c-be01-ff1db1d993e5","pipeline":"lab-approval","route":{"by":"explicit","rule":"lab-approval"}}
+HTTP 201
+$ bin/lab-api GET /api/quests/96e46595-49dd-4c4c-be01-ff1db1d993e5 -w '\nHTTP %{http_code}\n'
+exit=0
+{"id":"96e46595-49dd-4c4c-be01-ff1db1d993e5","status":"awaiting_approval","approved":null}
+HTTP 200
+$ bin/lab-api POST /api/quests/96e46595-49dd-4c4c-be01-ff1db1d993e5/decide --data '{"choice":"approve"}' -w '\nHTTP %{http_code}\n'
+{"ok":true}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/quests/96e46595-49dd-4c4c-be01-ff1db1d993e5 -w '\nHTTP %{http_code}\n'
+exit=0
+{"id":"96e46595-49dd-4c4c-be01-ff1db1d993e5","status":"done","approved":true}
+HTTP 200
+$ bin/lab-api POST /api/quests/96e46595-49dd-4c4c-be01-ff1db1d993e5/decide --data '{"choice":"approve"}' -w '\nHTTP %{http_code}\n'
+{"error":"nothing is waiting for that"}
+HTTP 500
+exit=0
