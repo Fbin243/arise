@@ -4,6 +4,50 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-06
+
+### Summary
+
+The dashboard can open quests directly from Cron watch instances, and pack tests can verify what happens before and after approval. The daemon now returns clearer errors for unknown API routes and missing repository paths.
+
+### Highlights
+
+- **Fixed:** Unknown GET routes under /api/ return a JSON 404 instead of a successful dashboard response, so clients can detect invalid endpoints.
+- **Added:** Pack tests can check quest state and service requests between actions, so authors can verify that work waits for approval and resumes after it.
+- **Fixed:** Open a quest by clicking its title on a Cron watch instance. If the title is unavailable, the watch still shows the quest ID as plain text.
+- **Fixed:** Repository registration now rejects paths that do not exist, giving API and CLI users an immediate error instead of accepting an unusable path.
+
+### Upgrade notes
+
+- Clients that relied on HTTP 200 for unknown GET routes under /api/ must handle JSON 404 responses; repository registration now requires an existing path and returns HTTP 400 if it is missing.
+- Pack checkpoint request counts are cumulative from the start of the scenario, and prompt and load-problem checks still belong in the final expectations.
+- Broader compatibility and migration impact are not established.
+
+### References
+
+[Full changes](https://github.com/Fbin243/arise/compare/v1.4.48...06fa82c84da17c3d674fe4d2ca6a7094d4658894)
+
+#### Commits
+
+- [5a7a6a6](https://github.com/Fbin243/arise/commit/5a7a6a63aea4b0ab3d7d173c938905ee57b0db94) #231 \[Daemon\] Unknown API GET paths return the dashboard as HTTP 200 (#306)
+- [520cb7d](https://github.com/Fbin243/arise/commit/520cb7de329cfe7ce86497e62ab2ac01ce82fdbe) feat(packs): add scenario checkpoints (#337)
+- [3ef69d7](https://github.com/Fbin243/arise/commit/3ef69d72c20216f7d66a20f6c69a0ceae7b43b0d) fix(dashboard): link Cron watches to their quests (#344)
+- [06fa82c](https://github.com/Fbin243/arise/commit/06fa82c84da17c3d674fe4d2ca6a7094d4658894) fix(server): reject missing repository paths at registration (#310)
+
+#### Issues
+
+- [#231](https://github.com/Fbin243/arise/issues/231) \[Daemon\] Unknown API GET paths return the dashboard as HTTP 200
+- [#235](https://github.com/Fbin243/arise/issues/235) \[Daemon\] Repository registration accepts nonexistent paths
+- [#329](https://github.com/Fbin243/arise/issues/329) \[CLI\] Verify approval boundaries in pack tests
+- [#330](https://github.com/Fbin243/arise/issues/330) \[Dashboard\] Open a quest from its watch instance
+
+#### Pull requests
+
+- [#306](https://github.com/Fbin243/arise/pull/306) #231 \[Daemon\] Unknown API GET paths return the dashboard as HTTP 200
+- [#310](https://github.com/Fbin243/arise/pull/310) #235 \[Daemon\] Repository registration accepts nonexistent paths
+- [#337](https://github.com/Fbin243/arise/pull/337) #329 \[CLI\] Verify approval boundaries in pack tests
+- [#344](https://github.com/Fbin243/arise/pull/344) #330 \[Dashboard\] Open a quest from its watch instance
+
 ## [1.4.48] - 2026-12-05
 
 ### Changed
