@@ -1,0 +1,4 @@
+- Baseline Chromium: original regressions reproduced on `origin/main` (`doctor-before.txt`); Doctor-first reconnect failed before the review fix (`doctor-response-order-before.txt`).
+- `bun run build` and `bun run --cwd packages/dashboard test:browser`: build succeeded, 20 Chromium tests passed (`doctor-chromium.txt`).
+- Focused `bun test`: 56 passed (`doctor-components.txt`). `bun run check:fast`: 263 passed; `bun run forbidden-paths`: passed (`doctor-fast.txt`).
+- Chrome isolated preview at 1440×900 and 1024×700: before/after `*-offline-doctor.png` and `*-doctor-first.png`; Doctor-first recovery uses one request after the fix (`doctor-preview.txt`).
