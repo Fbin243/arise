@@ -10,6 +10,7 @@ import { Reveal } from "./Reveal";
 import { Pager, usePaging } from "./Pager";
 import { useToast } from "./Toast";
 import { timeAgo } from "../lanes";
+import { buildHash } from "../router";
 import { healthLook } from "../watch-health";
 import { formatSchedule } from "../time";
 import { ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
@@ -28,8 +29,18 @@ function left(w: WatchInstanceView, now: number): string {
   return `${String(minutes)}m left`;
 }
 
-function bound(w: WatchInstanceView): string {
-  if (w.questId !== null) return `quest ${w.questId}${w.questTitle === null ? "" : ` · ${w.questTitle}`}`;
+function binding(w: WatchInstanceView) {
+  if (w.questId !== null && w.questTitle !== null) {
+    return (
+      <a
+        className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        href={buildHash("quests", w.questId)}
+      >
+        {`quest ${w.questId} · ${w.questTitle}`}
+      </a>
+    );
+  }
+  if (w.questId !== null) return `quest ${w.questId}`;
   if (w.sessionId !== null) return `session ${w.sessionId}`;
   return "not bound";
 }
@@ -126,8 +137,8 @@ function InstanceCard({ w, find }: { w: WatchInstanceView; find: Record<string, 
         </span>
       </div>
       <p className="font-mono text-sm text-muted">{params === "" ? "no parameters" : params}</p>
-      <p className="font-mono text-xs text-muted">
-        every {every(w.everyMs)} · {left(w, now)} · {bound(w)}
+      <p className="font-mono text-xs text-muted wrap-anywhere">
+        every {every(w.everyMs)} · {left(w, now)} · {binding(w)}
       </p>
       <p className="font-mono text-xs text-dim">
         {w.runs} runs · last {w.lastRun === null ? "never" : `${w.lastRun.status} ${timeAgo(w.lastRun.startedAt, now)}`}
