@@ -1,0 +1,34 @@
+Arise v1.4.13 — show quest prefix in text and JSON modes
+Output excerpted to the status line or selected JSON fields.
+
+$ bin/arise-lab show 3295aabb
+exit=0
+3295aabb  Quest done      done               $0.00  Lab lab-ok #1 [no repo]
+
+$ bin/arise-lab show 3295aabb --json
+exit=1
+{"error":{"code":"http_error","httpStatus":404,"message":"not found","problems":[]}}
+
+$ bin/arise-lab quest resolve 3295aabb --json
+exit=0
+{"data":{"id":"3295aabb-41e6-4366-8cc0-6fdc3eb06267"}}
+
+$ bin/arise-lab show 3295aabb-41e6-4366-8cc0-6fdc3eb06267 --json
+exit=0
+{"id":"3295aabb-41e6-4366-8cc0-6fdc3eb06267","status":"done","title":"Lab lab-ok #1"}
+
+$ bin/arise-lab show 00ab0e3b
+exit=0
+00ab0e3b  Penalty zone    needs_input        $0.00  Lab lab-fail #2 [no repo] (build fail: build failed: lab-core/src/main.ts:42 expected ';')
+
+$ bin/arise-lab show 00ab0e3b --json
+exit=1
+{"error":{"code":"http_error","httpStatus":404,"message":"not found","problems":[]}}
+
+$ bin/arise-lab quest resolve 00ab0e3b --json
+exit=0
+{"data":{"id":"00ab0e3b-0388-4b06-bd29-901121fcf66e"}}
+
+$ bin/arise-lab show 00ab0e3b-0388-4b06-bd29-901121fcf66e --json
+exit=0
+{"id":"00ab0e3b-0388-4b06-bd29-901121fcf66e","status":"needs_input","title":"Lab lab-fail #2"}
