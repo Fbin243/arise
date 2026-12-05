@@ -1,6 +1,6 @@
 {
   "name": "@arise/builtins",
-  "version": "1.4.26",
+  "version": "1.4.33",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

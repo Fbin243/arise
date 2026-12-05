@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.33] - 2026-12-05
+
 ### Changed
 
 - Release artifact transfers retry once with a ten-minute limit per attempt and avoid recompressing already-compressed archives; persistent failures still block publication.
