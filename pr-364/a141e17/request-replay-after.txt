@@ -1,0 +1,9 @@
+$ bun test ./packages/server/src/app/requests.test.ts ./packages/core/src/routing/request.test.ts ./packages/core/src/routing/resolve.test.ts ./packages/core/src/bus.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 59 pass
+ 0 fail
+ 237 expect() calls
+Ran 59 tests across 4 files. [2.53s]
+
+Exit code: 0
