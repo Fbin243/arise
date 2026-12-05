@@ -1,0 +1,38 @@
+Arise v1.4.47. Run from lab root. Output projected to config diagnostics and effective limit.
+source/docs/api.md:276: `{ value }` replaces general settings in the selected file, preserving existing `packs`. Alternatively, `{ raw }` validates and replaces the complete YAML file while retaining its formatting.
+$ printf %s 'limits: [
+' > home/workspace/.arise/config.yaml
+exit 0
+$ bin/lab-api GET '/api/config?scope=project&repo=workspace' -w '
+%{http_code}'
+exit 0 HTTP 200 {"raw": "limits: [\n", "problems": ["Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nlimits: [\n\n^\n"], "effectiveMaxConcurrent": 4}
+$ bin/lab-api PUT '/api/config?scope=project&repo=workspace' -w '
+%{http_code}' -d '{"value": {"limits": {"maxConcurrent": 4}}}'
+exit 0 HTTP 500 {"error": "Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nlimits: [\n\n^\n", "effectiveMaxConcurrent": null}
+$ bin/lab-api GET '/api/config?scope=project&repo=workspace' -w '
+%{http_code}'
+exit 0 HTTP 200 {"raw": "limits: [\n", "problems": ["Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nlimits: [\n\n^\n"], "effectiveMaxConcurrent": 4}
+$ bin/lab-api PUT '/api/config?scope=project&repo=workspace' -w '
+%{http_code}' -d '{"raw": "limits: {maxConcurrent: 4}\n"}'
+exit 0 HTTP 200 {"raw": "limits: {maxConcurrent: 4}\n", "problems": [], "effectiveMaxConcurrent": 4}
+$ bin/lab-api GET '/api/config?scope=project&repo=workspace' -w '
+%{http_code}'
+exit 0 HTTP 200 {"raw": "limits: {maxConcurrent: 4}\n", "problems": [], "effectiveMaxConcurrent": 4}
+$ printf %s 'notify: {locale: [
+' > home/workspace/.arise/config.yaml
+exit 0
+$ bin/lab-api GET '/api/config?scope=project&repo=workspace' -w '
+%{http_code}'
+exit 0 HTTP 200 {"raw": "notify: {locale: [\n", "problems": ["Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nnotify: {locale: [\n\n^\n"], "effectiveMaxConcurrent": 4}
+$ bin/lab-api PUT '/api/config?scope=project&repo=workspace' -w '
+%{http_code}' -d '{"value": {"limits": {"maxConcurrent": 4}}}'
+exit 0 HTTP 500 {"error": "Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nnotify: {locale: [\n\n^\n", "effectiveMaxConcurrent": null}
+$ bin/lab-api GET '/api/config?scope=project&repo=workspace' -w '
+%{http_code}'
+exit 0 HTTP 200 {"raw": "notify: {locale: [\n", "problems": ["Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nnotify: {locale: [\n\n^\n"], "effectiveMaxConcurrent": 4}
+$ bin/lab-api PUT '/api/config?scope=project&repo=workspace' -w '
+%{http_code}' -d '{"raw": "limits: {maxConcurrent: 4}\n"}'
+exit 0 HTTP 200 {"raw": "limits: {maxConcurrent: 4}\n", "problems": [], "effectiveMaxConcurrent": 4}
+$ bin/lab-api GET '/api/config?scope=project&repo=workspace' -w '
+%{http_code}'
+exit 0 HTTP 200 {"raw": "limits: {maxConcurrent: 4}\n", "problems": [], "effectiveMaxConcurrent": 4}
