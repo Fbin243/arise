@@ -1,0 +1,18 @@
+$ bun test packages/dashboard/src/upgrade-ui.test.ts packages/server/src/http/server.test.ts packages/server/src/http/static.test.ts packages/server/src/http/auth.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 90 pass
+ 0 fail
+ 344 expect() calls
+Ran 90 tests across 4 files. [14.43s]
+
+Exit code: 0
+$ bun test packages/dashboard/src/upgrade-ui.test.ts --rerun-each 10
+bun test v1.4.4 (38afee6c8)
+
+ 250 pass
+ 0 fail
+ 1150 expect() calls
+Ran 250 tests across 1 file. [44.63s]
+
+Exit code: 0

@@ -1,0 +1,9 @@
+$ bun test packages/server/src/http/server.test.ts packages/server/src/http/static.test.ts packages/server/src/http/auth.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 65 pass
+ 0 fail
+ 229 expect() calls
+Ran 65 tests across 3 files. [1384.00ms]
+
+Exit code: 0
