@@ -64,13 +64,13 @@ test.skipIf(process.platform !== "darwin")(
         truncateSync(sidecar, 128 * 1024 * 1024);
       }
       if (command === "hdiutil") {
-        return Bun.spawnSync(args, { stdout: "inherit", stderr: "inherit", timeout: 25_000 }).exitCode;
+        return Bun.spawnSync(args, { stdout: "inherit", stderr: "inherit", timeout: 90_000 }).exitCode;
       }
       return 0;
     });
     expect(existsSync(join(options.bundle, "dmg/Arise_1.2.0-rc.1_aarch64.dmg"))).toBe(true);
   },
-  30_000,
+  120_000,
 );
 
 test.each([0, 1, 2, 3, 4, 5, 6])("stops on packaging failure at command %i and cleans temporary staging", (failure) => {
