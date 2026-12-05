@@ -1,0 +1,11 @@
+Arise v1.4.47, Dashboard #/config, lab-repo (Project scope).
+1440x900: edit the draft to `# QA offline capture` and `limits: {maxConcurrent: 17}`. Set Chrome DevTools network emulation to Offline; click Save once.
+After 2302 ms: navigator.onLine=false, Save and Validate disabled, YAML contentEditable=false, and no cancel or queued/offline save action in the editor.
+$ bin/lab-api GET '/api/config?scope=project&repo=lab-repo' | jq -c '{raw,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA screenshot conflict, desktop\nlimits: {maxConcurrent: 16}\n","max":16}
+exit=0
+Captured same pending state at 1024x700. Switch Chrome back online without another Save click.
+$ bin/lab-api GET '/api/config?scope=project&repo=lab-repo' | jq -c '{raw,max:.effective.limits.maxConcurrent}'
+{"raw":"# QA offline capture\nlimits: {maxConcurrent: 17}\n","max":17}
+exit=0
+Earlier independent trials used drafts maxConcurrent=5 and 6, including at 390x844; the editor locked while offline and submitted on reconnect in both trials.
