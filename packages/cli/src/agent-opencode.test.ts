@@ -88,18 +88,12 @@ describe("explicit OpenCode connection adapter", () => {
   });
 
   test("rejects source, outside-scope, relative, traversal, unsupported, missing and linked paths", async () => {
-    for (const configPath of [
-      join(options.roots.source, "a.json"),
-      join(root, "a.json"),
-      "relative.json",
-      `${options.roots.user}/../a.json`,
-    ]) {
+    const sourceConfig = join(root, "source", "client.json");
+    for (const configPath of [sourceConfig, join(root, "a.json"), "relative.json", `${options.roots.user}/../a.json`]) {
       await expect(connectOpenCode(options, { ...selection, configPath })).rejects.toThrow();
     }
     const sourceOptions = { ...options, roots: { ...options.roots, user: root } };
-    await expect(connectOpenCode(sourceOptions, { ...selection, configPath: join(options.roots.source, "client.json") })).rejects.toThrow(
-      "Source-tree",
-    );
+    await expect(connectOpenCode(sourceOptions, { ...selection, configPath: sourceConfig })).rejects.toThrow("Source-tree");
     await expect(connectOpenCode(options, { ...selection, configPath: join(options.roots.user, "a.toml") })).rejects.toThrow("JSON");
     await expect(connectOpenCode(options, { ...selection, configPath: join(options.roots.user, "missing.json") })).rejects.toThrow();
     const linked = join(options.roots.user, "linked.json");
@@ -127,6 +121,21 @@ describe("explicit OpenCode connection adapter", () => {
     expect(result.supportedAdapter).toBe(true);
     expect("configPath" in result && result.configPath).toBe(configPath);
     expect(openCodeConfigEvidence.location).toContain("no discovery");
+  });
+
+  test.each([undefined, "{invalid"])("accepts a CLI-shaped project without Arise package metadata (%s)", async (metadata) => {
+    const project = options.roots.project;
+    const cli = join(project, "packages/cli/src");
+    await mkdir(cli, { recursive: true });
+    await writeFile(join(cli, "main.ts"), "export {};\n");
+    if (metadata !== undefined) await writeFile(join(project, "package.json"), metadata);
+    const configPath = join(project, "chosen.json");
+    await writeFile(configPath, "{}");
+    const result = await connectOpenCode(
+      { ...options, roots: { ...options.roots, source: undefined } },
+      { ...selection, configPath, scope: "project" },
+    );
+    expect(result).toMatchObject({ configPath, changed: true });
   });
 
   test.each([
