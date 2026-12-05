@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { makeFakePorts } from "@arise/core";
 import { createEnv, QuestService } from "@arise/server";
 import type { ProviderAuthPort } from "@arise/sdk/ports";
@@ -27,6 +28,7 @@ import { createWebhookApp } from "../packages/server/src/http/webhooks.js";
 import { ActivityHub } from "../packages/server/src/infra/activity.js";
 import { ChangeBroadcaster } from "../packages/server/src/infra/cdc.js";
 
+const token = "fixture-only";
 const accounts: ProviderAuthPort = {
   models: async () => [],
   providers: async () => [],
@@ -52,14 +54,14 @@ function fixture() {
   });
   const app = createApp({
     engine,
-    auth: new ApiAuth("fixture-only"),
+    auth: new ApiAuth(token),
     accounts,
     cdc: new ChangeBroadcaster(engine.store),
     activity: new ActivityHub(),
     allowedOrigins: [],
     stopFile: engine.stopFile,
   });
-  return { dir, engine, app, webhook: createWebhookApp(engine) };
+  return { dir, home, engine, app, webhook: createWebhookApp(engine) };
 }
 
 function routeKeys(routes: { method: string; path: string }[]): string[] {
@@ -141,6 +143,68 @@ describe("agent surface foundation", () => {
       `/api/packs/${encodeURIComponent(pack.param.owner)}/${encodeURIComponent(pack.param.name)}`,
     ]);
     expect(new URL(urls[1] ?? "").searchParams.get("repo")).toBe("fixture repo");
+  });
+
+  test("registry get selects the project or user pipeline through the real HTTP app", async () => {
+    const ctx = fixture();
+    const queries: Record<string, string>[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        queries.push(Object.fromEntries(new URL(request.url).searchParams));
+        return ctx.app.fetch(request);
+      },
+    });
+    try {
+      const path = join(ctx.dir, "project");
+      mkdirSync(path);
+      const { id: repo } = ctx.engine.config.registerRepo(path);
+      const id = "scope-fixture";
+      const cli = fileURLToPath(new URL("../packages/cli/src/main.ts", import.meta.url));
+      for (const scope of ["user", "project"] as const) {
+        const query = new URLSearchParams(scope === "project" ? { scope, repo } : { scope });
+        const value = { steps: [{ id: "record", uses: "facts.set", with: { values: { scope } } }] };
+        const saved = await ctx.app.request(`/api/pipelines/${id}?${query}`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: JSON.stringify({ value }),
+        });
+        expect(await saved.json()).toMatchObject({ ok: true });
+        expect(saved.status).toBe(200);
+      }
+      for (const [scope, query, flags] of [
+        ["project", { repo }, ["--scope=project", `--repo=${repo}`]],
+        ["user", {}, ["--scope=user"]],
+      ] as const) {
+        const child = Bun.spawn([process.execPath, cli, "registry", "get", "pipelines", id, ...flags, "--json"], {
+          env: {
+            HOME: ctx.dir,
+            ARISE_HOME: ctx.home,
+            ARISE_API_URL: server.url.origin,
+            ARISE_API_TOKEN: token,
+            ARISE_TUNNEL: "none",
+            PATH: "",
+          },
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        const [stdout, stderr, exitCode] = await Promise.all([
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+          child.exited,
+        ]);
+        expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
+        expect(JSON.parse(stdout)).toMatchObject({
+          data: { id, source: scope, doc: { steps: [{ id: "record", uses: "facts.set", with: { values: { scope } } }] } },
+        });
+        expect(queries.splice(0)).toEqual([query]);
+      }
+    } finally {
+      server.stop(true);
+      ctx.engine.close();
+      rmSync(ctx.dir, { recursive: true, force: true });
+    }
   });
 
   test("publishes reviewed risk semantics rather than classifying by HTTP verb", () => {
