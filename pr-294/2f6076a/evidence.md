@@ -1,0 +1,4 @@
+- Before: `bun test packages/server/src/app/requests.test.ts` — 36 passed; both new HTTP regressions reproduced `500` (`http-before.txt`).
+- After: `bun test` on the request, registry API, quest start, and resume test files — 79 passed, including exact `404` responses and no side effects (`http-after.txt`).
+- `bun run check:fast` — lint, formatting, typecheck, and all 263 smoke tests passed (`check-fast.txt`).
+- `bun run forbidden-paths` — passed (`forbidden-paths.txt`).

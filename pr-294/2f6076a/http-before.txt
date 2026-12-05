@@ -1,0 +1,51 @@
+$ bun test packages/server/src/app/requests.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/app/requests.test.ts:
+236 | 
+237 |   it.each(["/api/requests", "/api/routes/test"])("returns 404 for an unknown managed repo on %s without side effects", async (path) => {
+238 |     const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+239 |     const repos = s.engine.store.repos.all();
+240 |     const response = await postJson(s, path, { text: "hi", source: "http", pipeline: "chat", repo: "qa-does-not-exist" });
+241 |     expect({ status: response.status, body: await response.json() }).toEqual({
+                                                                           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+    },
+-   "status": 404,
++   "status": 500,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_unknown-repo-error-eee14a74/packages/server/src/app/requests.test.ts:241:70)
+(fail) request ingress over http > returns 404 for an unknown managed repo on /api/requests without side effects [23.12ms]
+236 | 
+237 |   it.each(["/api/requests", "/api/routes/test"])("returns 404 for an unknown managed repo on %s without side effects", async (path) => {
+238 |     const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+239 |     const repos = s.engine.store.repos.all();
+240 |     const response = await postJson(s, path, { text: "hi", source: "http", pipeline: "chat", repo: "qa-does-not-exist" });
+241 |     expect({ status: response.status, body: await response.json() }).toEqual({
+                                                                           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+    },
+-   "status": 404,
++   "status": 500,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_unknown-repo-error-eee14a74/packages/server/src/app/requests.test.ts:241:70)
+(fail) request ingress over http > returns 404 for an unknown managed repo on /api/routes/test without side effects [21.21ms]
+
+ 36 pass
+ 2 fail
+ 122 expect() calls
+Ran 38 tests across 1 file. [2.75s]
+
+Exit code: 1
