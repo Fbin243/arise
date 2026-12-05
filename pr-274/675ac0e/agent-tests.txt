@@ -1,0 +1,9 @@
+$ bun test ./packages/cli/src/main.test.ts ./tests/agent-binary.test.ts ./packages/cli/src/agent-command.test.ts ./packages/cli/src/agent-opencode.test.ts ./packages/cli/src/agent-opencode-json.test.ts ./tests/agent-distribution.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 69 pass
+ 0 fail
+ 339 expect() calls
+Ran 69 tests across 6 files. [15.97s]
+
+exit 0

@@ -1,0 +1,4 @@
+- `bun test` (compiled binary and CLI): 69 passed. [Tests](agent-tests.txt) · [CLI before](offline-agent-before.txt) · [CLI after](offline-agent-after.txt)
+- `bun test` (verifier selection): 27 passed, exit 0. [Exit-code regression before](verify-exit-before.txt) · [After](verify-exit-after.txt)
+- `bun run test:native`: 50 passed. [Transcript](native-tests.txt)
+- `bun run check:fast` and `bun run forbidden-paths`: 263 smoke tests, static checks, and tracked paths passed. [Fast](check-fast.txt) · [Paths](forbidden-paths.txt)

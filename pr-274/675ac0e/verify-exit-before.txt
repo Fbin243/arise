@@ -1,0 +1,25 @@
+$ bun test ./packages/cli/src/main.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/main.test.ts:
+62 |     stopQuest.mockRestore();
+63 |     questIdentity.mockRestore();
+64 |     error.mockRestore();
+65 |     log.mockRestore();
+66 |   }
+67 |   expect(process.exitCode).toBe(exitCode ?? 0);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-offline-agent-paths-1694ef25/packages/cli/src/main.test.ts:67:28)
+(fail) dispatches stop only when a quest ID or --all is supplied [2.34ms]
+
+ 3 pass
+ 1 fail
+ 21 expect() calls
+Ran 4 tests across 1 file. [75.00ms]
+
+exit 1
