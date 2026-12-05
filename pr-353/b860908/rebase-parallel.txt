@@ -1,0 +1,8 @@
+$ bun test --parallel=4 --timeout 60000 --coverage --coverage-reporter=lcov --coverage-dir .arise-evidence/rebase-coverage-parallel ./tests/agent-upgrade.test.ts ./tests/agent-routing-semantics.test.ts ./tests/agent-cli-parity.test.ts ./packages/server/src/http/worktree-switch.test.ts ./packages/server/src/http/server.test.ts ./packages/builtins/src/git/switch.test.ts
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 120 pass
+ 0 fail
+ 434 expect() calls
+Ran 120 tests across 6 files. [10.15s]
+exit: 0

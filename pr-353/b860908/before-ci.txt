@@ -1,0 +1,21 @@
+$ gh run view 47565835699 --repo Fbin243/arise --log-failed
+[Excerpt: failures and coverage result from both affected phases]
+check	Run bun run test:coverage	2026-12-05T20:40:09.7396350Z SyntaxError: JSON Parse error: Unexpected EOF
+check	Run bun run test:coverage	2026-12-05T20:40:09.7432220Z (fail) host binary embeds MCP and skills and completes onboarding without Bun or a source working directory [57453.34ms]
+check	Run bun run test:coverage	2026-12-05T20:42:25.8565180Z (fail) host binary embeds MCP and skills and completes onboarding without Bun or a source working directory [57453.34ms]
+check	Run bun run test:coverage	2026-12-05T20:42:25.8792460Z  1 fail
+check	Run bun run test:coverage	2026-12-05T20:46:50.8375720Z killed 2 dangling processes
+check	Run bun run test:coverage	2026-12-05T20:46:50.8401350Z (fail) all nine native registries persist valid documents and roll back invalid replacement through authorized MCP [60002.08ms]
+check	Run bun run test:coverage	2026-12-05T20:46:50.8402290Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T20:47:11.5024370Z Expected: 0
+check	Run bun run test:coverage	2026-12-05T20:47:11.5024760Z Received: 143
+check	Run bun run test:coverage	2026-12-05T20:47:11.5030090Z ##[error]Expected: 0
+check	Run bun run test:coverage	Received: 143
+check	Run bun run test:coverage	2026-12-05T20:47:18.7979600Z (fail) all nine native registries persist valid documents and roll back invalid replacement through authorized MCP [60002.08ms]
+check	Run bun run test:coverage	2026-12-05T20:47:18.7980590Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T20:47:18.7983340Z  4189 pass
+check	Run bun run test:coverage	2026-12-05T20:47:18.7983780Z  1 fail
+check	Run bun run test:coverage	2026-12-05T20:47:18.7988210Z  1 error
+check	Run bun run test:coverage	2026-12-05T20:47:18.7994990Z error: script "test:coverage" exited with code 1
+check	Run bun run test:coverage	2026-12-05T20:47:18.7999820Z ##[error]Process completed with exit code 1.
+Log retrieval exit code: 0

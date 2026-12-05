@@ -1,0 +1,4 @@
+- #319 reproduced HTTP 200 and an unintended switch on the old revision (`before-http.txt`).
+- `gh run view 47567913668 --repo Fbin243/arise --log-failed`: five deadline-related failures (`before-ci-47567913668.txt`).
+- Rebased on `94d6d0cb`; targeted `bun test` coverage runs passed 120 parallel and 83 isolated tests (`rebase-parallel.txt`, `rebase-subprocess.txt`).
+- `bun run check:fast` and `bun run forbidden-paths` passed on the rebased head (`rebase-check-fast.txt`, `rebase-forbidden-paths.txt`).
