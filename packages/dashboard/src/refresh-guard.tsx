@@ -13,21 +13,30 @@ function isEditable(target: EventTarget | null): boolean {
     target.matches("textarea, input, select, [contenteditable=true], [role=combobox], [aria-haspopup=listbox]");
 }
 
-function ReloadAction({ guard }: { guard: RefreshGuard }) {
+export function RefreshNotice() {
+  const guard = useContext(GuardContext);
+  return guard && <GuardedRefreshNotice guard={guard} />;
+}
+
+function GuardedRefreshNotice({ guard }: { guard: RefreshGuard }) {
   useSyncExternalStore(guard.subscribe, guard.snapshot);
   const [confirm, setConfirm] = useState(false);
-  if (!guard.pending) return null;
   return (
-    <div className="flex items-center gap-2" role="status">
-      <button type="button" className={button} disabled={guard.saving} onClick={() => {
-        if (guard.dirty) setConfirm(true);
-        else guard.reload(false);
-      }}>Updated, reload</button>
-      {confirm && <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard and reload" danger disabled={guard.saving}
-        onCancel={() => setConfirm(false)} onConfirm={() => {
-          setConfirm(false);
-          guard.reload(true);
-        }} />}
+    <div data-refresh-notice="" className="min-h-12 min-w-0">
+      {guard.pending && (
+        <div className="flex min-h-12 items-center justify-between gap-2 border border-accent/40 bg-panel px-3 py-0.5">
+          <span role="status" className="text-sm text-fg">New data available</span>
+          <button type="button" className={`${button} shrink-0`} disabled={guard.saving} onClick={() => {
+            if (guard.dirty) setConfirm(true);
+            else guard.reload(false);
+          }}>Reload</button>
+          {confirm && <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard and reload" danger disabled={guard.saving}
+            onCancel={() => setConfirm(false)} onConfirm={() => {
+              setConfirm(false);
+              guard.reload(true);
+            }} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -39,7 +48,6 @@ export function RefreshBoundary({ children }: { children: ReactNode }) {
     <GuardContext.Provider value={guard}>
       <div className="contents" onFocusCapture={(event) => guard.focus(isEditable(event.target))}
         onBlurCapture={(event) => guard.focus(isEditable(event.relatedTarget))}>
-        <ReloadAction guard={guard} />
         {children}
       </div>
     </GuardContext.Provider>

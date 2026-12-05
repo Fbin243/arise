@@ -11,6 +11,7 @@ import { PipelineGraph } from "../pages/PipelinePanels";
 import { AgentsPage } from "../pages/RegistryPages";
 import { WebhooksPage } from "../pages/WebhooksPage";
 import { ScopeProvider, useScope } from "../scope";
+import { PageLayout, PageTitle } from "./Page";
 import { RegistryEditor } from "./RegistryEditor";
 import { RegistryList } from "./RegistryList";
 import { ChannelTestPanel } from "./TestPanels";
@@ -411,7 +412,10 @@ async function typeValue(input: HTMLInputElement | HTMLTextAreaElement, value: s
 }
 
 async function reloadDraft(container: ParentNode) {
-  await act(async () => buttons(container, "Updated, reload")[0]?.click());
+  const notice = container.querySelector("[data-page-title] + [data-refresh-notice]");
+  const reload = notice ? buttons(notice, "Reload")[0] : undefined;
+  expect(reload).toBeDefined();
+  await act(async () => reload?.click());
   expect(container.textContent).toContain("Discard unsaved changes?");
   await act(async () => {
     const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Discard and reload");
@@ -430,9 +434,12 @@ test("dirty agent forms defer matching skill options until explicitly reloaded",
     return Response.json({ items: [{ id }] });
   }));
   const { container, client } = await mount(<RefreshBoundary>
-    <RegistryEditor kind="agents" noun="agent" entry={detail("demo", "")} template={agentsConfig.template}
-      fields={[{ key: "model", label: "Model name", kind: "text" }, { key: "skills", label: "Skills", kind: "refs", refKind: "skills" }]}
-      onSaved={() => undefined} onDeleted={() => undefined} />
+    <PageLayout>
+      <PageTitle title="Agents" />
+      <RegistryEditor kind="agents" noun="agent" entry={detail("demo", "")} template={agentsConfig.template}
+        fields={[{ key: "model", label: "Model name", kind: "text" }, { key: "skills", label: "Skills", kind: "refs", refKind: "skills" }]}
+        onSaved={() => undefined} onDeleted={() => undefined} />
+    </PageLayout>
   </RefreshBoundary>);
   const input = container.querySelector("input");
   if (!input) throw new Error("Missing agent field");
@@ -469,7 +476,9 @@ for (const invalid of [true, false]) {
       reads++;
       return Response.json({ ...detail("demo", ""), doc: { then: { uses: action } } });
     }));
-    const { container, client } = await mount(<RefreshBoundary><StructuredCron /></RefreshBoundary>);
+    const { container, client } = await mount(<RefreshBoundary>
+      <PageLayout><PageTitle title="Cron" /><StructuredCron /></PageLayout>
+    </RefreshBoundary>);
     const area = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Then"]');
     if (!area) throw new Error("Missing structured field");
     expect(area.value).toContain("first");
