@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MIGRATIONS } from "../packages/core/src/migrations.ts";
-import { JournalCorrupt, journalDir, project, readEvents } from "../packages/server/src/upgrade/journal.ts";
+import { journalDir, project, readEvents } from "../packages/server/src/upgrade/journal.ts";
 import { TRUSTED_RELEASE_KEYS } from "../packages/server/src/upgrade/trust.ts";
 import { buildUpgradeProducts } from "./upgrade-product-composition.ts";
 import { launchUpgradeProduct, waitUntil } from "./upgrade-product-running.ts";
@@ -53,10 +53,10 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-async function start(name: string): Promise<Daemon> {
+async function start(name: string, options?: Parameters<typeof launchUpgradeProduct>[2]): Promise<Daemon> {
   const dir = join(root, name);
   mkdirSync(dir, { mode: 0o700 });
-  const daemon = await launchUpgradeProduct(products.old.binary, dir);
+  const daemon = await launchUpgradeProduct(products.old.binary, dir, options);
   try {
     await waitUntil(async () => {
       try {
@@ -124,23 +124,27 @@ async function apply(daemon: Daemon): Promise<string> {
 
 async function outcome(daemon: Daemon, id: string, expected: string) {
   const dir = journalDir(daemon.home, id);
-  await waitUntil(
-    () => {
-      try {
-        return project(readEvents(dir)).outcome !== null;
-      } catch (error) {
-        if (error instanceof JournalCorrupt && error.message === "journal changed during read") return false;
-        throw error;
-      }
-    },
-    "schema upgrade outcome",
-    45_000,
-  );
+  const result = join(dir, "result.json");
+  await waitUntil(() => existsSync(result), "schema upgrade worker completion", 60_000);
+  expect(JSON.parse(readFileSync(result, "utf8"))).toEqual({ outcome: expected });
   const events = readEvents(dir);
   expect(project(events).outcome).toBe(expected);
   expect(await (await daemon.call(`/upgrade/operations/${id}`)).json()).toMatchObject({ id, outcome: expected });
   expect(await (await daemon.call(`/upgrade/operations/${id}/events?after=0`)).text()).toContain(`"type":"${expected}"`);
   return events;
+}
+
+async function candidateIsRunning(daemon: Daemon): Promise<boolean> {
+  let response: Response;
+  try {
+    response = await daemon.call("/upgrade/readiness");
+  } catch (error) {
+    if (error instanceof Error) return false;
+    throw error;
+  }
+  if (!response.ok) return false;
+  const readiness: unknown = await response.json();
+  return field(readiness, "buildId") === products.target.asset.buildId && field(readiness, "phase") === "running";
 }
 
 function saveOperation(daemon: Daemon, id: string | undefined, name: string): void {
@@ -216,9 +220,9 @@ async function refusesPostcommitRecovery(daemon: Daemon, id: string): Promise<vo
   expect(digest(daemon.dest)).toBe(before);
 }
 
-test("signed explicit schema boundary commits WAL-only accepted data and observes the unchanged healthy window", async () => {
+test("signed schema upgrade preserves WAL-only data after a slow worker start", async () => {
   const name = "success";
-  const daemon = await start(name);
+  const daemon = await start(name, { slowWorker: true });
   let id: string | undefined;
   await withFixtureCleanup(
     async () => {
@@ -228,7 +232,7 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
       id = await apply(daemon);
       const events = await outcome(daemon, id, "committed");
       expect(events.map((event) => event.type)).toEqual(
-        expect.arrayContaining(["drained", "backed-up", "swapped", "validating", "committing"]),
+        expect.arrayContaining(["worker-ready", "drained", "backed-up", "swapped", "validating", "committing"]),
       );
       snapshotState(daemon, id, name, quest);
       const state = databaseState(copyDatabase(daemon.home, join(evidence, name, "candidate")), quest);
@@ -246,9 +250,8 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
       expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
       expect(readFileSync(join(daemon.home, "preserved-data"), "utf8")).toBe("before-upgrade");
       expect(await (await fetch(daemon.url)).text()).toContain('<div id="root">');
-      await waitUntil(() => existsSync(join(journalDir(daemon.home, id ?? ""), "result.json")), "healthy window", 15_000);
       expect(await (await daemon.call("/upgrade/readiness")).json()).toMatchObject({ phase: "running", integrity: "ok" });
-      expect(project(readEvents(journalDir(daemon.home, id))).warnings).toEqual([]);
+      expect(project(events).warnings).toEqual([]);
       expect(TRUSTED_RELEASE_KEYS.map((key) => key.keyId)).not.toContain("ephemeral-product-test");
       await refusesNewerDatabase(join(evidence, name, "candidate"));
     },
@@ -257,7 +260,7 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
       await stopWithEvidence(daemon, id, name);
     },
   );
-}, 150_000);
+}, 240_000);
 
 test("signed candidate precommit health refusal restores real old binary and whole-home data with failed evidence", async () => {
   const name = "rollback";
@@ -291,7 +294,7 @@ test("signed candidate precommit health refusal restores real old binary and who
       await stopWithEvidence(daemon, id, name);
     },
   );
-}, 150_000);
+}, 240_000);
 
 for (const mode of ["death"]) {
   test(`signed schema pending migration ${mode} restores compatible binary/data and preserves committed-prefix evidence`, async () => {
@@ -335,25 +338,24 @@ for (const mode of ["death"]) {
         await stopWithEvidence(daemon, id, mode);
       },
     );
-  }, 150_000);
+  }, 240_000);
 }
 
 test("cross-schema postcommit health loss preserves accepted new-schema data without destructive restore", async () => {
   const name = "postcommit";
-  const daemon = await start(name);
+  const daemon = await start(name, { postcommitFault: true });
   let id: string | undefined;
   mkdirSync(join(evidence, name));
   await withFixtureCleanup(
     async () => {
       id = await apply(daemon);
-      await outcome(daemon, id, "committed");
+      await waitUntil(() => candidateIsRunning(daemon), "candidate accepting work");
       const quest = await acceptedQuest(daemon, name);
       writeFileSync(products.fault, "after-commit");
-      const dir = journalDir(daemon.home, id);
-      await waitUntil(() => readEvents(dir).some((event) => event.type === "note"), "postcommit hold");
+      const events = await outcome(daemon, id, "committed");
       expect(await (await daemon.call("/upgrade/readiness")).json()).toMatchObject({ phase: "maintenance", schemaIndex: baseline + 2 });
-      expect(project(readEvents(dir)).outcome).toBe("committed");
-      expect(readEvents(dir).some((event) => event.type === "data-restored")).toBe(false);
+      expect(events.some((event) => event.type === "note")).toBe(true);
+      expect(events.some((event) => event.type === "data-restored")).toBe(false);
       expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
       expect(databaseState(copyDatabase(daemon.home, join(evidence, name, "preserved")), quest)).toMatchObject({
         accepted: { id: quest },
@@ -371,4 +373,4 @@ test("cross-schema postcommit health loss preserves accepted new-schema data wit
       await stopWithEvidence(daemon, id, name);
     },
   );
-}, 150_000);
+}, 240_000);

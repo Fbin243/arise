@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { generateSigningKey, signManifest } from "../packages/server/src/upgrade/signing.ts";
 import { MANIFEST_FILE, SIGNATURE_FILE, serializeManifest } from "../packages/server/src/upgrade/metadata.ts";
 import { buildSignedProductFixture } from "./signed-product-fixture.ts";
-import { composeSchemaCandidate, composeWalExit } from "./upgrade-schema-composition.ts";
+import { composeSchemaCandidate, composeSlowWorkerStart, composeWalExit } from "./upgrade-schema-composition.ts";
 
 const repository = resolve(import.meta.dir, "..");
 
@@ -44,7 +44,11 @@ function composeSource(source: string, releases: string): void {
     'import { ReleaseCatalog, type ReleaseInfo, type ReleaseSource, createGithubSource } from "./releases.js";',
     'import { ReleaseCatalog, type ReleaseInfo, type ReleaseSource } from "./releases.js";\nimport { fixtureSource as createGithubSource } from "./fixture-source.ts";',
   );
-  replace(join(source, "packages/server/src/boot/upgrade.ts"), "windowMs: 30_000,", "windowMs: 2000,");
+  replace(
+    join(source, "packages/server/src/boot/upgrade.ts"),
+    "windowMs: 30_000,",
+    'windowMs: d.vars["ARISE_FIXTURE_POSTCOMMIT_FAULT"] === "1" ? 30_000 : 2000,\n    workerWaitMs: 45_000,',
+  );
   writeFileSync(
     join(dir, "fixture-source.ts"),
     `import { readFileSync, appendFileSync } from "node:fs";
@@ -83,7 +87,10 @@ export async function buildUpgradeProducts(
     `export const TRUSTED_RELEASE_KEYS = ${JSON.stringify([key.trusted])};\n`,
   );
   setVersion(source, "0.9.0");
-  if (crossSchema) composeWalExit(source, root);
+  if (crossSchema) {
+    composeWalExit(source, root);
+    composeSlowWorkerStart(source);
+  }
   const oldRoot = join(root, "old");
   mkdirSync(oldRoot);
   const old = await buildSignedProductFixture(oldRoot, source, targetPlatform);

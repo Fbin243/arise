@@ -13,7 +13,7 @@ export async function waitUntil(check: () => Promise<boolean> | boolean, label: 
   throw new Error(`product fixture timed out: ${label}`);
 }
 
-export async function launchUpgradeProduct(binary: string, root: string) {
+export async function launchUpgradeProduct(binary: string, root: string, { slowWorker = false, postcommitFault = false } = {}) {
   const osHome = join(root, "os-home");
   const home = join(osHome, "data");
   const bin = join(osHome, "bin");
@@ -42,10 +42,12 @@ export async function launchUpgradeProduct(binary: string, root: string) {
       ARISE_API_TOKEN: token,
       ARISE_TUNNEL: "none",
       GITHUB_TOKEN: "fixture-only-not-a-credential",
+      ...(slowWorker ? { ARISE_FIXTURE_SLOW_WORKER: "1" } : {}),
+      ...(postcommitFault ? { ARISE_FIXTURE_POSTCOMMIT_FAULT: "1" } : {}),
     },
     stdout: log,
     stderr: log,
-    timeout: 120_000,
+    timeout: 240_000,
   });
   closeSync(log);
   const url = `http://127.0.0.1:${String(port)}`;
@@ -54,7 +56,7 @@ export async function launchUpgradeProduct(binary: string, root: string) {
       return await fetch(`${url}/api${path}`, {
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         ...(body === undefined ? {} : { method, body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(path === "/upgrade/apply" ? 30_000 : 3000),
+        signal: AbortSignal.timeout(path === "/upgrade/apply" ? 90_000 : 3000),
       });
     } catch (error) {
       throw new Error(`fixture HTTP ${path} failed`, { cause: error });
