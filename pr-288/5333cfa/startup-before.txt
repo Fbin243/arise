@@ -1,0 +1,50 @@
+$ bun test packages/server/src/boot/daemon.test.ts -t "daemon (recovers|reports)"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/boot/daemon.test.ts:
+249 | export async function startDaemon(vars: Vars = readProcessEnv()): Promise<DaemonHandle> {
+250 |   const { home } = bootConfig(vars);
+251 |   mkdirSync(home, { recursive: true, mode: 0o700 });
+252 |   await awaitUpgradeLaunch(home, vars);
+253 |   const lock = await acquireHomeLockWithin(home, process.pid, 5000);
+254 |   if (!lock.ok) throw new Error(`another arise daemon (pid ${String(lock.holder.pid)}) already owns ${home}`);
+                                ^
+error: another arise daemon (pid 0) already owns /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-daemon-3ht1tO
+      at startDaemon (/Users/lap15223/.arise/worktrees/arise/arise_fix-stale-startup-guard-90f40889/packages/server/src/boot/daemon.ts:254:27)
+      at async <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-stale-startup-guard-90f40889/packages/server/src/boot/daemon.test.ts:57:26)
+(fail) daemon recovers a guard left by an exited child and releases the main lock on stop [5024.34ms]
+81 |       throw new Error("daemon unexpectedly started");
+82 |     });
+83 |     const conflict = kind === "live"
+84 |       ? `pid ${String(process.pid)}) holds the startup guard ${guard}`
+85 |       : `cannot verify ownership of the daemon startup guard ${guard}`;
+86 |     await expect(startup).rejects.toThrow(conflict);
+                                       ^
+error: expect(received).toThrow(expected)
+
+Expected substring: "pid 82323) holds the startup guard /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-daemon-XICB6S/state/home.lock.guard"
+Received message: "another arise daemon (pid 0) already owns /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-daemon-XICB6S"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-stale-startup-guard-90f40889/packages/server/src/boot/daemon.test.ts:86:35)
+(fail) daemon reports and preserves a live guard [5078.07ms]
+81 |       throw new Error("daemon unexpectedly started");
+82 |     });
+83 |     const conflict = kind === "live"
+84 |       ? `pid ${String(process.pid)}) holds the startup guard ${guard}`
+85 |       : `cannot verify ownership of the daemon startup guard ${guard}`;
+86 |     await expect(startup).rejects.toThrow(conflict);
+                                       ^
+error: expect(received).toThrow(expected)
+
+Expected substring: "cannot verify ownership of the daemon startup guard /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-daemon-zzYTlg/state/home.lock.guard"
+Received message: "another arise daemon (pid 0) already owns /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-daemon-zzYTlg"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-stale-startup-guard-90f40889/packages/server/src/boot/daemon.test.ts:86:35)
+(fail) daemon reports and preserves a unverifiable guard [5035.34ms]
+
+ 0 pass
+ 3 filtered out
+ 3 fail
+ 4 expect() calls
+Ran 3 tests across 1 file. [17.21s]
+Exit: 1

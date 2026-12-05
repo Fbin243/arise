@@ -1,0 +1,4 @@
+- `bun test packages/server/src/boot/daemon.test.ts -t "daemon (recovers|reports)"` on baseline code: 3 expected failures (all reported PID 0); [startup-before.txt](startup-before.txt).
+- `bun test` on 10 targeted boot, backup, and recovery files: 94 passed; [startup-after.txt](startup-after.txt).
+- `bun run test:native`: 50 passed; [native.txt](native.txt).
+- `bun run check:fast`: 263 passed, lint/format/typecheck clean; `bun run forbidden-paths`: passed. [fast.txt](fast.txt), [forbidden-paths.txt](forbidden-paths.txt).
