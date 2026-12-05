@@ -137,7 +137,7 @@ describe("QuestControls", () => {
     });
     try {
       expect(() => controls.editFacts(t.questId, { existing: 3, fresh: 4, drop: null }, replace)).toThrow("audit insert failed");
-      expect(add).toHaveBeenCalledWith(t.questId, "facts_edit", replace ? "existing, +fresh, -drop, -omitted" : "existing, +fresh, -drop");
+      expect(add).toHaveBeenCalledWith(t.questId, "facts_edit", replace ? "existing, +fresh, drop, -omitted" : "existing, +fresh, -drop");
       expect(t.store.facts.all(t.questId)).toEqual(before);
       expect(t.kinds()).toEqual(events);
     } finally {
