@@ -1,0 +1,4 @@
+- `bun test ./packages/server/src/http/integration-packs.test.ts` — 5 passed. The smoke test reproduced `Missing required argument: --scope` with the original docs; all 10 documented CLI commands exited 0 after the fix. See `integration-packs-test.txt`, `before-integration-cli.txt`, and `after-integration-cli.txt`.
+- `bun run docs:check` — 49 files, 0 problems (`docs-check.txt`).
+- `bun run check:fast` — lint, format, typecheck, and 263 tests passed (`check-fast.txt`).
+- `bun run forbidden-paths` — passed (`forbidden-paths.txt`).

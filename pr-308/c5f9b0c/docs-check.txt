@@ -1,0 +1,5 @@
+$ bun run docs:check
+$ bun scripts/docs-check.ts
+docs:check: 49 files, 0 problem(s)
+
+Exit code: 0

@@ -1,0 +1,48 @@
+$ bun test ./packages/server/src/http/integration-packs.test.ts -t "runs the documented integration commands through the CLI"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/integration-packs.test.ts:
+171 |     for (const { file, examples } of guides) {
+172 |       const invocations = guideExamples(file);
+173 |       for (const { line, words } of invocations) {
+174 |         const check = checkIntegrationExample(words, configs);
+175 |         const { exitCode, stdout, stderr } = await run(words.map((word) => (word === repoExample ? repo : word)));
+176 |         expect({ command: `${file}:${line}: arise ${words.join(" ")}`, exitCode, stderr }).toEqual({
+                                                                                                 ^
+error: expect(received).toEqual(expected)
+
+@@ -2,4 +2,7 @@
+    "command": "docs/setup.md:284: arise integration list",
+-   "exitCode": 0,
+-   "stderr": "",
++   "exitCode": 1,
++   "stderr": 
++ "Missing required argument: --scope
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 5
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_integration-scope-docs-082fe1ab/packages/server/src/http/integration-packs.test.ts:176:92)
+(fail) runs the documented integration commands through the CLI [511.97ms]
+
+ 0 pass
+ 4 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [2.70s]
+
+Exit code: 1
+
+Original Packs examples (the documented <id> replaced by code):
+$ bun packages/cli/src/main.ts integration enable code
+Missing required argument: --scope
+Exit code: 1
+$ bun packages/cli/src/main.ts integration disable code
+Missing required argument: --scope
+Exit code: 1
+$ bun packages/cli/src/main.ts integration list
+Missing required argument: --scope
+Exit code: 1
