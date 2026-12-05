@@ -7,12 +7,44 @@ import { fileURLToPath } from "node:url";
 const home = mkdtempSync(join(tmpdir(), "arise-json-cli-"));
 const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
 const calls: { method: string; path: string; body: unknown }[] = [];
+const factsQuestId = "facts-fixture-quest";
+const factsQuestPath = `/api/quests/${factsQuestId}`;
+const seedFacts = { version: 1, obsolete: true };
+let facts: Record<string, unknown> = { ...seedFacts };
 let stopped = false;
+
+function editFixtureFacts(body: string) {
+  const edit: { facts: Record<string, unknown> } = JSON.parse(body);
+  const changed: string[] = [];
+  for (const [key, value] of Object.entries(edit.facts)) {
+    if (value === null) {
+      if (key in facts) changed.push(`-${key}`);
+      delete facts[key];
+    } else if (JSON.stringify(facts[key]) !== JSON.stringify(value)) {
+      changed.push(key in facts ? key : `+${key}`);
+      facts[key] = value;
+    }
+  }
+  return { changed };
+}
+
+function factsFixtureResponse(method: string, path: string, body: string | undefined) {
+  if (path === `/api/quest-identities/${factsQuestId}`) return Response.json({ id: factsQuestId });
+  if (path === factsQuestPath && method === "GET") return Response.json({ id: factsQuestId, facts });
+  if (path === `${factsQuestPath}/facts` && method === "PUT" && body !== undefined) {
+    return Response.json(editFixtureFacts(body));
+  }
+  return null;
+}
+
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const path = new URL(request.url).pathname;
-    calls.push({ method: request.method, path, body: request.method === "GET" ? undefined : await request.text() });
+    const body = request.method === "GET" ? undefined : await request.text();
+    calls.push({ method: request.method, path, body });
+    const factsResponse = factsFixtureResponse(request.method, path, body);
+    if (factsResponse !== null) return factsResponse;
     if (path === "/api/events" || path === "/api/logs/stream") {
       return new Response('event: log\ndata: {"text":"fixture","url":"http://localhost/auth?token=private-stream-value"}\n\n', {
         headers: { "content-type": "text/event-stream" },
@@ -43,6 +75,7 @@ const env = {
 };
 
 beforeEach(() => {
+  facts = { ...seedFacts };
   stopped = false;
 });
 
@@ -160,6 +193,51 @@ test("stop resolves a quest ID and forwards the reason without turning on STOP",
     { method: "POST", path: "/api/quests/full-untruncated-quest-id/stop", body: JSON.stringify({ reason: "fixture reason" }) },
   ]);
   expect(stopped).toBe(false);
+});
+
+test.each([
+  {
+    form: "space-separated",
+    flags: ["--set", "alpha=2", "--set", "beta=true"],
+    edits: { alpha: 2, beta: true },
+    changes: "+alpha, +beta",
+    saved: { ...seedFacts, alpha: 2, beta: true },
+  },
+  {
+    form: "equals",
+    flags: ["--set=version=2", "--set=label=ready"],
+    edits: { version: 2, label: "ready" },
+    changes: "version, +label",
+    saved: { ...seedFacts, version: 2, label: "ready" },
+  },
+  {
+    form: "mixed",
+    flags: ["--set", "obsolete=null", "--set=enabled=true"],
+    edits: { obsolete: null, enabled: true },
+    changes: "-obsolete, +enabled",
+    saved: { version: 1, enabled: true },
+  },
+  {
+    form: "mixed with a repeated key",
+    flags: ["--set=version=2", "--set", "version=3", "--set=enabled=true"],
+    edits: { version: 3, enabled: true },
+    changes: "version, +enabled",
+    saved: { ...seedFacts, version: 3, enabled: true },
+  },
+])("facts applies repeatable --set ($form) in one edit request", async ({ flags, edits, changes, saved }) => {
+  const before = calls.length;
+  const result = await run(["facts", factsQuestId, ...flags]);
+  expect({
+    ...result,
+    requests: calls.slice(before).filter((call) => call.method !== "GET"),
+  }).toEqual({
+    exitCode: 0,
+    stdout: `${changes}\n`,
+    stderr: "",
+    requests: [{ method: "PUT", path: `${factsQuestPath}/facts`, body: JSON.stringify({ facts: edits, replace: false }) }],
+  });
+  const read = await run(["facts", factsQuestId]);
+  expect({ ...read, stdout: JSON.parse(read.stdout) }).toEqual({ exitCode: 0, stdout: saved, stderr: "" });
 });
 
 test.each([

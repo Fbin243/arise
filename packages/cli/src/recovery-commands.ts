@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
-import { flagValues } from "./script-command.js";
+import { repeatFlagValues } from "./script-command.js";
 
 type Resolve = (prefix: string) => Promise<string>;
 
@@ -78,12 +78,12 @@ function factsCommand(client: AriseApi, resolve: Resolve) {
       file: { type: "string", description: "JSON file with the facts to apply" },
       replace: { type: "boolean", description: "with --file: remove facts that are not in the file" },
     },
-    async run({ args }) {
+    async run({ args, rawArgs }) {
       const file = typeof args.file === "string" && args.file !== "" ? args.file : undefined;
       const replace = args.replace === true;
       if (replace && file === undefined) throw new Error("--replace requires --file");
       const id = await resolve(String(args.id));
-      const sets = flagValues(args.set);
+      const sets = repeatFlagValues(rawArgs, "set");
       if (sets.length === 0 && file === undefined) {
         console.log(JSON.stringify((await client.quest(id)).facts, null, 2));
         return;
