@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.20] - 2026-12-05
+
+### Changed
+
+- fix(dashboard): stop retrying missing quest details (#242)
+- fix(server): return 404 for missing quest controls (#240)
+- #197 [Daemon] Stopping a running quest marks it blocked (#239)
+- fix(dashboard): submit quests with the selected repository ID (#238)
+- #227 [Dashboard] Leaving Config silently discards unsaved YAML (#237)
+- fix(dashboard): confirm stopping a quest from its detail (#233)
+- #216 [Dashboard] Quest submission clears the next draft (#228)
+
 ## [1.4.13] - 2026-12-05
 
 ### Changed
