@@ -21,14 +21,22 @@ test("exposes bounded agent consultation as a root ask command", () => {
 
 test("renders submit help from the required input option without running the command", async () => {
   const log = spyOn(console, "log").mockImplementation(() => undefined);
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
   try {
     await runCli(["quest", "submit", "-h"]);
-    expect(log.mock.calls.flat().join("\n")).toContain("arise quest submit [OPTIONS] --input=<input>");
-    expect(log.mock.calls.flat().join("\n")).not.toContain("<PROMPT>");
+    const help = log.mock.calls.flat().join("\n");
+    expect(help).toContain("arise quest submit [OPTIONS] --input=<input>");
+    expect(help).not.toContain("<PROMPT>");
+    expect(help).toContain("EXAMPLES");
+    expect(help).toContain("arise quest submit --input - --json");
+    expect(help).toContain("arise quest submit --input request.json --json");
+    expect(log.mock.calls).toEqual([[help]]);
     log.mockClear();
     await runCli(["quest", "submit", "--help", "--json"]);
-    expect(log).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([[JSON.stringify({ data: { help } })]]);
+    expect(error).not.toHaveBeenCalled();
   } finally {
+    error.mockRestore();
     log.mockRestore();
   }
 });

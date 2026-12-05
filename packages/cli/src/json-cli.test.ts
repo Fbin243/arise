@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 const home = mkdtempSync(join(tmpdir(), "arise-json-cli-"));
 const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
@@ -142,6 +143,29 @@ test("spawned existing and named read commands produce one native JSON result", 
   expect(JSON.parse(state.stdout)).toEqual({ data: { stopped: false } });
   const registry = await run(["registry", "list", "cron", "--json"]);
   expect(JSON.parse(registry.stdout).data.items[0].id).toBe("nightly");
+});
+
+test.each([
+  [[], "USAGE arise "],
+  [["version"], "USAGE arise version "],
+  [["registry", "get"], "USAGE registry get [OPTIONS] <KIND> <ID>"],
+] as const)("help for command %j prints the same usage in both formats", async (command, usage) => {
+  const before = calls.length;
+  for (const flag of ["--help", "-h"]) {
+    const ordinary = await run([...command, flag]);
+    expect({ stderr: ordinary.stderr, exitCode: ordinary.exitCode }).toEqual({ stderr: "", exitCode: 0 });
+    expect(stripVTControlCharacters(ordinary.stdout)).toContain(usage);
+    for (const args of [
+      ["--json", ...command, flag],
+      [...command, flag, "--json"],
+    ]) {
+      const { stdout, stderr, exitCode } = await run(args);
+      expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
+      expect(stdout.trimEnd().split("\n")).toHaveLength(1);
+      expect(JSON.parse(stdout)).toEqual({ data: { help: ordinary.stdout.slice(0, -1) } });
+    }
+  }
+  expect(calls.slice(before)).toEqual([]);
 });
 
 test.each([
@@ -305,6 +329,8 @@ test.each([
   ["timeline", ["--pipeline", "lab-ok"], "lab-ok"],
   ["steps", [], undefined],
   ["timeline", ["-p", "lab-ok"], "lab-ok"],
+  ["--help", [], undefined],
+  ["-h", [], undefined],
 ] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
   const before = calls.length;
   const result = await run(["--json", "quest", ...flags, "--", prompt]);
