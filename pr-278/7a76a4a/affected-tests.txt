@@ -1,0 +1,9 @@
+$ bun test --ci --isolate --timeout 60000 --coverage --coverage-reporter=lcov --coverage-dir /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-210-ci-coverage.r53ybd ./scripts/local-linux-process.test.ts ./tests/agent-binary.test.ts ./packages/server/src/app/requests.test.ts ./packages/cli/src/arguments.test.ts ./packages/cli/src/cli.test.ts ./packages/cli/src/input.test.ts ./packages/cli/src/json-cli.test.ts ./packages/cli/src/main.test.ts ./packages/cli/src/request-input.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 108 pass
+ 0 fail
+ 447 expect() calls
+Ran 108 tests across 9 files. [26.33s]
+
+Exit code: 0

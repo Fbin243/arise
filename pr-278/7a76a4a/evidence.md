@@ -1,0 +1,4 @@
+- CI run 47496327572 failed on four subprocess deadlines and one empty binary response; all #210 regressions passed: `ci-before.txt`. The two affected files passed locally before the change: `affected-local-before.txt`.
+- After the fixture changes, 108 affected and #210 regression tests passed in isolation with coverage: `affected-tests.txt`.
+- `bun run check:fast` passed 263 smoke tests; `bun run forbidden-paths` passed: `check-fast.txt`, `forbidden-paths.txt`.
+- Real CLI and HTTP before/after confirm both planning modes persist, facts merge, and keyed replay leaves one quest: `quest-cli-api-before.txt`, `quest-cli-api-after.txt`.
