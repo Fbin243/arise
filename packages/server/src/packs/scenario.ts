@@ -56,8 +56,6 @@ const WatchSchema = z.strictObject({
   }),
 });
 
-export const ActionSchema = z.union([StartSchema, EmitSchema, WebhookSchema, CronSchema, DecideSchema, WatchSchema]);
-
 const QuestExpectSchema = z.strictObject({
   pipeline: z.string(),
   completed: z.boolean().optional(),
@@ -80,17 +78,29 @@ const PromptExpectSchema = z.strictObject({
   count: z.number().int().optional(),
 });
 
+const stateExpectFields = {
+  quests: z.array(QuestExpectSchema).optional(),
+  requests: z.record(z.string(), z.array(RequestExpectSchema)).optional(),
+};
+const CheckpointSchema = z.strictObject({
+  checkpoint: z
+    .strictObject(stateExpectFields)
+    .refine(({ quests, requests }) => quests !== undefined || requests !== undefined, "give quests, requests or both"),
+});
+
+const ActionSchema = z.union([StartSchema, EmitSchema, WebhookSchema, CronSchema, DecideSchema, WatchSchema]);
+const RunEntrySchema = z.union([...ActionSchema.options, CheckpointSchema]);
+
 export const ScenarioSchema = z.strictObject({
   description: z.string().default(""),
   env: z.record(z.string(), z.string()).default({}),
   packConfig: Json.default({}),
   services: z.record(z.string(), ServiceSchema).default({}),
   agents: z.record(z.string(), AgentScriptSchema).default({}),
-  run: z.array(ActionSchema).min(1),
+  run: z.array(RunEntrySchema).min(1),
   expect: z
     .strictObject({
-      quests: z.array(QuestExpectSchema).optional(),
-      requests: z.record(z.string(), z.array(RequestExpectSchema)).optional(),
+      ...stateExpectFields,
       prompts: z.record(z.string(), PromptExpectSchema).optional(),
       problems: z.number().int().optional(),
     })
@@ -99,6 +109,7 @@ export const ScenarioSchema = z.strictObject({
 
 export type Scenario = z.output<typeof ScenarioSchema>;
 export type ScenarioAction = z.output<typeof ActionSchema>;
+export type StateExpect = z.output<typeof CheckpointSchema>["checkpoint"];
 export type QuestExpect = z.output<typeof QuestExpectSchema>;
 export type RequestExpect = z.output<typeof RequestExpectSchema>;
 

@@ -18,6 +18,15 @@ run:
       body:
         type: ticket.created
         ticket: { id: T-2, subject: Charged twice, body: I want a refund, requester: sam@example.com, tags: [] }
+  - checkpoint:
+      quests:
+        - pipeline: ticket-triage
+          completed: false
+          steps: { approval: needs_human }
+      requests:
+        slack:
+          - path: /chat.postMessage
+            body: { text: "<!here> High priority ticket T-2: customer wants a refund. Send the drafted reply?" }
   - decide: { quest: 1, choice: approve }
 expect:
   quests:
