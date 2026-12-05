@@ -1,0 +1,20 @@
+$ bin/lab-api GET /api/cron/qa-cron-ui/runs\?limit=10 -w \\nHTTP\ %\{http_code\}\\n
+{"key":"qa-cron-ui","runs":[{"id":"864f93d8-b7d4-4ac9-8c4f-e81557848423","jobKey":"qa-cron-ui","jobId":"qa-cron-ui","trigger":"manual","status":"success","startedAt":1796478456363,"finishedAt":1796478456369,"detail":"custom.qa.ui","events":1}]}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron/qa-cron-manual-d/runs\?limit=10 -w \\nHTTP\ %\{http_code\}\\n
+{"key":"qa-cron-manual-d","runs":[{"id":"09f9072e-1260-4bb8-b2c9-fe103d173848","jobKey":"qa-cron-manual-d","jobId":"qa-cron-manual-d","trigger":"scheduled","status":"success","startedAt":1796478573241,"finishedAt":1796478573248,"detail":"custom.qa.manual","events":1}]}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron/qa-cron-ui-unavailable/runs\?limit=10 -w \\nHTTP\ %\{http_code\}\\n
+{"error":"unknown cron job qa-cron-ui-unavailable"}
+HTTP 404
+exit=0
+$ bin/lab-api GET /api/cron/qa-cron-manual-d-unavailable/runs\?limit=10 -w \\nHTTP\ %\{http_code\}\\n
+{"error":"unknown cron job qa-cron-manual-d-unavailable"}
+HTTP 404
+exit=0
+$ bin/lab-api GET /api/cron/qa-cron-empty/runs\?limit=10 -w \\nHTTP\ %\{http_code\}\\n
+{"key":"qa-cron-empty","runs":[]}
+HTTP 200
+exit=0

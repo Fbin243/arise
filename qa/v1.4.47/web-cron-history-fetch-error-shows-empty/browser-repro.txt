@@ -1,0 +1,19 @@
+Arise v1.4.47 — Cron History request-failure handling
+
+On the lab Cron page, choose a fixture with an existing run (see api-comparison.txt).
+Reload to clear the in-memory query cache. Before opening History, wrap window.fetch
+in this tab so that only the fixture's /api/cron/<id>/runs pathname is rewritten
+to /api/cron/<id>-unavailable/runs, preserving the query string. The lab daemon
+returns a real HTTP 404 for the rewritten request. Other requests are untouched.
+Open History on the fixture and let the initial request and three retries finish.
+
+Attempt 1: qa-cron-ui; the four History requests returned HTTP 404. The row still
+said Last success, and the History panel reported “No runs yet.”
+
+Attempt 2: qa-cron-manual-d; the real table showed a successful scheduled run before
+the cold reload. After reloading and applying the fault to this fixture, the
+browser recorded four HTTP 404 responses for /api/cron/qa-cron-manual-d-unavailable/runs.
+The row still said Last success and the panel again reported “No runs yet.”
+
+Control: The unmodified history endpoints return HTTP 200 and one run each. A
+third fixture with genuinely empty history returns HTTP 200 with runs:[].
