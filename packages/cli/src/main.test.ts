@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { AriseApi } from "./api.js";
 import { main, runCli } from "./main.js";
 
@@ -19,17 +20,46 @@ test("exposes bounded agent consultation as a root ask command", () => {
   expect(help).toContain("--wait");
 });
 
-test("renders submit help from the required input option without running the command", async () => {
+test("renders submit help from the required input option without running the command", () => {
+  const path = fileURLToPath(new URL("./main.ts", import.meta.url));
+  const ordinary = Bun.spawnSync([process.execPath, path, "quest", "submit", "-h"]);
+  const json = Bun.spawnSync([process.execPath, path, "quest", "submit", "--help", "--json"]);
+  const help = ordinary.stdout.toString().slice(0, -1);
+  expect([ordinary.exitCode, json.exitCode]).toEqual([0, 0]);
+  expect([ordinary.stderr.toString(), json.stderr.toString()]).toEqual(["", ""]);
+  expect(help).toContain("arise quest submit [OPTIONS] --input=<input>");
+  expect(help).not.toContain("<PROMPT>");
+  expect(help).toContain("EXAMPLES");
+  expect(help).toContain("arise quest submit --input - --json");
+  expect(help).toContain("arise quest submit --input request.json --json");
+  expect(json.stdout.toString()).toBe(`${JSON.stringify({ data: { help } })}\n`);
+});
+
+test.each([
+  [[], "USAGE arise "],
+  [["registry", "get"], "USAGE registry get [OPTIONS] <KIND> <ID>"],
+  [["quest", "timeline"], "USAGE arise quest timeline [OPTIONS] <ID>"],
+  [["quest", "submit"], "USAGE arise quest submit [OPTIONS] --input=<input>"],
+] as const)("dispatches and renders help in-process for %j", async (command, usage) => {
+  const processForHelp: { exit(code?: number): void } = process;
+  const exit = spyOn(processForHelp, "exit").mockImplementation(() => undefined);
   const log = spyOn(console, "log").mockImplementation(() => undefined);
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
   try {
-    await runCli(["quest", "submit", "-h"]);
-    expect(log.mock.calls.flat().join("\n")).toContain("arise quest submit [OPTIONS] --input=<input>");
-    expect(log.mock.calls.flat().join("\n")).not.toContain("<PROMPT>");
+    await runCli([...command, "-h"]);
+    const help = log.mock.calls.flat().join("\n");
+    expect(stripVTControlCharacters(help)).toContain(usage);
+    expect(log.mock.calls).toEqual([[help]]);
+
     log.mockClear();
-    await runCli(["quest", "submit", "--help", "--json"]);
-    expect(log).not.toHaveBeenCalled();
+    await runCli(["--json", ...command, "--help"]);
+    expect(log.mock.calls).toEqual([[JSON.stringify({ data: { help } })]]);
+    expect(exit.mock.calls).toEqual([[0], [0]]);
+    expect(error).not.toHaveBeenCalled();
   } finally {
+    error.mockRestore();
     log.mockRestore();
+    exit.mockRestore();
   }
 });
 

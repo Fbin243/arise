@@ -17,7 +17,7 @@ export function questDispatchCommands(client: AriseApi): SubCommandsDef {
   };
 }
 
-export function questSubmitCommand(client: AriseApi) {
+function questSubmitCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "submit", description: "Submit the full request contract" },
     args: { input: { type: "string", required: true, description: "JSON file or - for stdin" } },

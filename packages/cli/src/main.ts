@@ -21,7 +21,7 @@ import { readInput } from "./input.js";
 import { requestInput } from "./request-input.js";
 import { normalizeArguments } from "./arguments.js";
 import { CliError, jsonMode, outputClient, recordResult, runOutput } from "./output.js";
-import { questDispatchCommands, questSubmitCommand } from "./quest-surface-command.js";
+import { questDispatchCommands } from "./quest-surface-command.js";
 import { operationsCommands } from "./operations-command.js";
 import { registryCommand, schemaCommand } from "./registry-command.js";
 import { agentCommand } from "./agent-command.js";
@@ -46,6 +46,8 @@ function initialClient(): { client: AriseApi; error?: unknown } {
 
 const startup = initialClient();
 const client = outputClient(startup.client);
+const namedQuestCommands = questDispatchCommands(client);
+const questHelp = defineCommand({ meta: { name: "arise quest" }, subCommands: namedQuestCommands });
 const configuredHome = envVar("ARISE_HOME");
 const compiled = Bun.main.startsWith("/$bunfs");
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
@@ -81,7 +83,7 @@ function parseLabels(text: string | undefined): Record<string, string> {
 
 function selectedQuestCommand(prompt: string, rawArgs: string[]): SubCommandsDef[string] | undefined {
   if (rawArgs[0] !== prompt && rawArgs.includes("--")) return;
-  return questDispatchCommands(client)[prompt];
+  return namedQuestCommands[prompt];
 }
 
 const quest = defineCommand({
@@ -433,42 +435,57 @@ export const main = defineCommand({
   },
 });
 
-function isQuestSubmitHelp([command, subcommand, ...args]: string[]): boolean {
-  if (command !== "quest" || subcommand !== "submit") return false;
+function hasHelpFlag(args: string[]): boolean {
   const flag = args.find((arg) => arg === "--help" || arg === "-h" || arg === "--");
   return flag === "--help" || flag === "-h";
 }
 
-async function showQuestSubmitHelp(): Promise<void> {
-  const usage = await renderUsage(questSubmitCommand(client), { meta: { name: "arise quest" } });
-  console.log(
-    [
-      usage,
-      "EXAMPLES",
-      "",
-      "  These examples require a running local daemon with a route that accepts CLI requests.",
-      "",
-      `  printf '%s\\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json`,
-      "",
-      "  Save the same JSON to request.json, then run:",
-      "  arise quest submit --input request.json --json",
-    ].join("\n"),
-  );
+function withQuestSubmitExamples(usage: string): string {
+  return [
+    usage,
+    "EXAMPLES",
+    "",
+    "  These examples require a running local daemon with a route that accepts CLI requests.",
+    "",
+    `  printf '%s\\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json`,
+    "",
+    "  Save the same JSON to request.json, then run:",
+    "  arise quest submit --input request.json --json",
+  ].join("\n");
+}
+
+function writeHelp(help: string, json: boolean): Promise<void> {
+  return runOutput(json, () => {
+    if (json) recordResult({ help });
+    else console.log(help);
+    return Promise.resolve();
+  });
+}
+
+async function showHelp(rawArgs: string[], json: boolean): Promise<void> {
+  const [group, name] = rawArgs;
+  const namedQuest = group === "quest" && name !== undefined && Object.hasOwn(namedQuestCommands, name);
+  await runMain(namedQuest ? questHelp : main, {
+    rawArgs: namedQuest ? rawArgs.slice(1) : rawArgs,
+    async showUsage(command, parent) {
+      const usage = await renderUsage(command, parent);
+      await writeHelp(namedQuest && name === "submit" ? withQuestSubmitExamples(usage) : `${usage}\n`, json);
+    },
+  });
 }
 
 export async function runCli(raw: string[] = process.argv.slice(2)): Promise<void> {
   try {
     const normalized = normalizeArguments(raw);
-    if (startup.error === undefined && isQuestSubmitHelp(normalized.args)) {
-      if (!normalized.json) await showQuestSubmitHelp();
+    if (hasHelpFlag(normalized.args)) {
+      await showHelp(normalized.args, normalized.json);
       return;
     }
     await runOutput(normalized.json, async () => {
       if (startup.error !== undefined) throw startup.error;
       if (normalized.deprecated) console.error("pack config --json <object> is deprecated; use --config-json or --config-file");
-      if (normalized.args.includes("--help") || normalized.args.includes("-h") || normalized.args.length === 0) {
-        await runMain(main, { rawArgs: normalized.args });
-      } else await runCommand(main, { rawArgs: normalized.args });
+      if (normalized.args.length === 0) await runMain(main, { rawArgs: normalized.args });
+      else await runCommand(main, { rawArgs: normalized.args });
     });
   } catch (error) {
     await runOutput(raw.includes("--json"), () => Promise.reject(error));
