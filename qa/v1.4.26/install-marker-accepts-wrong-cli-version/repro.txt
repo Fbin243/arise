@@ -1,0 +1,45 @@
+Arise v1.4.26 macOS arm64, released installer, local file:// mirror, no external access.
+Test fixture: repack the extracted v1.4.26 payload without editing its executable under the expected v1.4.25 archive filename and member directory, then write its actual SHA-256 into the fixture SHA256SUMS. The lab does not have the original release archives.
+
+$ shasum -a 256 /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror/v1.4.26/arise-1.4.26-darwin-arm64.tar.gz
+1f29791afc8f542de513b61ee7cb4808bca3e4caf893efa394c8079676fffc84  /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror/v1.4.26/arise-1.4.26-darwin-arm64.tar.gz
+exit=0
+$ env HOME=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home ARISE_HOME=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/home ARISE_PORT=7850 ARISE_WEBHOOK_PORT=7851 ARISE_VERSION=1.4.26 ARISE_RELEASE_BASE=file:///Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror ARISE_INSTALL_DIR=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin ARISE_OPENCODE_RELEASE_BASE=file:///Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-runtime-mirror ARISE_AGENT_RUNTIME=opencode sh source/scripts/install.sh
+install: downloading arise-1.4.26-darwin-arm64.tar.gz
+runtime: agent runtime required; recommended OpenCode 2.4.2 (shared by all arise projects)
+runtime: installed OpenCode 2.4.2 at /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/.local/share/arise/runtime/opencode
+install: installed arise 1.4.26 (api 1, config 1) to /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin/arise
+install: add /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin to your PATH
+exit=0
+$ cat /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin/.arise-install.json
+{"schema":1,"source":"install.sh","version":"1.4.26"}
+exit=0
+
+$ shasum -a 256 /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror/v1.4.25/arise-1.4.25-darwin-arm64.tar.gz
+738b085ac146e3a6ee46b82de28c1db1d663f720da937561c99e13c8f075f1db  /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror/v1.4.25/arise-1.4.25-darwin-arm64.tar.gz
+exit=0
+$ env HOME=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home ARISE_HOME=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/home ARISE_PORT=7850 ARISE_WEBHOOK_PORT=7851 ARISE_VERSION=1.4.25 ARISE_RELEASE_BASE=file:///Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror ARISE_INSTALL_DIR=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin ARISE_OPENCODE_RELEASE_BASE=file:///Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-runtime-mirror ARISE_AGENT_RUNTIME=opencode sh source/scripts/install.sh
+install: downloading arise-1.4.25-darwin-arm64.tar.gz
+runtime: agent runtime required; recommended OpenCode 2.4.2 (shared by all arise projects)
+runtime: using OpenCode 2.4.2 at /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/.local/share/arise/runtime/opencode
+install: installed arise 1.4.26 (api 1, config 1) to /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin/arise
+install: add /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin to your PATH
+exit=0
+$ cat /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin/.arise-install.json
+{"schema":1,"source":"install.sh","version":"1.4.25"}
+exit=0
+
+$ shasum -a 256 /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror/v1.4.25/arise-1.4.25-darwin-arm64.tar.gz
+738b085ac146e3a6ee46b82de28c1db1d663f720da937561c99e13c8f075f1db  /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror/v1.4.25/arise-1.4.25-darwin-arm64.tar.gz
+exit=0
+$ env HOME=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home ARISE_HOME=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/home ARISE_PORT=7850 ARISE_WEBHOOK_PORT=7851 ARISE_VERSION=1.4.25 ARISE_RELEASE_BASE=file:///Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-mirror ARISE_INSTALL_DIR=/Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin ARISE_OPENCODE_RELEASE_BASE=file:///Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-runtime-mirror ARISE_AGENT_RUNTIME=opencode sh source/scripts/install.sh
+install: downloading arise-1.4.25-darwin-arm64.tar.gz
+runtime: agent runtime required; recommended OpenCode 2.4.2 (shared by all arise projects)
+runtime: using OpenCode 2.4.2 at /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/.local/share/arise/runtime/opencode
+install: installed arise 1.4.26 (api 1, config 1) to /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin/arise
+install: add /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin to your PATH
+exit=0
+$ cat /Users/lap15223/.arise-qa/runs/20261205-151403-v1.4.26/data/qa-cli-install-home/bin/.arise-install.json
+{"schema":1,"source":"install.sh","version":"1.4.25"}
+exit=0
+
