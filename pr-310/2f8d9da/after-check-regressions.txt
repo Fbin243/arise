@@ -1,0 +1,8 @@
+$ bun test --ci --parallel=4 --timeout 60000 packages/dashboard/src/upgrade-ui.test.ts packages/server/src/http/integration-packs.test.ts tests/agent-cli-parity.test.ts packages/server/src/http/server.test.ts packages/server/src/http/repo-registration.test.ts packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 153 pass
+ 0 fail
+ 739 expect() calls
+Ran 153 tests across 6 files. [23.57s]
+Exit code: 0

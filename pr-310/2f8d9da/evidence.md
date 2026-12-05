@@ -1,0 +1,4 @@
+- Rebased onto `main`: 199 targeted tests, `check:fast`, and `forbidden-paths` passed (`rebased-regressions.txt`, `rebased-check-fast.txt`, `rebased-forbidden-paths.txt`).
+- CI run 47518504408: version render race and two CLI timeouts (`ci-check-failure.txt`); 35 passed locally before, 153 passed after (`before-check-regressions.txt`, `after-check-regressions.txt`).
+- Prior macOS binary RSS failure and 47 passing smoke/workflow tests (`ci-binary-failure.txt`, `before-rss-regressions.txt`, `after-rss-regressions.txt`).
+- #235: API/CLI and project-selector before/after evidence (`{before,after}-preview.txt`, `{before,after}-{1440x900,390x844}-project-selector.png`); 113 registration-related tests (`before-regression.txt`, `after-regressions.txt`).

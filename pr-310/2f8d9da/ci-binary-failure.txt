@@ -1,0 +1,2 @@
+$ gh run view 47517110937 --repo Fbin243/arise --log-failed
+Exit code: 0

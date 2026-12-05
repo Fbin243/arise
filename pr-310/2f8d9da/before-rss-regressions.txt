@@ -1,0 +1,44 @@
+$ bun test scripts/binary-metrics.test.ts -t 'observed macOS RSS spike|repeated RSS breach'
+bun test v1.4.4 (38afee6c8)
+
+scripts/binary-metrics.test.ts:
+46 |   const startupProblem = "startup 5100.4ms exceeds the budget of 5000ms";
+47 |   const rssProblem = "rss 250.7MB exceeds the budget of 250MB";
+48 | 
+49 |   it("accepts the observed macOS RSS spike only after two in-budget samples", async () => {
+50 |     const measure = mock(async () => ({ ...normal, rssMb: 249.6 })).mockResolvedValueOnce(highRss);
+51 |     expect(await checkSmokeBudgets(measure, ciBudgets, { rss: true })).toEqual([]);
+                                                                            ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   "rss 250.7MB exceeds the budget of 250MB",
++ ]
+
+- Expected  - 1
++ Received  + 3
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988/scripts/binary-metrics.test.ts:51:72)
+(fail) runtime budget confirmation > accepts the observed macOS RSS spike only after two in-budget samples [1.80ms]
+55 |   it("rejects a repeated RSS breach even after an in-budget confirmation", async () => {
+56 |     const measure = mock(async () => highRss)
+57 |       .mockResolvedValueOnce(highRss)
+58 |       .mockResolvedValueOnce(normal);
+59 |     expect(await checkSmokeBudgets(measure, ciBudgets, { rss: true })).toEqual([rssProblem]);
+60 |     expect(measure).toHaveBeenCalledTimes(3);
+                         ^
+error: expect(received).toHaveBeenCalledTimes(expected)
+
+Expected number of calls: 3
+Received number of calls: 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988/scripts/binary-metrics.test.ts:60:21)
+(fail) runtime budget confirmation > rejects a repeated RSS breach even after an in-budget confirmation [0.29ms]
+
+ 0 pass
+ 11 filtered out
+ 2 fail
+ 3 expect() calls
+Ran 2 tests across 1 file. [29.00ms]
+Exit code: 1

@@ -1,0 +1,8 @@
+$ bun test scripts/binary-metrics.test.ts scripts/binary-smoke.test.ts scripts/smoke-process.test.ts scripts/release-config.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 47 pass
+ 0 fail
+ 223 expect() calls
+Ran 47 tests across 4 files. [22.17s]
+Exit code: 0
