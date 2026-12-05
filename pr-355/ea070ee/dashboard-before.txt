@@ -1,0 +1,24 @@
+$ bun test packages/dashboard/src/components/changes/UndoBanner.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/components/changes/UndoBanner.test.tsx:
+57 |       <QueryClientProvider client={client}>
+58 |         <UndoBanner questId="quest" restored={restored} onDismiss={() => { dismissed++; }} />
+59 |       </QueryClientProvider>,
+60 |     ));
+61 |     await clickUndo();
+62 |     expect(host.querySelector('[role="status"]')?.textContent).toContain(message);
+                                                                    ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "Switch back to the original worktree and branch (or detached commit), then retry Undo."
+Received: "Reverted 1 file.UndoDismiss"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_scope-undo-to-worktree-966154b2/packages/dashboard/src/components/changes/UndoBanner.test.tsx:62:64)
+(fail) shows the checkout conflict and lets the user retry the same restore point [15.72ms]
+
+ 0 pass
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [1111.00ms]
+exit: 1

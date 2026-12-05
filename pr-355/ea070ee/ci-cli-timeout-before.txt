@@ -1,0 +1,42 @@
+$ gh run list --repo Fbin243/arise --branch arise/scope-undo-to-worktree-966154b2 --limit 5
+completed	failure	#318 [Daemon] Undo overwrites files in a different worktree	ci	arise/scope-undo-to-worktree-966154b2	pull_request	47555283815	8m13s	2026-12-05T18:42:21Z
+exit: 0
+$ gh run view 47555283815 --repo Fbin243/arise --log-failed
+Relevant excerpt from failed job output:
+check	Run bun run test:coverage	2026-12-05T18:44:09.2889510Z (pass) quest CLI planning flags > preserves standalone --grill [1790.60ms]
+check	Run bun run test:coverage	2026-12-05T18:44:12.0236090Z (pass) quest CLI planning flags > preserves unrelated facts with an explicit flag [2734.56ms]
+check	Run bun run test:coverage	2026-12-05T18:44:17.0613250Z 37 |       stdout: "pipe",
+check	Run bun run test:coverage	2026-12-05T18:44:17.0613970Z 38 |       stderr: "pipe",
+check	Run bun run test:coverage	2026-12-05T18:44:17.0614220Z 39 |       timeout: 5_000,
+check	Run bun run test:coverage	2026-12-05T18:44:17.0614380Z 40 |     });
+check	Run bun run test:coverage	2026-12-05T18:44:17.0614820Z 41 |     const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+check	Run bun run test:coverage	2026-12-05T18:44:17.0615430Z 42 |     expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
+check	Run bun run test:coverage	2026-12-05T18:44:17.0615710Z                                   ^
+check	Run bun run test:coverage	2026-12-05T18:44:17.0615920Z error: expect(received).toEqual(expected)
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616080Z 
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616130Z   {
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616260Z -   "code": 0,
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616430Z +   "code": 143,
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616570Z     "stderr": "",
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616710Z   }
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616780Z 
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616830Z - Expected  - 1
+check	Run bun run test:coverage	2026-12-05T18:44:17.0616970Z + Received  + 1
+check	Run bun run test:coverage	2026-12-05T18:44:17.0617060Z 
+check	Run bun run test:coverage	2026-12-05T18:44:17.0617370Z       at runQuestCli (/Users/mac/actions-runner-arise-2/_work/arise/arise/packages/server/src/app/requests.test.ts:42:30)
+check	Run bun run test:coverage	2026-12-05T18:44:17.0618080Z       at async <anonymous> (/Users/mac/actions-runner-arise-2/_work/arise/arise/packages/server/src/app/requests.test.ts:319:37)
+check	Run bun run test:coverage	2026-12-05T18:44:17.0618490Z 
+check	Run bun run test:coverage	2026-12-05T18:44:17.0634730Z ##[error]  {
+check	Run bun run test:coverage	-   "code": 0,
+check	Run bun run test:coverage	+   "code": 143,
+check	Run bun run test:coverage	    "stderr": "",
+check	Run bun run test:coverage	  }
+check	Run bun run test:coverage	
+check	Run bun run test:coverage	- Expected  - 1
+check	Run bun run test:coverage	+ Received  + 1
+check	Run bun run test:coverage	
+check	Run bun run test:coverage	      at runQuestCli (/Users/mac/actions-runner-arise-2/_work/arise/arise/packages/server/src/app/requests.test.ts:42:30)
+check	Run bun run test:coverage	      at async <anonymous> (/Users/mac/actions-runner-arise-2/_work/arise/arise/packages/server/src/app/requests.test.ts:319:37)
+check	Run bun run test:coverage	2026-12-05T18:44:17.0640550Z (fail) quest CLI planning flags > preserves unrelated facts with both flags [5037.85ms]
+check	Run bun run test:coverage	2026-12-05T18:44:19.3042610Z (pass) quest CLI planning flags > preserves unrelated facts with no planning flags [2242.89ms]
+exit: 0 (log retrieval)

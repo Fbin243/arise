@@ -1,0 +1,4 @@
+- Targeted `bun test` — 65 passed across 4 files (`targeted-tests.txt`); CLI planning case passed 5 repeats after the CI subprocess timeout (`ci-cli-timeout-before.txt`, `ci-cli-timeout-after.txt`).
+- `bun run check:fast` — passed, 263 smoke tests (`check-fast.txt`); `bun run forbidden-paths` — passed (`forbidden-paths.txt`).
+- Branch preview `api` and `cli quest undo` — before: Undo overwrote B; after: rejected in B, both hashes unchanged, same snapshot succeeded in A (`api-before.txt`, `api-after.txt`, `cli-before.txt`, `cli-after.txt`).
+- Branch preview dashboard at 1440×900 and 390×844 — before: Undo banner disappeared; after: HTTP 409 surfaced recovery instructions and Undo stayed available (`before-1440x900-cross-checkout-undo.png`, `before-390x844-cross-checkout-undo.png`, `after-1440x900-cross-checkout-undo.png`, `after-390x844-cross-checkout-undo.png`).
