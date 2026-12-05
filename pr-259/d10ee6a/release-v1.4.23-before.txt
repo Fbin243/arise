@@ -1,0 +1,45 @@
+$ gh run view 47473887953 --repo Fbin243/arise --log-failed
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7118200Z ##[group]Run bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7118800Z ^[[36;1mbun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60^[[0m
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7131690Z shell: /bin/bash -e {0}
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7131880Z env:
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7132030Z   VERSION: 1.4.23
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7132210Z   TARGETS: darwin-arm64 darwin-x64
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7132440Z   NATIVE: darwin-arm64
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7132690Z ##[endgroup]
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:26.7363670Z $ bun scripts/binary-smoke.ts --no-build "--binary=dist/arise-darwin-arm64" "--idle=60"
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:48:28.3747270Z arise 1.4.23 (api 1, config 1)
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:49:30.4359030Z binary 98.1 MB, startup 2006 ms, rss 229.9 MB after 60s idle
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:49:30.5330650Z binary smoke failed: startup 2006.0ms exceeds the budget of 2000ms
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:49:30.5342630Z error: script "binary:smoke" exited with code 1
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-05T03:49:30.5360930Z ##[error]Process completed with exit code 1.
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3484200Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3484570Z with:
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3484720Z   name: desktop-darwin-arm64
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3484920Z   path: release/*
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3485090Z   if-no-files-found: error
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3485290Z   retention-days: 14
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3485460Z   compression-level: 6
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3485620Z   overwrite: false
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3485820Z   include-hidden-files: false
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3485990Z   archive: true
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3486190Z env:
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3486320Z   CI: true
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3486470Z   APPIMAGE_EXTRACT_AND_RUN: 1
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3486670Z   TARGET: darwin-arm64
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3486860Z   TRIPLE: aarch64-apple-darwin
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3487100Z   BUNDLES: app
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3487260Z   VERSION: 1.4.23
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.3487420Z ##[endgroup]
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.4762910Z With the provided path, there will be 3 files uploaded
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.4765680Z Artifact name is valid!
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:11.4765970Z Root directory input is valid!
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:12.7468630Z Uploading artifact: desktop-darwin-arm64.zip
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:53:12.7530860Z Beginning upload of artifact content to blob storage
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:54:48.2971090Z Uploaded bytes 8388608
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:56:12.2749020Z Uploaded bytes 16777216
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:56:14.1185210Z Uploaded bytes 25165824
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T03:56:37.4479270Z Uploaded bytes 33554432
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9	2026-12-05T04:03:12.7530490Z ##[error]Upload progress stalled.
+
+Exit code: 0

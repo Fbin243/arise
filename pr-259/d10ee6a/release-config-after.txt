@@ -1,0 +1,10 @@
+$ bun test scripts/release-config.test.ts scripts/binary-metrics.test.ts scripts/desktop-macos.test.ts
+bun test v1.4.4 (38afee6c8)
+created: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-macos-packaging-gblEEV/bundle/dmg/Arise_1.2.0-rc.1_aarch64.dmg
+
+ 44 pass
+ 0 fail
+ 226 expect() calls
+Ran 44 tests across 3 files. [8.72s]
+
+Exit code: 0

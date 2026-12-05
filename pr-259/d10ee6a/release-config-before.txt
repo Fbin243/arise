@@ -1,0 +1,103 @@
+$ bun test scripts/release-config.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/release-config.test.ts:
+136 |     ["desktop", "target", "ubuntu-22.04", "desktop-${{ matrix.target }}"],
+137 |   ] as const) {
+138 |     const matrix = `${job}_matrix`;
+139 |     expect(workflow.jobs[job]?.["runs-on"]).toBe("${{ matrix.os }}");
+140 |     expect(workflow.jobs[job]?.strategy?.matrix).toBe(`\${{ fromJSON(needs.verify.outputs.${matrix}) }}`);
+141 |     expect(JSON.parse(config[matrix] ?? "").include).toEqual(
+                                                           ^
+error: expect(received).toEqual(expected)
+
+- ExpectArrayContaining {}
++ [
++   {
++     "name": "macos",
++     "native": "darwin-arm64",
++     "os": [
++       "self-hosted",
++       "macOS",
++       "ARM64",
++       "arise",
++     ],
++     "targets": "darwin-arm64 darwin-x64",
++   },
++   {
++     "name": "linux-x64",
++     "native": "linux-x64",
++     "os": [
++       "ubuntu-latest",
++     ],
++     "targets": "linux-x64",
++   },
++   {
++     "name": "linux-arm64",
++     "native": "linux-arm64",
++     "os": [
++       "ubuntu-24.04-arm",
++     ],
++     "targets": "linux-arm64",
++   },
++ ]
+
+- Expected  - 1
++ Received  + 29
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_skip-quest-404-retries-17967b14/scripts/release-config.test.ts:141:54)
+(fail) release Mac builds upload from hosted runners even with a self-hosted verification override [1.43ms]
+152 | 
+153 | test("release smoke uses the Mac CI startup budget in one sample and keeps the Linux default", async () => {
+154 |   const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+155 |   const cliSmoke = workflow.jobs["cli"]?.steps.filter((step) => step.run?.startsWith("bun run binary:smoke "));
+156 |   const command = 'bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60';
+157 |   expect(cliSmoke?.map(({ if: condition, run }) => ({ condition, run }))).toEqual([
+                                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -2,7 +2,3 @@
+    {
+-     "condition": "runner.os == 'macOS'",
+-     "run": "bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60 --startup-ms=5000",
+-   },
+-   {
+-     "condition": "runner.os == 'Linux'",
++     "condition": undefined,
+      "run": "bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60",
+
+- Expected  - 5
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_skip-quest-404-retries-17967b14/scripts/release-config.test.ts:157:75)
+(fail) release smoke uses the Mac CI startup budget in one sample and keeps the Linux default [0.32ms]
+219 | });
+220 | 
+221 | test("dry runs build on hosted Apple silicon with both Darwin CLI archives", () => {
+222 |   const config = releaseConfig({}, "0.0.0");
+223 |   expect(config["tag"]).toBe("v0.0.0");
+224 |   expect(JSON.parse(config["desktop_matrix"] ?? "").include).toEqual([
+                                                                   ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,6 @@
+      "os": [
+-       "macos-15",
++       "self-hosted",
++       "macOS",
++       "ARM64",
++       "arise",
+      ],
+
+- Expected  - 1
++ Received  + 4
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_skip-quest-404-retries-17967b14/scripts/release-config.test.ts:224:62)
+(fail) dry runs build on hosted Apple silicon with both Darwin CLI archives [0.13ms]
+
+ 20 pass
+ 3 fail
+ 153 expect() calls
+Ran 23 tests across 1 file. [639.00ms]
+
+Exit code: 1

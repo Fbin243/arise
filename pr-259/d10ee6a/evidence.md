@@ -1,0 +1,4 @@
+- `gh run view 47473887953 --repo Fbin243/arise --log-failed` — CLI startup 2,006 ms; desktop upload stalled after 32 MiB (`release-v1.4.23-before.txt`).
+- `bun test scripts/release-config.test.ts` — baseline reproduced 3 failures (`release-config-before.txt`).
+- `bun test scripts/release-config.test.ts scripts/binary-metrics.test.ts scripts/desktop-macos.test.ts` — 44 passed (`release-config-after.txt`).
+- `bun run check:fast` — 263 tests passed, lint/format/types clean (`release-check-fast.txt`).
