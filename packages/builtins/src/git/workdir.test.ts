@@ -180,6 +180,53 @@ describe("workdir revert", () => {
     expect(existsSync(join(repo, "gone.txt"))).toBe(false);
   });
 
+  it("rejects a different branch in the same directory but allows the original branch to advance", async () => {
+    const { root, repo } = await initRepo();
+    const alias = join(root, "checkout-alias");
+    symlinkSync(repo, alias);
+    const file = join(repo, "a.txt");
+    writeFileSync(file, "original draft\n");
+    const snapshot = await createSnapshot(alias, "q", ["a.txt"]);
+    await execa("git", ["restore", "--", "a.txt"], { cwd: repo });
+    await execa("git", ["switch", "main"], { cwd: repo });
+    writeFileSync(file, "other branch draft\n");
+    await expect(undoSnapshot(repo, "q", snapshot.id)).rejects.toMatchObject({ reason: "checkout-mismatch" });
+    expect(readFileSync(file, "utf8")).toBe("other branch draft\n");
+    expect(await listSnapshots(repo, "q")).toEqual([snapshot]);
+
+    await execa("git", ["restore", "--", "a.txt"], { cwd: repo });
+    await execa("git", ["switch", "work"], { cwd: repo });
+    await execa("git", [...ID, "commit", "--allow-empty", "-m", "advance work"], { cwd: repo });
+    expect(await undoSnapshot(repo, "q", snapshot.id)).toEqual(snapshot);
+    expect(readFileSync(file, "utf8")).toBe("original draft\n");
+    expect(await listSnapshots(repo, "q")).toEqual([]);
+  });
+
+  it("only undoes a detached snapshot at the same detached commit", async () => {
+    const { root, repo } = await initRepo();
+    const original = (await execa("git", ["rev-parse", "HEAD"], { cwd: repo })).stdout;
+    await execa("git", ["switch", "--detach", original], { cwd: repo });
+    const file = join(repo, "a.txt");
+    writeFileSync(file, "detached draft\n");
+    const snapshot = await createSnapshot(repo, "q", ["a.txt"]);
+    await execa("git", ["restore", "--", "a.txt"], { cwd: repo });
+    const otherWorktree = join(root, "other");
+    await execa("git", ["worktree", "add", "--detach", otherWorktree, original], { cwd: repo });
+    await expect(undoSnapshot(otherWorktree, "q", snapshot.id)).rejects.toMatchObject({ reason: "checkout-mismatch" });
+    await execa("git", ["switch", "work"], { cwd: repo });
+    await expect(undoSnapshot(repo, "q", snapshot.id)).rejects.toMatchObject({ reason: "checkout-mismatch" });
+
+    await execa("git", [...ID, "commit", "--allow-empty", "-m", "next commit"], { cwd: repo });
+    await execa("git", ["switch", "--detach"], { cwd: repo });
+    await expect(undoSnapshot(repo, "q", snapshot.id)).rejects.toMatchObject({ reason: "checkout-mismatch" });
+    expect(readFileSync(file, "utf8")).toBe(edited({}));
+    expect(await listSnapshots(repo, "q")).toEqual([snapshot]);
+
+    await execa("git", ["switch", "--detach", original], { cwd: repo });
+    expect(await undoSnapshot(repo, "q", snapshot.id)).toEqual(snapshot);
+    expect(readFileSync(file, "utf8")).toBe("detached draft\n");
+  });
+
   it("reverts a rename back to the old path", async () => {
     const { repo } = await initRepo();
     renameSync(join(repo, "old name.txt"), join(repo, "new name.txt"));

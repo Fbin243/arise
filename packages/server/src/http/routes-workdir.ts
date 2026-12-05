@@ -88,6 +88,8 @@ export function workdirRoutes(engine: QuestService) {
           return c.json({ ok: true, snapshot: outcome.snapshot }, 200);
         case "busy":
           return c.json({ needsPause: true, error: "pause the quest before undoing" }, 409);
+        case "conflict":
+          return c.json({ conflict: true, error: outcome.message }, 409);
       }
     });
 }
