@@ -1,0 +1,26 @@
+$ bun test packages/dashboard/src/pages/ExtensionsPage.test.tsx -t 'saving a stale Facts draft'
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/ExtensionsPage.test.tsx:
+205 |     json: { facts: { parallel: "second writer", updated: "new", removed: null } },
+206 |   });
+207 |   expect(concurrent.status).toBe(200);
+208 |   await clickText(page, "Save");
+209 |   expect(stored.get("items")).toBe(14);
+210 |   expect(stored.get("parallel")).toBe("second writer");
+                                       ^
+error: expect(received).toBe(expected)
+
+Expected: "second writer"
+Received: undefined
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_preserve-newer-facts-466141f9/packages/dashboard/src/pages/ExtensionsPage.test.tsx:210:34)
+(fail) saving a stale Facts draft preserves unrelated concurrent writes [83.61ms]
+
+ 0 pass
+ 7 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [2.25s]
+
+exit=1
