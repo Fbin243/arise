@@ -19,6 +19,7 @@ const run: CronRun = {
   id: "run-1", jobId: job.id, jobKey: job.key, trigger: "manual", status: "success",
   startedAt: 1, finishedAt: 2, detail: "", events: 1,
 };
+const pausedJob = { ...job, enabled: false };
 
 async function settle() {
   await act(async () => { await Bun.sleep(25); });
@@ -30,9 +31,10 @@ function expectNoReload(container: ParentNode) {
 }
 
 test.each([
-  { label: "Run now", request: "POST /api/cron/daily/run", body: null, response: { run }, updated: { ...job, lastRun: run }, status: "Last success" },
-  { label: "Disable", request: "PATCH /api/cron/daily?scope=user", body: { enabled: false }, response: { ok: true }, updated: { ...job, enabled: false }, status: "paused" },
-])("$label refreshes the Cron list without a reload notice", async ({ label, request, body, response, updated, status }) => {
+  { label: "Run now", nextAction: "Run now", request: "POST /api/cron/daily/run", body: null, response: { run }, initial: job, updated: { ...job, lastRun: run }, status: "Last success" },
+  { label: "Disable", nextAction: "Enable", request: "PATCH /api/cron/daily?scope=user", body: { enabled: false }, response: { ok: true }, initial: job, updated: pausedJob, status: "paused" },
+  { label: "Enable", nextAction: "Disable", request: "PATCH /api/cron/daily?scope=user", body: { enabled: true }, response: { ok: true }, initial: pausedJob, updated: job, status: "scheduled" },
+])("$label refreshes the Cron list without a reload notice", async ({ label, nextAction, request, body, response, initial, updated, status }) => {
   const mutation = Promise.withResolvers<unknown>();
   const list = Promise.withResolvers<{ items: CronView[] }>();
   const calls: { request: string; body: unknown }[] = [];
@@ -47,7 +49,7 @@ test.each([
     }
     if (url.pathname === "/api/cron") {
       reads += 1;
-      if (reads === 1) return Response.json({ items: [job] });
+      if (reads === 1) return Response.json({ items: [initial] });
       if (reads === 2) onRefreshRead();
       return Response.json(await list.promise);
     }
@@ -78,7 +80,7 @@ test.each([
     list.resolve({ items: [updated] });
     await settle();
     expect(card?.textContent).toContain(status);
-    expect(card?.querySelector<HTMLButtonElement>(updated.enabled ? 'button[aria-label="Run now"]' : 'button[aria-label="Enable"]')?.disabled).toBe(false);
+    expect(card?.querySelector<HTMLButtonElement>(`button[aria-label="${nextAction}"]`)?.disabled).toBe(false);
     expectNoReload(container);
   } finally {
     scheduler.stop();
