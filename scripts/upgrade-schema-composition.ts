@@ -27,6 +27,16 @@ const inventory = inventoryHome(home);`,
   );
 }
 
+export function composeSlowWorkerStart(source: string): void {
+  replace(
+    source,
+    "packages/server/src/upgrade/worker-main.ts",
+    "const plan = readPlan(planFile);",
+    `const plan = readPlan(planFile);
+  if (readProcessEnv()["ARISE_FIXTURE_SLOW_WORKER"] === "1") await Bun.sleep(12_000);`,
+  );
+}
+
 export function composeSchemaCandidate(source: string, root: string): void {
   replace(source, "packages/core/src/store/db.ts", 'process.kill(process.pid, "SIGKILL");', "this.raw.close();");
   const file = join(source, "packages/core/src/migrations.ts");
