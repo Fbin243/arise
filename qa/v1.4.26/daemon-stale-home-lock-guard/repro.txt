@@ -1,0 +1,29 @@
+Arise v1.4.26; an interrupted second startup left this guard in the lab.
+$ jq "{pid,startId}" home/state/home.lock.guard
+{
+  "pid": 72676,
+  "startId": "Sat Dec  5 15:00:07 2026"
+}
+exit=0
+$ ps -p "$(jq -r .pid home/state/home.lock.guard)" -o pid,stat,comm
+  PID STAT COMM
+exit=1
+$ test ! -e home/state/home.lock
+exit=0
+$ lsof -nP -iTCP:7850 -iTCP:7851 -sTCP:LISTEN
+exit=1
+Attempt 1
+$ bin/arise-lab daemon
+arise: another arise daemon (pid 0) already owns /Users/lap15223/.arise-qa/runs/20261205-145518-v1.4.26/home
+exit=1
+Attempt 2
+$ bin/arise-lab daemon
+arise: another arise daemon (pid 0) already owns /Users/lap15223/.arise-qa/runs/20261205-145518-v1.4.26/home
+exit=1
+Earlier concurrent startup was interrupted after four seconds by the timeout in this invocation:
+$ python3 -c 'import subprocess; subprocess.run(["bin/arise-lab", "daemon"],capture_output=True,text=True,timeout=4)'
+subprocess.TimeoutExpired; Python exited 1 and reaped the attempted start.
+After moving aside the proven-dead lab guard, the wrapper started the daemon:
+$ bin/lab-api GET /api/health
+{"ok":true}
+exit=0
