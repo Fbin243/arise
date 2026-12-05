@@ -1,0 +1,41 @@
+Arise v1.4.48 — docs/api.md:128 says null removes a key.
+
+$ bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w \\nHTTP\ %\{http_code\}\\n --data \{\"facts\":\{\"qa.num.a\":17\}\}
+{"ok":true,"changed":["+qa.num.a"]}
+HTTP 200
+
+exit=0
+
+$ bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w \\nHTTP\ %\{http_code\}\\n --data \{\"facts\":\{\"qa.num.a\":1e400\}\}
+{"ok":true,"changed":["qa.num.a"]}
+HTTP 200
+
+exit=0
+
+$ zsh -o pipefail -c bin/lab-api\ GET\ \"\$1\"\ \|\ jq\ --arg\ key\ \"\$2\"\ \"\{present:\(.facts\|has\(\\\$key\)\),value:.facts\[\\\$key\]\}\" _ /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec qa.num.a
+{
+  "present": true,
+  "value": null
+}
+
+exit=0
+
+$ bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w \\nHTTP\ %\{http_code\}\\n --data \{\"facts\":\{\"qa.num.b\":17\}\}
+{"ok":true,"changed":["+qa.num.b"]}
+HTTP 200
+
+exit=0
+
+$ bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w \\nHTTP\ %\{http_code\}\\n --data \{\"facts\":\{\"qa.num.b\":1e400\}\}
+{"ok":true,"changed":["qa.num.b"]}
+HTTP 200
+
+exit=0
+
+$ zsh -o pipefail -c bin/lab-api\ GET\ \"\$1\"\ \|\ jq\ --arg\ key\ \"\$2\"\ \"\{present:\(.facts\|has\(\\\$key\)\),value:.facts\[\\\$key\]\}\" _ /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec qa.num.b
+{
+  "present": true,
+  "value": null
+}
+
+exit=0
