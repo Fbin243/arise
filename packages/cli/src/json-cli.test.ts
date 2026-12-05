@@ -169,18 +169,28 @@ test("spawned existing and named read commands produce one native JSON result", 
 });
 
 test.each([
-  [[], "USAGE arise "],
-  [["version"], "USAGE arise version "],
-  [["registry", "get"], "USAGE registry get [OPTIONS] <KIND> <ID>"],
-  [["quest", "timeline"], "USAGE arise quest timeline [OPTIONS] <ID>"],
-  [["quest", "forms", "list"], "USAGE forms list [OPTIONS] <ID> --session=<session>"],
-  [["quest", "forms", "reply"], "USAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>"],
-] as const)("help for command %j prints the same usage in both formats", async (command, usage) => {
+  [[], "USAGE arise ", []],
+  [["version"], "USAGE arise version ", []],
+  [["registry", "get"], "USAGE registry get [OPTIONS] <KIND> <ID>", []],
+  [["quest"], "USAGE arise quest [OPTIONS] <PROMPT>", []],
+  [["quest", "page"], "USAGE arise quest page [OPTIONS]", ["--limit=", "--after=", "--q=", "--repo="]],
+  [["quest", "resolve"], "USAGE arise quest resolve [OPTIONS] <PREFIX>", ["Exact ID or case-sensitive prefix (Required)"]],
+  [["quest", "activity"], "USAGE arise quest activity [OPTIONS] <ID>", ["--limit="]],
+  [
+    ["quest", "transcript-page"],
+    "USAGE arise quest transcript-page [OPTIONS] <ID> --session=<session>",
+    ["--limit=", "--max-bytes=", "--deadline=", "--cursor="],
+  ],
+  [["quest", "timeline"], "USAGE arise quest timeline [OPTIONS] <ID>", []],
+  [["quest", "forms", "list"], "USAGE forms list [OPTIONS] <ID> --session=<session>", []],
+  [["quest", "forms", "reply"], "USAGE forms reply [OPTIONS] <ID> --session=<session> --form=<form> --input=<input>", []],
+] as const)("help for command %j prints the same usage in both formats", async (command, usage, details) => {
   const before = calls.length;
   for (const flag of ["--help", "-h"]) {
     const ordinary = await run([...command, flag]);
     expect({ stderr: ordinary.stderr, exitCode: ordinary.exitCode }).toEqual({ stderr: "", exitCode: 0 });
-    expect(stripVTControlCharacters(ordinary.stdout)).toContain(usage);
+    const help = stripVTControlCharacters(ordinary.stdout);
+    for (const text of [usage, ...details]) expect(help).toContain(text);
     for (const args of [
       ["--json", ...command, flag],
       [...command, flag, "--json"],
