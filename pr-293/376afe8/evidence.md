@@ -1,0 +1,4 @@
+- Targeted CLI tests with `--coverage --coverage-reporter=lcov` — 66 passed; `bun run coverage:diff` passed at 100% (39/39, floor 70%), up from 28.2% (11/39). Exact commands in `diff-coverage.txt` and `diff-coverage-before.txt`.
+- `bun run check:fast` — passed (263 tests); `bun run forbidden-paths` — passed. `check-fast.txt`, `forbidden-paths.txt`.
+- `arise-branch-preview.py cli` — all 42 current help invocations exited 0 with empty stderr; 18 named-quest cases now show command-specific usage. `cli-help-before.txt`, `cli-help-review-before.txt`, `cli-help-after.txt`.
+- Recorded preview output at 1440×900 and 390×844: `before-*-quest-timeline-help.png`, `after-*-quest-timeline-help.png`; original comparison in `before-*-cli-help.png` and `after-*-cli-help.png`.
