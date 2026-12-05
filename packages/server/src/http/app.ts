@@ -218,8 +218,10 @@ export function createApp(d: HttpDeps): Hono {
     return c.json({ error: e.message }, 500);
   });
   app.get("*", async (c) => {
+    const path = new URL(c.req.url).pathname;
+    if (c.req.method === "GET" && path.startsWith("/api/")) return c.json({ error: "not found" }, 404);
     if (!d.staticHandler) return c.text("arise daemon", 200);
-    const res = await d.staticHandler(new URL(c.req.url).pathname);
+    const res = await d.staticHandler(path);
     return res ?? c.text("not found", 404);
   });
   return app;
