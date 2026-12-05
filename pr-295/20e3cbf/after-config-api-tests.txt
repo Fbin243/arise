@@ -1,0 +1,8 @@
+$ bun test packages/server/src/http/config-yaml.test.ts packages/server/src/http/registry-api.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 28 pass
+ 0 fail
+ 206 expect() calls
+Ran 28 tests across 2 files. [12.09s]
+Exit code: 0

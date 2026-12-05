@@ -1,0 +1,85 @@
+$ git rev-parse --short HEAD
+51a0a9bb
+Exit code: 0
+$ cd packages/server && bun - <<'TS'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Hono } from "hono";
+import { makeFakePorts } from "@arise/core";
+import { createEnv } from "./src/app/env.ts";
+import { ModuleHost } from "./src/app/module-host.ts";
+import { QuestService } from "./src/app/quest-service.ts";
+import { opsRoutes } from "./src/http/routes-ops.ts";
+
+const dir = mkdtempSync(join(tmpdir(), "arise-config-evidence-"));
+const home = join(dir, "home");
+const repo = join(dir, "project");
+const configPath = join(repo, ".arise/config.yaml");
+const seeded = "configVersion: 1\npacks:\n  fixture/disabled: { enabled: false }\n";
+const raw = "# Project replacement\nlimits: { maxConcurrent: 2 }\n";
+const value = { limits: { maxConcurrent: 3 } };
+mkdirSync(home);
+mkdirSync(join(repo, ".arise"), { recursive: true });
+writeFileSync(join(home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
+writeFileSync(configPath, seeded);
+const fake = makeFakePorts();
+const engine = new QuestService({
+  home,
+  dbPath: ":memory:",
+  stopFile: join(dir, "STOP"),
+  ports: fake.ports,
+  env: createEnv({}),
+  modules: new ModuleHost({ env: () => undefined }),
+  runtimes: () => fake.runtimeRegistry,
+});
+
+try {
+  const project = engine.config.registerRepo(repo);
+  let changes = 0;
+  const app = new Hono().route("/", opsRoutes({ engine, onChange: () => { changes += 1; } }));
+  const path = `/config?scope=project&repo=${project.id}`;
+  console.log("Seeded YAML:", JSON.stringify(seeded));
+  for (const body of [{ raw, value }, { value }, { raw }]) {
+    writeFileSync(configPath, seeded);
+    const payload = JSON.stringify(body);
+    const before = changes;
+    const response = await app.request(path, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+    });
+    const result = await response.json();
+    const file = readFileSync(configPath);
+    console.log("PUT", path, payload);
+    console.log("HTTP", response.status, JSON.stringify(result.error ? result : { ok: result.ok, value: result.config.value }));
+    console.log("File after PUT:", JSON.stringify(file.toString()));
+    console.log("Seeded bytes unchanged:", file.equals(Buffer.from(seeded)));
+    console.log("Matches replacement bytes:", file.equals(Buffer.from(raw)));
+    console.log("Change callback calls:", changes - before);
+  }
+} finally {
+  engine.close();
+  rmSync(dir, { recursive: true, force: true });
+}
+TS
+Seeded YAML: "configVersion: 1\npacks:\n  fixture/disabled: { enabled: false }\n"
+PUT /config?scope=project&repo=d680ebbf-bbcf-4cca-8f9b-259cb4fff7f2 {"raw":"# Project replacement\nlimits: { maxConcurrent: 2 }\n","value":{"limits":{"maxConcurrent":3}}}
+HTTP 200 {"ok":true,"value":{"limits":{"maxConcurrent":2}}}
+File after PUT: "# Project replacement\nlimits: { maxConcurrent: 2 }\n"
+Seeded bytes unchanged: false
+Matches replacement bytes: true
+Change callback calls: 1
+PUT /config?scope=project&repo=d680ebbf-bbcf-4cca-8f9b-259cb4fff7f2 {"value":{"limits":{"maxConcurrent":3}}}
+HTTP 200 {"ok":true,"value":{"limits":{"maxConcurrent":3},"packs":{"fixture/disabled":{"enabled":false}}}}
+File after PUT: "limits:\n  maxConcurrent: 3\npacks:\n  fixture/disabled:\n    enabled: false\n"
+Seeded bytes unchanged: false
+Matches replacement bytes: false
+Change callback calls: 1
+PUT /config?scope=project&repo=d680ebbf-bbcf-4cca-8f9b-259cb4fff7f2 {"raw":"# Project replacement\nlimits: { maxConcurrent: 2 }\n"}
+HTTP 200 {"ok":true,"value":{"limits":{"maxConcurrent":2}}}
+File after PUT: "# Project replacement\nlimits: { maxConcurrent: 2 }\n"
+Seeded bytes unchanged: false
+Matches replacement bytes: true
+Change callback calls: 1
+Exit code: 0
