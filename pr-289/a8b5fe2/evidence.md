@@ -1,0 +1,4 @@
+- `bun --eval` authenticated API probe: malformed JSON changed from 500 to 400 on all three endpoints; schema diagnostics stayed at 400 ([before-api.txt](before-api.txt), [after-api.txt](after-api.txt)).
+- `bun test server.test.ts` (filtered baseline): 3 expected failures and 3 passing schema controls ([before-http.txt](before-http.txt)).
+- `bun test` on `server.test.ts`, `requests.test.ts`, and `registry-api.test.ts`: 109 passed ([after-http.txt](after-http.txt)).
+- `bun run check:fast`: passed, including 263 smoke tests; `bun run forbidden-paths`: passed ([check-fast.txt](check-fast.txt), [forbidden-paths.txt](forbidden-paths.txt)).

@@ -1,0 +1,8 @@
+$ bun test packages/server/src/http/server.test.ts packages/server/src/app/requests.test.ts packages/server/src/http/registry-api.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 109 pass
+ 0 fail
+ 396 expect() calls
+Ran 109 tests across 3 files. [11.19s]
+Exit code: 0

@@ -1,0 +1,71 @@
+$ bun test packages/server/src/http/server.test.ts --test-name-pattern "returns 400 with the correct diagnostic"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/server.test.ts:
+45 |     const response = await app.request(path, {
+46 |       method: "POST",
+47 |       headers: { "content-type": "application/json" },
+48 |       body,
+49 |     });
+50 |     expect({ status: response.status, body: await response.json() }).toEqual({ status: 400, body: { error } });
+                                                                          ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+    },
+-   "status": 400,
++   "status": 500,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_malformed-json-400-5c8a519f/packages/server/src/http/server.test.ts:50:70)
+(fail) api > returns 400 with the correct diagnostic for POST /api/requests with body { [51.10ms]
+45 |     const response = await app.request(path, {
+46 |       method: "POST",
+47 |       headers: { "content-type": "application/json" },
+48 |       body,
+49 |     });
+50 |     expect({ status: response.status, body: await response.json() }).toEqual({ status: 400, body: { error } });
+                                                                          ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+    },
+-   "status": 400,
++   "status": 500,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_malformed-json-400-5c8a519f/packages/server/src/http/server.test.ts:50:70)
+(fail) api > returns 400 with the correct diagnostic for POST /api/routes/test with body { [21.24ms]
+45 |     const response = await app.request(path, {
+46 |       method: "POST",
+47 |       headers: { "content-type": "application/json" },
+48 |       body,
+49 |     });
+50 |     expect({ status: response.status, body: await response.json() }).toEqual({ status: 400, body: { error } });
+                                                                          ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+    },
+-   "status": 400,
++   "status": 500,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_malformed-json-400-5c8a519f/packages/server/src/http/server.test.ts:50:70)
+(fail) api > returns 400 with the correct diagnostic for POST /api/registry/validate with body { [20.00ms]
+
+ 3 pass
+ 49 filtered out
+ 3 fail
+ 6 expect() calls
+Ran 6 tests across 1 file. [1.86s]
+Exit code: 1
