@@ -1,0 +1,4 @@
+- `bun run check:fast` — passed, 267 smoke tests (`check-fast.txt`); `bun run forbidden-paths` — passed (`forbidden-paths.txt`).
+- Targeted `bun test` for config YAML, registry reload, ConfigPage and API calls — 142 passed (`config-tests.txt`).
+- Preview `api` config requests before/after the review fix: stale malformed and schema-invalid drafts now return a typed 409; matching drafts return 422 (`before-invalid-config-api.txt`, `after-invalid-config-api.txt`).
+- Preview dashboard Ctrl+S: validation failure before, disk-conflict banner with draft intact after (`before-1440x900-invalid-stale-save.png`, `before-390x844-invalid-stale-save.png`, `after-1440x900-invalid-stale-save.png`, `after-390x844-invalid-stale-save.png`).
