@@ -1,0 +1,64 @@
+$ bun test packages/server/src/http/server.test.ts --test-name-pattern "GET catch-all"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/server.test.ts:
+51 |       expect({ status: head.status, contentType: head.headers.get("content-type"), body: await head.text() }).toEqual({
+52 |         status: 200,
+53 |         contentType: htmlType,
+54 |         body: "",
+55 |       });
+56 |       expect(responses).toEqual(expected);
+                             ^
+error: expect(received).toEqual(expected)
+
+@@ -2,16 +2,12 @@
+    {
+-     "body": {
+-       "error": "not found",
+-     },
+-     "contentType": "application/json",
++     "body": "<h1>Dashboard fixture</h1>",
++     "contentType": "text/html; charset=utf-8",
+      "path": "/api/no-such-route",
+-     "status": 404,
++     "status": 200,
+    },
+    {
+-     "body": {
+-       "error": "not found",
+-     },
+-     "contentType": "application/json",
++     "body": "<h1>Dashboard fixture</h1>",
++     "contentType": "text/html; charset=utf-8",
+      "path": "/api/watchers/no-such-template",
+-     "status": 404,
++     "status": 200,
+    },
+
+- Expected  - 10
++ Received  + 6
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_unknown-api-get-404-cde65058/packages/server/src/http/server.test.ts:56:25)
+(fail) GET catch-all > returns JSON for unknown API paths and preserves health and dashboard routing [44.99ms]
+60 |   });
+61 | 
+62 |   it("returns a JSON 404 for unknown API paths without dashboard assets", async () => {
+63 |     const { app } = setup();
+64 |     const response = await app.request("/api/no-such-route");
+65 |     expect(response.status).toBe(404);
+                                 ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 200
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_unknown-api-get-404-cde65058/packages/server/src/http/server.test.ts:65:29)
+(fail) GET catch-all > returns a JSON 404 for unknown API paths without dashboard assets [17.89ms]
+
+ 0 pass
+ 55 filtered out
+ 2 fail
+ 3 expect() calls
+Ran 2 tests across 1 file. [1.66s]
+
+Exit code: 1
