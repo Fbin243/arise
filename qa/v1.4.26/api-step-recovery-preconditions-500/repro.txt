@@ -1,0 +1,27 @@
+Arise v1.4.26; requests use lab-api against port 7850
+Attempt 1
+$ bin/lab-api POST /api/quests/297c5cc3-e019-4519-b70a-49630c42ab6e/steps/qa-missing/retry -d '{}' -w '
+HTTP %{http_code}
+'
+{"error":"unknown step qa-missing"}
+HTTP 500
+exit=0
+$ bin/lab-api POST /api/quests/11648c09-c09b-4775-ab05-e1e04e204e08/steps/ready/retry -d '{}' -w '
+HTTP %{http_code}
+'
+{"error":"quest is already finished"}
+HTTP 500
+exit=0
+Attempt 2
+$ bin/lab-api POST /api/quests/297c5cc3-e019-4519-b70a-49630c42ab6e/steps/qa-missing/retry -d '{}' -w '
+HTTP %{http_code}
+'
+{"error":"unknown step qa-missing"}
+HTTP 500
+exit=0
+$ bin/lab-api POST /api/quests/11648c09-c09b-4775-ab05-e1e04e204e08/steps/ready/retry -d '{}' -w '
+HTTP %{http_code}
+'
+{"error":"quest is already finished"}
+HTTP 500
+exit=0
