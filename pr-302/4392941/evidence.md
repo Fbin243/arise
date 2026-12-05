@@ -1,0 +1,4 @@
+- Spawned `bun test` regressions before their fixes: 4 reproduced dropped edits; 2 reproduced filenames misread as edits. [regression-before.txt](regression-before.txt), [file-regression-before.txt](file-regression-before.txt)
+- Spawned CLI, recovery, and shared parser tests after the fixes: 78 passed. [tests-after.txt](tests-after.txt)
+- `bun run check:fast`: 263 passed; `bun run forbidden-paths`: passed. [check-fast.txt](check-fast.txt), [forbidden-paths.txt](forbidden-paths.txt)
+- `arise facts` against the recovery API: commands, exit codes, requests, and saved reads. [Repeatable before](facts-before.txt), [repeatable after](facts-after.txt), [file before](facts-file-before.txt), [file after](facts-file-after.txt)
