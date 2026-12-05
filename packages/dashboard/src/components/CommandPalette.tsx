@@ -60,16 +60,16 @@ interface ResultsProps {
 
 interface KeyControls extends ResultsProps {
   search: RefObject<HTMLInputElement | null>;
-  onClose: () => void;
+  dismiss: () => void;
 }
 
 function paletteKey(e: KeyboardEvent, controls: KeyControls): void {
-  const { search, results, shown, index, pick, setActive, onClose } = controls;
+  const { search, results, shown, index, pick, setActive, dismiss } = controls;
   if (e.nativeEvent.isComposing) return;
   const editing = e.target instanceof HTMLInputElement;
   if (e.key === "Escape") {
     e.preventDefault();
-    onClose();
+    dismiss();
     return;
   }
   if (e.key === "Enter") {
@@ -104,7 +104,7 @@ function paletteNavigation(e: KeyboardEvent, editing: boolean): boolean {
 function PaletteSearch({ search, query, activeId, onQuery }: {
   search: RefObject<HTMLInputElement | null>; query: string; activeId: string | undefined; onQuery: (query: string) => void;
 }) {
-  return <input ref={search} autoFocus type="text" role="combobox" aria-expanded="true" aria-controls="palette-list"
+  return <input ref={search} type="text" role="combobox" aria-expanded="true" aria-controls="palette-list"
     aria-autocomplete="list" aria-activedescendant={activeId}
     aria-label="Go to a page, run an action, or find an item"
     placeholder="Type to search pages, actions, quests, agents…"
@@ -136,7 +136,11 @@ function PaletteResults({ shown, index, results, setActive, pick }: ResultsProps
   </div>;
 }
 
-export function CommandPalette({ onClose, onPick }: { onClose: () => void; onPick: (entry: PaletteEntry) => void }) {
+export function CommandPalette({ returnFocus, onClose, onPick }: {
+  returnFocus?: HTMLElement | null;
+  onClose: () => void;
+  onPick: (entry: PaletteEntry) => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -151,16 +155,26 @@ export function CommandPalette({ onClose, onPick }: { onClose: () => void; onPic
   const shown = useMemo(() => visibleEntries(query, fixed, extra), [query, fixed, extra]);
   const index = Math.min(active, Math.max(shown.length - 1, 0));
   useEffect(() => {
+    if (state !== "open") return;
     const el = ref.current;
     if (el && !el.open) el.showModal();
+    search.current?.focus();
+  }, [state]);
+  useEffect(() => {
+    const el = ref.current;
     return () => el?.close();
   }, []);
+  const dismiss = () => {
+    ref.current?.close();
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    onClose();
+  };
   const pick = (entry: PaletteEntry | undefined) => {
     if (entry === undefined) return;
     onClose();
     onPick(entry);
   };
-  const controls = { search, results, shown, index, pick, setActive, onClose };
+  const controls = { search, results, shown, index, pick, setActive, dismiss };
   return (
     <dialog
       ref={ref}
@@ -169,7 +183,7 @@ export function CommandPalette({ onClose, onPick }: { onClose: () => void; onPic
       inert={state === "closed"}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        dismiss();
       }}
       onKeyDown={(e) => paletteKey(e, controls)}
       className="frame motion-modal m-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] overflow-visible border border-accent/50 bg-bg-2 p-0 text-fg backdrop:bg-bg/80"

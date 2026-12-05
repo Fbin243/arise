@@ -34,10 +34,13 @@ export function useTooltipTarget(id: string) {
       timer.current = setTimeout(hide, 120);
     }
     function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || !active.current) return;
+      const target = active.current;
+      if (event.key !== "Escape" || !target) return;
+      const modal = event.target instanceof Element ? event.target.closest("dialog[open]") : null;
+      hide();
+      if (modal && !modal.contains(target)) return;
       event.preventDefault();
       event.stopPropagation();
-      hide();
     }
     const observer = new MutationObserver(() => { if (active.current && !active.current.isConnected) hide(); });
     observer.observe(document.body, { childList: true, subtree: true });
