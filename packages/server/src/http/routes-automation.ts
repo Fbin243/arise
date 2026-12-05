@@ -51,6 +51,11 @@ async function applyChange(d: ExtRouteDeps): Promise<string[]> {
 function integrationRoutes(d: ExtRouteDeps) {
   const viewIn = (repo: string | undefined, ext: Parameters<ModuleHost["view"]>[0]) =>
     integrationView(d.engine, repo === undefined || repo === "" ? undefined : d.engine.config.repoByRef(repo), hostOf(d).view(ext));
+  const requireIntegration = (id: string, repo: string | undefined) => {
+    const ext = setOf(d, repo).get(id);
+    if (ext === undefined) throw new HttpError(404, `unknown integration ${id}`);
+    return ext;
+  };
   const view = (id: string, repo: string | undefined) => {
     const ext = setOf(d, repo).get(id);
     return ext === undefined ? null : viewIn(repo, ext);
@@ -61,17 +66,17 @@ function integrationRoutes(d: ExtRouteDeps) {
       return c.json({ items: setOf(d, repo).list.map((e) => viewIn(repo, e)) });
     })
     .get("/integrations/:id", valid("query", repoQuery), (c) => {
-      const ext = setOf(d, c.req.valid("query").repo).get(c.req.param("id"));
-      if (ext === undefined) throw new HttpError(404, `unknown integration ${c.req.param("id")}`);
-      return c.json(viewIn(c.req.valid("query").repo, ext));
+      const repo = c.req.valid("query").repo;
+      return c.json(viewIn(repo, requireIntegration(c.req.param("id"), repo)));
     })
     .patch("/integrations/:id", valid("query", targetQuery), valid("json", toggleBody), async (c) => {
       const q = c.req.valid("query");
       const { enabled } = c.req.valid("json");
       const id = c.req.param("id");
       const target = targetOf(d.engine, q.scope, q.repo);
+      const ext = requireIntegration(id, q.repo);
       updateIntegrationConfig(target, id, (cur) => ({ ...cur, enabled }));
-      const owned = d.engine.config.basePacks.find((pack) => pack.tier === "builtin" && pack.dir === setOf(d, q.repo).get(id)?.dir);
+      const owned = d.engine.config.basePacks.find((pack) => pack.tier === "builtin" && pack.dir === ext.dir);
       if (owned !== undefined) dropPackEnabled(target, owned.id);
       const reloadProblems = await applyChange(d);
       return c.json({ ok: true, reloadProblems, integration: view(id, q.repo) });
