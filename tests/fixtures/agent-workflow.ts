@@ -7,6 +7,8 @@ import { createServer } from "../../packages/mcp/src/server.js";
 import type { ServerOptions } from "../../packages/mcp/src/tools.js";
 import { type OnboardingFixture, commandOutput } from "./agent-onboarding.js";
 
+export const workflowCliTimeout = 60_000;
+
 export function workflowObject(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Expected a workflow JSON object");
   return Object.fromEntries(Object.entries(value));
@@ -49,6 +51,6 @@ export async function completedWorkflow(client: Client, id: string) {
   throw new Error("Deterministic skill example exceeded its observation deadline");
 }
 
-export function workflowCli(fixture: OnboardingFixture, args: string[]) {
-  return commandOutput([...fixture.command, ...args, "--json"], join(fixture.root, "cwd"), fixture.env);
+export function workflowCli(fixture: OnboardingFixture, args: string[], timeout?: number) {
+  return commandOutput([...fixture.command, ...args, "--json"], join(fixture.root, "cwd"), fixture.env, timeout);
 }

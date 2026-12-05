@@ -161,14 +161,14 @@ function readinessError(error: unknown): void {
   if (!("code" in error) && error.name !== "TimeoutError") throw error;
 }
 
-export async function commandOutput(command: string[], cwd: string, env: Record<string, string>) {
+export async function commandOutput(command: string[], cwd: string, env: Record<string, string>, timeout = commandTimeoutMs) {
   const child = Bun.spawn(command, {
     cwd,
     env,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: commandTimeoutMs,
+    timeout,
     killSignal: "SIGKILL",
   });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
