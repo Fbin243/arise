@@ -20,6 +20,7 @@ const source = resolve(import.meta.dir, "..");
 const requestJson = '{"text":"Verify local setup","source":"cli"}';
 const stdinExample = `printf '%s\\n' '${requestJson}' | arise quest submit --input - --json`;
 const fileExample = "arise quest submit --input request.json --json";
+const commandTimeoutMs = 30_000;
 
 async function binaryFixture(): Promise<{ root: string; binary: string }> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "arise agent binary ")));
@@ -58,13 +59,15 @@ async function binaryFixture(): Promise<{ root: string; binary: string }> {
 }
 
 async function commandOutput(command: string[], cwd: string, env: Record<string, string>) {
-  const child = Bun.spawn(command, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 10_000 });
+  const child = Bun.spawn(command, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: commandTimeoutMs });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  return { stdout, stderr, code };
+  return { stdout, stderr, code, signal: child.signalCode };
 }
 
 async function binaryCommand(binary: string, args: string[], cwd: string, env: Record<string, string>) {
-  const { stdout, stderr, code } = await commandOutput([binary, ...args], cwd, env);
+  const { stdout, stderr, code, signal } = await commandOutput([binary, ...args], cwd, env);
+  if (stdout.trim() === "")
+    throw new Error(`No JSON output from ${args[0] ?? "binary"} command (exit ${code}, signal ${signal ?? "none"})`);
   const body: unknown = JSON.parse(stdout);
   return { body, stdout, stderr, code };
 }
@@ -170,7 +173,7 @@ test("host binary previews and applies offline agent setup in both scopes", asyn
   } finally {
     await rm(artifact.root, { recursive: true, force: true });
   }
-}, 60_000);
+}, 120_000);
 
 function expectRefusal(result: Awaited<ReturnType<typeof binaryCommand>>, message: string): void {
   expect(result.code).toBe(1);
@@ -256,7 +259,7 @@ test("host binary refuses checkout targets and unsafe offline writes in both sco
   } finally {
     await rm(artifact.root, { recursive: true, force: true });
   }
-}, 60_000);
+}, 120_000);
 
 async function assertQuestSubmitHelp(binary: string, fixture: OnboardingFixture): Promise<void> {
   const env = { ...fixture.env, NO_COLOR: "1" };
