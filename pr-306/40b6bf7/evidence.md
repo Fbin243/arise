@@ -1,0 +1,4 @@
+- `bun test server.test.ts` (filtered to `GET catch-all`, before fix): 2 expected failures; both typo paths returned HTTP 200 HTML with assets. `api-routing-before.txt`
+- `bun test` (routing, static handler, authentication, after fix): 65 passed. `api-routing-after.txt`
+- `bun run check:fast`: lint, format, typecheck, and 263 smoke tests passed. `check-fast.txt`
+- `bun run forbidden-paths`: passed. `forbidden-paths.txt`
