@@ -1,0 +1,4 @@
+- `bun run test:browser` — 2 passed after the fix; the preservation assertion failed before it. See `browser-before.txt` and `browser-after.txt`.
+- `bun test ./packages/core/src/recovery ./packages/server/src/app/recovery.test.ts` — 122 passed (`recovery-after.txt`).
+- `bun run check:fast` — 267 smoke tests passed (`check-fast.txt`); `bun run forbidden-paths` passed (`forbidden-paths.txt`).
+- Branch preview — API and CLI results in `api-cli-before.txt` and `api-cli-after.txt`; reopened Dashboard Facts editor in `before-{1440x900,390x844}-null-fact.png` and `after-{1440x900,390x844}-null-fact.png`.
