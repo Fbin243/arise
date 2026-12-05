@@ -57,11 +57,12 @@ test("dispatches stop only when a quest ID or --all is supplied", async () => {
     expect(stopAll).toHaveBeenCalledTimes(1);
     expect(stopQuest).toHaveBeenCalledTimes(1);
   } finally {
-    process.exitCode = exitCode;
+    process.exitCode = exitCode ?? 0;
     stopAll.mockRestore();
     stopQuest.mockRestore();
     questIdentity.mockRestore();
     error.mockRestore();
     log.mockRestore();
   }
+  expect(process.exitCode).toBe(exitCode ?? 0);
 });
