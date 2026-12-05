@@ -53,7 +53,7 @@ test("permanent mutex databases, their sidecars and nested installation markers 
   mkdirSync(join(dir, "state"));
   mkdirSync(join(dir, "bin"));
   acquireRecoveryGuard(join(dir, "bin", ".arise-upgrade.lock.gate"), "op1")();
-  for (const base of ["state/upgrade.lock.gate.sqlite", "bin/.arise-upgrade.lock.gate.sqlite"]) {
+  for (const base of ["state/home.lock.guard.sqlite", "state/upgrade.lock.gate.sqlite", "bin/.arise-upgrade.lock.gate.sqlite"]) {
     for (const suffix of ["", "-journal", "-wal", "-shm"]) {
       const path = `${base}${suffix}`;
       if (path !== "bin/.arise-upgrade.lock.gate.sqlite") writeFileSync(join(dir, path), "permanent mutex", { mode: 0o600 });

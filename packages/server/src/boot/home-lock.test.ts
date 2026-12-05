@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type LockDeps, acquireHomeLock, acquireHomeLockWithin, homeLockPath, liveHolder, processLockDeps } from "./home-lock.js";
@@ -17,6 +28,14 @@ function home(): string {
 
 function deps(table: Record<number, string>): LockDeps {
   return { alive: (pid) => pid in table, startId: (pid) => table[pid] ?? "", gone: (pid) => !(pid in table) };
+}
+
+function seedGuard(dir: string, evidence: string | Buffer = JSON.stringify({ pid: 10, startId: "old" })): string {
+  const path = homeLockPath(dir);
+  mkdirSync(dirname(path), { recursive: true });
+  const guard = `${path}.guard`;
+  writeFileSync(guard, evidence);
+  return guard;
 }
 
 describe("home lock", () => {
@@ -90,14 +109,12 @@ describe("home lock", () => {
     mkdirSync(dirname(homeLockPath(dir)), { recursive: true });
     writeFileSync(homeLockPath(dir), JSON.stringify({ pid: 10, startId: "dead" }));
     const table = deps({ 11: "first", 12: "second" });
-    let calls = 0;
     let contender: boolean | undefined;
     const first = acquireHomeLock(dir, 11, {
       ...table,
-      startId: (pid) => {
-        calls++;
-        if (calls === 2) contender = acquireHomeLock(dir, 12, table).ok;
-        return table.startId(pid);
+      gone: (pid) => {
+        contender = acquireHomeLock(dir, 12, table).ok;
+        return table.gone?.(pid) === true;
       },
     });
     expect(first.ok).toBe(true);
@@ -114,6 +131,142 @@ describe("home lock", () => {
     expect(acquireHomeLock(dir, 11, deps({ 11: "live" })).ok).toBe(false);
     expect(readFileSync(guard, "utf8")).toBe("orphan evidence");
     expect(existsSync(homeLockPath(dir))).toBe(false);
+  });
+
+  test("a reused guard PID is stale only when the new start identity is known", () => {
+    const dir = home();
+    const guard = seedGuard(dir);
+    const result = acquireHomeLock(dir, 11, deps({ 10: "reused", 11: "mine" }));
+    expect(result.ok).toBe(true);
+    expect(existsSync(guard)).toBe(false);
+    if (result.ok) result.release();
+  });
+
+  test.each([
+    { alive: true, start: "" },
+    { alive: false, start: "different" },
+  ])("uncertain owner probes cannot evict a well-formed guard (%j)", ({ alive, start }) => {
+    const dir = home();
+    const guard = seedGuard(dir);
+    const evidence = readFileSync(guard, "utf8");
+    const unknown: LockDeps = { alive: () => alive, startId: (pid) => (pid === 11 ? "mine" : start) };
+    expect(acquireHomeLock(dir, 11, unknown)).toEqual({ ok: false, guard, conflict: { kind: "unverifiable" } });
+    expect(readFileSync(guard, "utf8")).toBe(evidence);
+    expect(existsSync(homeLockPath(dir))).toBe(false);
+  });
+
+  test("an empty start identity cannot be evicted even with a gone PID", () => {
+    const dir = home();
+    const evidence = JSON.stringify({ pid: 10, startId: "" });
+    const guard = seedGuard(dir, evidence);
+    expect(acquireHomeLock(dir, 11, deps({ 11: "mine" }))).toEqual({ ok: false, guard, conflict: { kind: "unverifiable" } });
+    expect(readFileSync(guard, "utf8")).toBe(evidence);
+  });
+
+  test("an invalid UTF-8 record cannot be evicted even with a gone PID", () => {
+    const dir = home();
+    const evidence = Buffer.from('{"pid":10,"startId":"\xff"}', "latin1");
+    const guard = seedGuard(dir, evidence);
+    expect(acquireHomeLock(dir, 11, deps({ 11: "mine" }))).toEqual({ ok: false, guard, conflict: { kind: "unverifiable" } });
+    expect(readFileSync(guard)).toEqual(evidence);
+  });
+
+  test("a different legacy ps identity is not proof that a live PID was reused", () => {
+    const dir = home();
+    const evidence = JSON.stringify({ pid: process.pid, startId: "Sat Dec  5 00:20:41 2026" });
+    const guard = seedGuard(dir, evidence);
+    expect(acquireHomeLock(dir, process.pid)).toEqual({ ok: false, guard, conflict: { kind: "unverifiable" } });
+    expect(readFileSync(guard, "utf8")).toBe(evidence);
+  });
+
+  test("an acquirer with no start identity does not leave an unverifiable guard", () => {
+    const dir = home();
+    expect(() => acquireHomeLock(dir, 11, deps({}))).toThrow("cannot identify the acquiring process");
+    expect(existsSync(`${homeLockPath(dir)}.guard`)).toBe(false);
+  });
+
+  test("a non-regular guard is preserved even if its target records a stale owner", () => {
+    const dir = home();
+    const guard = seedGuard(dir);
+    const target = join(dir, "evidence");
+    renameSync(guard, target);
+    symlinkSync(target, guard);
+    expect(acquireHomeLock(dir, 11, deps({ 11: "mine" }))).toEqual({ ok: false, guard, conflict: { kind: "unverifiable" } });
+    expect(lstatSync(guard).isSymbolicLink()).toBe(true);
+  });
+
+  test.skipIf(process.getuid?.() === 0)("an unreadable guard is preserved", () => {
+    const dir = home();
+    const guard = seedGuard(dir);
+    const evidence = readFileSync(guard, "utf8");
+    chmodSync(guard, 0o000);
+    try {
+      expect(acquireHomeLock(dir, 11, deps({ 11: "mine" }))).toEqual({ ok: false, guard, conflict: { kind: "unverifiable" } });
+    } finally {
+      chmodSync(guard, 0o600);
+    }
+    expect(readFileSync(guard, "utf8")).toBe(evidence);
+  });
+
+  test.each(["replaced", "rewritten", "unproved"])("recovery preserves a guard %s during its second owner probe", (change) => {
+    const dir = home();
+    const guard = seedGuard(dir);
+    const original = readFileSync(guard, "utf8");
+    const replacement = JSON.stringify({ pid: 12, startId: "replacement" });
+    let probes = 0;
+    const result = acquireHomeLock(dir, 11, {
+      ...deps({ 11: "mine", 12: "replacement" }),
+      gone() {
+        probes++;
+        if (probes !== 2) return true;
+        if (change === "replaced") {
+          writeFileSync(`${guard}.replacement`, original);
+          renameSync(`${guard}.replacement`, guard);
+        }
+        if (change === "rewritten") writeFileSync(guard, replacement);
+        return change !== "unproved";
+      },
+    });
+    expect(probes).toBe(2);
+    expect(result.ok).toBe(false);
+    expect(readFileSync(guard, "utf8")).toBe(change === "rewritten" ? replacement : original);
+    expect(existsSync(homeLockPath(dir))).toBe(false);
+  });
+
+  test("concurrent processes observing the same stale guard elect one main lock owner", async () => {
+    const dir = home();
+    const guard = seedGuard(dir);
+    const module = join(import.meta.dir, "home-lock.ts");
+    const code = `
+      import { acquireHomeLockWithin } from ${JSON.stringify(module)};
+      import { existsSync, writeFileSync } from "node:fs";
+      const [id, other] = process.argv.slice(1);
+      let first = true;
+      const result = await acquireHomeLockWithin(${JSON.stringify(dir)}, Number(id), 300, {
+        alive: (pid) => pid !== 10,
+        startId: String,
+        gone(pid) {
+          if (pid !== 10) return false;
+          if (first) {
+            first = false;
+            writeFileSync(id, "");
+            const deadline = Date.now() + 3000;
+            while (!existsSync(other) && Date.now() < deadline) Bun.sleepSync(5);
+            if (!existsSync(other)) process.exit(3);
+          }
+          return true;
+        },
+      });
+      process.exit(result.ok ? 0 : 2);
+    `;
+    const children = [
+      Bun.spawn([process.execPath, "-e", code, "11", "12"], { cwd: dir }),
+      Bun.spawn([process.execPath, "-e", code, "12", "11"], { cwd: dir }),
+    ];
+    expect((await Promise.all(children.map((child) => child.exited))).sort()).toEqual([0, 2]);
+    expect(existsSync(guard)).toBe(false);
+    const owner = liveHolder(dir, deps({ 11: "11", 12: "12" }));
+    expect([11, 12]).toContain(owner?.pid ?? 0);
   });
 
   test("waiting acquires once the holder has gone", async () => {

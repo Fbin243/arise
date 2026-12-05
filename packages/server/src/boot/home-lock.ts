@@ -1,19 +1,24 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-
-export interface LockHolder {
-  pid: number;
-  startId: string;
-}
+import { inspectGuard, type LockHolder, removeStaleGuard, sameInode } from "./home-guard.js";
 
 export interface LockDeps {
   alive(pid: number): boolean;
   startId(pid: number): string;
   gone?(pid: number): boolean;
+  comparableGuardIds?(recorded: string, current: string): boolean;
 }
 
-export type Acquired = { ok: true; release(): void } | { ok: false; holder: LockHolder };
+type GuardConflict = { kind: "live"; pid: number } | { kind: "unverifiable" } | { kind: "stale"; cause?: unknown };
+
+interface GuardBlocked {
+  ok: false;
+  guard: string;
+  conflict: GuardConflict;
+}
+
+export type Acquired = { ok: true; release(): void } | { ok: false; holder: LockHolder } | GuardBlocked;
 
 const HolderSchema = z.strictObject({ pid: z.number().int().positive(), startId: z.string() });
 
@@ -49,6 +54,9 @@ export const processLockDeps: LockDeps = {
     }
   },
   startId: processStartId,
+  comparableGuardIds(recorded, current) {
+    return process.platform === "linux" && /^\d+$/.test(recorded) && /^\d+$/.test(current);
+  },
   gone(pid) {
     try {
       process.kill(pid, 0);
@@ -92,30 +100,67 @@ export function liveHolder(home: string, deps: LockDeps = processLockDeps): Lock
   return live(holder, deps) ? holder : undefined;
 }
 
+export function verifiedGuardStartId(holder: LockHolder, deps: LockDeps = processLockDeps): string {
+  const current = deps.startId(holder.pid);
+  if (current !== holder.startId && deps.comparableGuardIds?.(holder.startId, current) === false) return "";
+  return current;
+}
+
+function guardOwner(holder: LockHolder, deps: LockDeps): GuardConflict {
+  if (deps.gone?.(holder.pid) === true) return { kind: "stale" };
+  if (!deps.alive(holder.pid)) return { kind: "unverifiable" };
+  const current = verifiedGuardStartId(holder, deps);
+  if (current === "") return { kind: "unverifiable" };
+  return current === holder.startId ? { kind: "live", pid: holder.pid } : { kind: "stale" };
+}
+
+function createGuard(guard: string, me: LockHolder, deps: LockDeps): GuardBlocked | undefined {
+  if (create(guard, me)) return undefined;
+  const prior = inspectGuard(guard);
+  if (prior.kind === "record") {
+    const conflict = guardOwner(prior.holder, deps);
+    if (conflict.kind !== "stale") return { ok: false, guard, conflict };
+    try {
+      if (!removeStaleGuard(guard, prior, (holder) => guardOwner(holder, deps).kind === "stale")) {
+        return { ok: false, guard, conflict: { kind: "unverifiable" } };
+      }
+    } catch (cause) {
+      return { ok: false, guard, conflict: { kind: "stale", cause } };
+    }
+  } else if (prior.kind === "unverifiable") {
+    return { ok: false, guard, conflict: { kind: "unverifiable" } };
+  }
+  if (create(guard, me)) return undefined;
+  const current = inspectGuard(guard);
+  const conflict = current.kind === "record" ? guardOwner(current.holder, deps) : { kind: "unverifiable" as const };
+  return { ok: false, guard, conflict };
+}
+
 export function acquireHomeLock(home: string, pid: number, deps: LockDeps = processLockDeps): Acquired {
   const path = homeLockPath(home);
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const guard = `${path}.guard`;
-  if (!create(guard, { pid, startId: deps.startId(pid) })) return { ok: false, holder: readHolder(path) ?? { pid: 0, startId: "" } };
-  const owner = lstatSync(guard);
+  const me = { pid, startId: deps.startId(pid) || deps.startId(pid) };
+  if (me.startId === "") throw new Error("cannot identify the acquiring process");
+  const blocked = createGuard(guard, me, deps);
+  if (blocked !== undefined) return blocked;
+  const owner = lstatSync(guard, { bigint: true });
   try {
-    return acquireGuarded(path, pid, deps);
+    return acquireGuarded(path, me, deps);
   } finally {
-    const current = lstatSync(guard);
-    if (current.isFile() && current.dev === owner.dev && current.ino === owner.ino) unlinkSync(guard);
+    const current = lstatSync(guard, { bigint: true, throwIfNoEntry: false });
+    if (current?.isFile() && sameInode(current, owner)) unlinkSync(guard);
   }
 }
 
-function acquireGuarded(path: string, pid: number, deps: LockDeps): Acquired {
-  const me: LockHolder = { pid, startId: deps.startId(pid) };
-  if (me.startId === "") throw new Error("cannot identify the acquiring process");
+function acquireGuarded(path: string, me: LockHolder, deps: LockDeps): Acquired {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (create(path, me)) {
       return {
         ok: true,
         release() {
           const holder = readHolder(path);
-          if (holder?.pid === pid && holder.startId === me.startId) unlinkSync(path);
+          if (holder?.pid === me.pid && holder.startId === me.startId) unlinkSync(path);
         },
       };
     }
