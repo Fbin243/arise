@@ -1,0 +1,33 @@
+Arise v1.4.26 (pinned release documentation)
+$ nl -ba source/docs/desktop.md | sed -n "7,27p"
+     7	## Install
+     8	
+     9	The private prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases/tag/v1.0.0-rc.1), published on 2026-11-26, includes:
+    10	
+    11	- Apple silicon macOS: `darwin-arm64-Arise_1.0.0-rc.1_aarch64.dmg`.
+    12	- Intel macOS: `darwin-x64-Arise_1.0.0-rc.1_x64.dmg`.
+    13	- Linux x64: `linux-x64-Arise_1.0.0-rc.1_amd64.AppImage` or `linux-x64-Arise_1.0.0-rc.1_amd64.deb`.
+    14	
+    15	Future desktop releases omit the Intel DMG to reduce hosted-runner usage. The published RC1 Intel DMG remains available and unchanged. Intel CLI archives remain cross-compiled on Apple silicon; use the CLI and browser dashboard if a later release has no Intel desktop bundle. Cross-compilation does not establish native Intel runtime compatibility.
+    16	
+    17	Requirements: macOS 13+, or Linux with WebKitGTK 4.1 and glibc 2.35+ (Ubuntu 22.04 or equivalent). No Bun or source checkout is needed. Repository workflows need Git; bundled agents also need [OpenCode](#opencode) and provider/model setup. Linux arm64 desktop bundles and Windows builds are not included in this RC.
+    18	
+    19	### Download and verify
+    20	
+    21	Use a GitHub account with repository access. After `gh auth login`, download one asset and its checksums in an empty directory. This example selects Apple silicon macOS; replace `asset` with the filename for your platform:
+    22	
+    23	```bash
+    24	asset=darwin-arm64-Arise_1.0.0-rc.1_aarch64.dmg
+    25	gh release download v1.0.0-rc.1 --repo Fbin243/arise \
+    26	  --pattern "$asset" --pattern SHA256SUMS
+    27	grep "  ${asset}$" SHA256SUMS | shasum -a 256 -c
+exit=0
+$ jq -r '.tag, (.assets[] | select(endswith(".dmg")))' lab.json
+v1.4.26
+darwin-arm64-Arise_1.4.26_aarch64.dmg
+exit=0
+$ grep -n "releases/tag/v1.0.0-rc.1\|release download v1.0.0-rc.1" source/docs/desktop.md
+9:The private prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases/tag/v1.0.0-rc.1), published on 2026-11-26, includes:
+25:gh release download v1.0.0-rc.1 --repo Fbin243/arise \
+exit=0
+The lab inventory and the pinned guide were compared twice. No private release was downloaded.
