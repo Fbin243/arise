@@ -81,7 +81,7 @@ function readTail(file: LogFile, offset: number, limit: number, minLevel: LevelN
       const entry = normalizeLine(line);
       if (entry === null || levelRank(entry.level) < minRank) continue;
       entries.push({ ...entry, id: `${file.key}:${end}` });
-      if (entries.length === limit) break;
+      if (entries.length >= limit) break;
     }
   } finally {
     closeSync(fd);

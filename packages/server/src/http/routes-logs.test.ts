@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { setup } from "../app/test-support.js";
-import { FileLog, type FileLogOptions, type PositionedLogEntry } from "../infra/logger.js";
+import { FileLog, type FileLogOptions, type LogEntry, type PositionedLogEntry } from "../infra/logger.js";
 import { opsRoutes } from "./routes-ops.js";
 
 interface Snapshot {
@@ -133,6 +133,23 @@ test("rotated files keep their positions and an expired cursor replays the newes
     } finally {
       await expired.close();
     }
+  } finally {
+    close();
+  }
+});
+
+test("fractional replay history tails round up like legacy tails", async () => {
+  const { app, log, snapshot, close } = fixture();
+  try {
+    log.write(Array.from({ length: 1024 }, (_, ts) => JSON.stringify({ ts, level: "warn", msg: `entry ${ts}` })).join("\n"));
+    const legacy = await app.request("/logs?tail=1.5");
+    expect(legacy.status).toBe(200);
+    const { entries } = (await legacy.json()) as { entries: LogEntry[] };
+    expect(entries.map((entry) => entry.ts)).toEqual([1022, 1023]);
+
+    const replay = await snapshot("&tail=1.5");
+    expect(replay.entries).toHaveLength(2);
+    expect(replay.entries.map(({ id: _id, ...entry }) => entry)).toEqual(entries);
   } finally {
     close();
   }
