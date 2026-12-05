@@ -1,0 +1,4 @@
+$ bun scripts/binary-smoke.ts --no-build "--idle=10" "--startup-ms=5000" --confirm-slow-startup
+arise 1.4.40 (api 1, config 1)
+binary 98.7 MB, startup 649 ms, rss 130.0 MB after 10s idle
+binary smoke ok

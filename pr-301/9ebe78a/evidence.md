@@ -1,0 +1,4 @@
+- CI run `47518589931`: injected 5.5 s CLI startup delays, 64 targeted tests, fast checks, dashboard build and forbidden paths (`cli-ci-*.txt`).
+- Isolated Chrome preview at 1440×900 and 1024×700: `*-offline-doctor.png` and `*-doctor-first.png` (`doctor-preview.txt`).
+- Facts CLI startup-delay reproduction and 24 focused tests (`facts-ci-*.txt`).
+- macOS binary smoke: injected transient RSS passed; repeated overage failed. Native build, 38 targeted tests, fast checks and forbidden paths passed (`binary-ci-*.txt`).

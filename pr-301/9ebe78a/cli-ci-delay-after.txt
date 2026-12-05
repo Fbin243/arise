@@ -1,0 +1,6 @@
+bun test v1.4.4 (38afee6c8) 3x PARALLEL
+
+ 63 pass
+ 0 fail
+ 359 expect() calls
+Ran 63 tests across 3 files. [116.62s]

@@ -1,0 +1,7 @@
+arise 1.4.40 (api 1, config 1)
+binary 98.7 MB, startup 672 ms, rss 251.8 MB after 10s idle
+confirming smoke budgets with fresh daemon (1/2)
+binary 98.7 MB, startup 478 ms, rss 249.6 MB after 10s idle
+confirming smoke budgets with fresh daemon (2/2)
+binary 98.7 MB, startup 465 ms, rss 246.2 MB after 10s idle
+binary smoke ok

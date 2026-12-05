@@ -1,0 +1,290 @@
+$ bun scripts/build-binary.ts --host
+$ bun run --filter @arise/dashboard build
+@arise/dashboard build: vite v8.4.0 building client environment for production...
+@arise/dashboard build: transforming...
+@arise/dashboard build: [plugin rolldown:vite-resolve] Module "node:fs/promises" has been externalized for browser compatibility, imported by "<worktree>/packages/client/src/auth.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+@arise/dashboard build: [plugin rolldown:vite-resolve] Module "node:os" has been externalized for browser compatibility, imported by "<worktree>/packages/client/src/auth.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+@arise/dashboard build: [plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "<worktree>/packages/client/src/auth.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+@arise/dashboard build: ✓ 3272 modules transformed.
+@arise/dashboard build: rendering chunks...
+@arise/dashboard build: computing gzip size...
+@arise/dashboard build: dist/index.html                                                1.11 kB │ gzip:   0.57 kB
+@arise/dashboard build: dist/assets/chakra-petch-latin-700-normal-CnDBPjkL.woff2       9.90 kB
+@arise/dashboard build: dist/assets/chakra-petch-latin-600-normal-DVQm9bgb.woff2       9.96 kB
+@arise/dashboard build: dist/assets/ibm-plex-mono-latin-400-normal-DMJ8VG8y.woff2     14.70 kB
+@arise/dashboard build: dist/assets/ibm-plex-mono-latin-500-normal-DSY6xOcd.woff2     14.88 kB
+@arise/dashboard build: dist/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2     22.58 kB
+@arise/dashboard build: dist/assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2     24.18 kB
+@arise/dashboard build: dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2     24.25 kB
+@arise/dashboard build: dist/assets/index-CZpTrZhb.css                                75.98 kB │ gzip:  15.02 kB
+@arise/dashboard build: dist/assets/__vite-browser-external-YFfg31LF.js                0.09 kB │ gzip:   0.10 kB
+@arise/dashboard build: dist/assets/codeowners-C8r90Shi.js                             0.54 kB │ gzip:   0.31 kB
+@arise/dashboard build: dist/assets/shellsession-B_GwX1xA.js                           0.71 kB │ gzip:   0.43 kB
+@arise/dashboard build: dist/assets/tsv-sltzmVWM.js                                    0.73 kB │ gzip:   0.33 kB
+@arise/dashboard build: dist/assets/html-derivative-Baio4gzE.js                        0.84 kB │ gzip:   0.45 kB
+@arise/dashboard build: dist/assets/git-rebase-TI4Lxxu0.js                             0.98 kB │ gzip:   0.44 kB
+@arise/dashboard build: dist/assets/qmldir-DCQb3MpD.js                                 0.99 kB │ gzip:   0.44 kB
+@arise/dashboard build: dist/assets/csv-Dx-8-gkx.js                                    1.13 kB │ gzip:   0.36 kB
+@arise/dashboard build: dist/assets/git-commit-BSykSTBG.js                             1.22 kB │ gzip:   0.52 kB
+@arise/dashboard build: dist/assets/xsl-pKv06C_6.js                                    1.36 kB │ gzip:   0.49 kB
+@arise/dashboard build: dist/assets/shiki-engine-uYhRM2kg.js                           1.37 kB │ gzip:   0.74 kB
+@arise/dashboard build: dist/assets/sparql-D_iOobhT.js                                 1.47 kB │ gzip:   0.81 kB
+@arise/dashboard build: dist/assets/ini-B5eOa1yu.js                                    1.51 kB │ gzip:   0.49 kB
+@arise/dashboard build: dist/assets/fortran-fixed-form-DEKoE2YW.js                     1.66 kB │ gzip:   0.68 kB
+@arise/dashboard build: dist/assets/docker-IyjqRm3v.js                                 1.73 kB │ gzip:   0.59 kB
+@arise/dashboard build: dist/assets/dotenv-CuH5my32.js                                 1.74 kB │ gzip:   0.60 kB
+@arise/dashboard build: dist/assets/desktop-Dlh5hvp9.js                                1.82 kB │ gzip:   0.75 kB
+@arise/dashboard build: dist/assets/hxml-Dcm88srW.js                                   1.89 kB │ gzip:   0.89 kB
+@arise/dashboard build: dist/assets/dist-B8mUb9zZ.js                                   1.99 kB │ gzip:   1.27 kB
+@arise/dashboard build: dist/assets/erb-DhLjLuC9.js                                    2.13 kB │ gzip:   0.62 kB
+@arise/dashboard build: dist/assets/wenyan-C8pVoKbM.js                                 2.15 kB │ gzip:   1.08 kB
+@arise/dashboard build: dist/assets/jssm-DXw9l8Rf.js                                   2.23 kB │ gzip:   0.61 kB
+@arise/dashboard build: dist/assets/edge-CRMAoNmB.js                                   2.30 kB │ gzip:   0.67 kB
+@arise/dashboard build: dist/assets/reg-CRGYupPL.js                                    2.33 kB │ gzip:   0.69 kB
+@arise/dashboard build: dist/assets/diff-woXpYk--.js                                   2.56 kB │ gzip:   0.68 kB
+@arise/dashboard build: dist/assets/gleam-CSRkHgEL.js                                  2.57 kB │ gzip:   0.81 kB
+@arise/dashboard build: dist/assets/hy-CZbG8q4J.js                                     2.64 kB │ gzip:   1.17 kB
+@arise/dashboard build: dist/assets/openscad-BUDT5pXO.js                               2.81 kB │ gzip:   1.00 kB
+@arise/dashboard build: dist/assets/log-BNLmms1o.js                                    2.84 kB │ gzip:   0.89 kB
+@arise/dashboard build: dist/assets/yaml-steps-DOlo0SVA.js                             2.86 kB │ gzip:   1.32 kB
+@arise/dashboard build: dist/assets/json-H-qCBhBa.js                                   2.87 kB │ gzip:   0.81 kB
+@arise/dashboard build: dist/assets/cairo-DLTphjLi.js                                  2.93 kB │ gzip:   0.80 kB
+@arise/dashboard build: dist/assets/berry-DKpUyyne.js                                  2.99 kB │ gzip:   0.80 kB
+@arise/dashboard build: dist/assets/jsonl-CmCQp5Yx.js                                  3.00 kB │ gzip:   0.78 kB
+@arise/dashboard build: dist/assets/jsonc-CYpm1nAK.js                                  3.10 kB │ gzip:   0.78 kB
+@arise/dashboard build: dist/assets/logo-Cluzi2Zq.js                                   3.12 kB │ gzip:   1.46 kB
+@arise/dashboard build: dist/assets/po-BiJDBrnU.js                                     3.23 kB │ gzip:   0.90 kB
+@arise/dashboard build: dist/assets/json5-BR5RXkoi.js                                  3.24 kB │ gzip:   0.82 kB
+@arise/dashboard build: dist/assets/mipsasm-BMqwQI7S.js                                3.25 kB │ gzip:   1.17 kB
+@arise/dashboard build: dist/assets/tasl-DMoTqEGO.js                                   3.28 kB │ gzip:   0.84 kB
+@arise/dashboard build: dist/assets/rbs-C0MpOrj4.js                                    3.30 kB │ gzip:   0.72 kB
+@arise/dashboard build: dist/assets/genie-CV2tkWYe.js                                  3.34 kB │ gzip:   1.20 kB
+@arise/dashboard build: dist/assets/rel-BtDbiS_P.js                                    3.36 kB │ gzip:   1.10 kB
+@arise/dashboard build: dist/assets/vala-zf12oZj6.js                                   3.36 kB │ gzip:   1.18 kB
+@arise/dashboard build: dist/assets/splunk-BC2Px7Mm.js                                 3.42 kB │ gzip:   1.51 kB
+@arise/dashboard build: dist/assets/hurl-Cm8wn3eC.js                                   3.50 kB │ gzip:   1.09 kB
+@arise/dashboard build: dist/assets/fluent-C03EYrpw.js                                 3.60 kB │ gzip:   0.89 kB
+@arise/dashboard build: dist/assets/ssh-config-BgfXC-Er.js                             3.61 kB │ gzip:   1.59 kB
+@arise/dashboard build: dist/assets/jsonnet-CJTPZ8u_.js                                3.61 kB │ gzip:   1.03 kB
+@arise/dashboard build: dist/assets/kdl-CsD5j6eV.js                                    3.62 kB │ gzip:   1.03 kB
+@arise/dashboard build: dist/assets/narrat-_X_XdTYD.js                                 3.66 kB │ gzip:   1.09 kB
+@arise/dashboard build: dist/assets/glsl-BDAgFoGM.js                                   3.68 kB │ gzip:   1.45 kB
+@arise/dashboard build: dist/assets/turtle-ByJddavk.js                                 3.69 kB │ gzip:   0.96 kB
+@arise/dashboard build: dist/assets/zenscript-BnlCZFoB.js                              3.90 kB │ gzip:   1.28 kB
+@arise/dashboard build: dist/assets/ron-VUp2lXgN.js                                    3.90 kB │ gzip:   0.97 kB
+@arise/dashboard build: dist/assets/gn-CAXYAgV-.js                                     4.01 kB │ gzip:   1.48 kB
+@arise/dashboard build: dist/assets/pascal-4ZHwLPI5.js                                 4.14 kB │ gzip:   1.67 kB
+@arise/dashboard build: dist/assets/http-uYR8tr7a.js                                   4.41 kB │ gzip:   1.06 kB
+@arise/dashboard build: dist/assets/tcl-CZd0xW_V.js                                    4.42 kB │ gzip:   1.50 kB
+@arise/dashboard build: dist/assets/nextflow-CSgcYZcx.js                               4.50 kB │ gzip:   1.16 kB
+@arise/dashboard build: dist/assets/rosmsg-CAekHB0j.js                                 4.51 kB │ gzip:   1.05 kB
+@arise/dashboard build: dist/assets/polar-C7UOKdEL.js                                  4.66 kB │ gzip:   1.12 kB
+@arise/dashboard build: dist/assets/sdbl-bTVj8UrX.js                                   4.69 kB │ gzip:   2.00 kB
+@arise/dashboard build: dist/assets/fennel-DQxkIbk2.js                                 4.76 kB │ gzip:   1.53 kB
+@arise/dashboard build: dist/assets/bibtex-Ci_nEsc7.js                                 4.78 kB │ gzip:   0.83 kB
+@arise/dashboard build: dist/assets/llvm-DqHOMS-s.js                                   5.03 kB │ gzip:   2.01 kB
+@arise/dashboard build: dist/assets/wgsl-BsKzXJz4.js                                   5.13 kB │ gzip:   1.38 kB
+@arise/dashboard build: dist/assets/gdresource-xMC7jr7x.js                             5.28 kB │ gzip:   1.33 kB
+@arise/dashboard build: dist/assets/zig-CMLA9XwU.js                                    5.33 kB │ gzip:   1.55 kB
+@arise/dashboard build: dist/assets/qml-CcMCkTKI.js                                    5.33 kB │ gzip:   1.38 kB
+@arise/dashboard build: dist/assets/dax-BkyTk9wS.js                                    5.35 kB │ gzip:   2.21 kB
+@arise/dashboard build: dist/assets/bicep-CUHmPFLl.js                                  5.37 kB │ gzip:   1.14 kB
+@arise/dashboard build: dist/assets/xml-CrexBqsH.js                                    5.43 kB │ gzip:   1.24 kB
+@arise/dashboard build: dist/assets/awk-BWXHIvNe.js                                    5.45 kB │ gzip:   1.37 kB
+@arise/dashboard build: dist/assets/jinja-CKip_Lj3.js                                  5.62 kB │ gzip:   1.36 kB
+@arise/dashboard build: dist/assets/lean-CewbzKMR.js                                   5.77 kB │ gzip:   1.91 kB
+@arise/dashboard build: dist/assets/powerquery-DNMTfnFr.js                             5.89 kB │ gzip:   1.51 kB
+@arise/dashboard build: dist/assets/shaderlab-TOUzSsQk.js                              5.91 kB │ gzip:   2.08 kB
+@arise/dashboard build: dist/assets/cypher-ClKdZ_lG.js                                 5.94 kB │ gzip:   1.71 kB
+@arise/dashboard build: dist/assets/coq-CGaSfhwR.js                                    6.04 kB │ gzip:   1.95 kB
+@arise/dashboard build: dist/assets/vb-DOwzaHZ0.js                                     6.06 kB │ gzip:   2.32 kB
+@arise/dashboard build: dist/assets/moonbit-D9W784E_.js                                6.07 kB │ gzip:   1.70 kB
+@arise/dashboard build: dist/assets/gdshader-CBce3t8t.js                               6.31 kB │ gzip:   1.72 kB
+@arise/dashboard build: dist/assets/ara-4CJ0cIlV.js                                    6.35 kB │ gzip:   1.80 kB
+@arise/dashboard build: dist/assets/verilog-B2gwz-sJ.js                                6.40 kB │ gzip:   1.92 kB
+@arise/dashboard build: dist/assets/clojure-DqKBuwfJ.js                                6.40 kB │ gzip:   1.41 kB
+@arise/dashboard build: dist/assets/postcss-BXeXVLqQ.js                                6.41 kB │ gzip:   1.90 kB
+@arise/dashboard build: dist/assets/toml-CcmNWLt0.js                                   6.41 kB │ gzip:   1.28 kB
+@arise/dashboard build: dist/assets/proto-DB4EqR-F.js                                  6.54 kB │ gzip:   1.41 kB
+@arise/dashboard build: dist/assets/chapel-vRHWuBRH.js                                 6.62 kB │ gzip:   1.86 kB
+@arise/dashboard build: dist/assets/talonscript-CohzipZa.js                            6.75 kB │ gzip:   1.48 kB
+@arise/dashboard build: dist/assets/r-DLrHl-Gp.js                                      6.79 kB │ gzip:   1.88 kB
+@arise/dashboard build: dist/assets/riscv-Ckw8ddFX.js                                  6.90 kB │ gzip:   1.97 kB
+@arise/dashboard build: dist/assets/soy-DAnk4EaK.js                                    6.92 kB │ gzip:   1.62 kB
+@arise/dashboard build: dist/assets/scheme-DQCgrYNe.js                                 7.16 kB │ gzip:   2.04 kB
+@arise/dashboard build: dist/assets/hlsl-Cvrh5tZx.js                                   7.25 kB │ gzip:   2.18 kB
+@arise/dashboard build: dist/assets/qss-Fe1Jh2GI.js                                    7.46 kB │ gzip:   2.57 kB
+@arise/dashboard build: dist/assets/prisma-DMgNhnYS.js                                 7.73 kB │ gzip:   1.48 kB
+@arise/dashboard build: dist/assets/systemd-BxMlprV5.js                                7.86 kB │ gzip:   2.54 kB
+@arise/dashboard build: dist/assets/regexp-gZaOR4EL.js                                 8.04 kB │ gzip:   1.46 kB
+@arise/dashboard build: dist/assets/haml-DWZeHKmy.js                                   8.32 kB │ gzip:   1.85 kB
+@arise/dashboard build: dist/assets/vue-html-jad5Ns_N.js                               8.47 kB │ gzip:   1.68 kB
+@arise/dashboard build: dist/assets/plsql-DGHpHOYJ.js                                  8.50 kB │ gzip:   2.99 kB
+@arise/dashboard build: dist/assets/dart-CHZY9Xhz.js                                   8.60 kB │ gzip:   1.99 kB
+@arise/dashboard build: dist/assets/kotlin-DhhofPvG.js                                 8.77 kB │ gzip:   2.12 kB
+@arise/dashboard build: dist/assets/make-Dixweg8N.js                                   8.95 kB │ gzip:   1.76 kB
+@arise/dashboard build: dist/assets/sas-skpgDgpO.js                                    9.06 kB │ gzip:   3.82 kB
+@arise/dashboard build: dist/assets/smithy-Dgaz7aur.js                                 9.12 kB │ gzip:   1.51 kB
+@arise/dashboard build: dist/assets/sass-DXrisJhu.js                                   9.28 kB │ gzip:   2.48 kB
+@arise/dashboard build: dist/assets/jison-DZI-ddRO.js                                  9.69 kB │ gzip:   1.86 kB
+@arise/dashboard build: dist/assets/tex-BjeD977I.js                                    9.72 kB │ gzip:   3.09 kB
+@arise/dashboard build: dist/assets/cmake-Bj61d0ZC.js                                  9.84 kB │ gzip:   3.37 kB
+@arise/dashboard build: dist/assets/hcl-Dh228itO.js                                   10.04 kB │ gzip:   1.93 kB
+@arise/dashboard build: dist/assets/rst-BGVhfEu2.js                                   10.30 kB │ gzip:   2.24 kB
+@arise/dashboard build: dist/assets/pkl-ot-7Btpt.js                                   10.36 kB │ gzip:   1.37 kB
+@arise/dashboard build: dist/assets/dream-maker-DW3nJb8Q.js                           10.46 kB │ gzip:   2.25 kB
+@arise/dashboard build: dist/assets/raku-B3gFvitq.js                                  10.46 kB │ gzip:   2.94 kB
+@arise/dashboard build: dist/assets/nextflow-groovy-D7IRt6Pp.js                       10.52 kB │ gzip:   2.16 kB
+@arise/dashboard build: dist/assets/yaml-oSuhuOe1.js                                  10.56 kB │ gzip:   2.31 kB
+@arise/dashboard build: dist/assets/just-B1J_Qev6.js                                  10.84 kB │ gzip:   2.61 kB
+@arise/dashboard build: dist/assets/elm-h0xuUFqy.js                                   10.94 kB │ gzip:   2.09 kB
+@arise/dashboard build: dist/assets/prolog-iXnhIJG7.js                                11.34 kB │ gzip:   3.84 kB
+@arise/dashboard build: dist/assets/terraform-DswuEJGm.js                             11.38 kB │ gzip:   2.51 kB
+@arise/dashboard build: dist/assets/puppet-CDv2pdJW.js                                11.43 kB │ gzip:   2.10 kB
+@arise/dashboard build: dist/assets/dist-Cr-Sghci.js                                  11.56 kB │ gzip:   5.19 kB
+@arise/dashboard build: dist/assets/gherkin-DExj1W_8.js                               11.93 kB │ gzip:   5.04 kB
+@arise/dashboard build: dist/assets/wasm-ByWQv1Qj.js                                  12.00 kB │ gzip:   2.17 kB
+@arise/dashboard build: dist/assets/hjson-CxZEssPk.js                                 12.04 kB │ gzip:   1.64 kB
+@arise/dashboard build: dist/assets/surrealql-CheSn_n3.js                             12.06 kB │ gzip:   3.30 kB
+@arise/dashboard build: dist/assets/apache-U0d_L8uA.js                                12.44 kB │ gzip:   3.71 kB
+@arise/dashboard build: dist/assets/handlebars-iI-YbJ8E.js                            12.48 kB │ gzip:   2.43 kB
+@arise/dashboard build: dist/assets/beancount-C2IN4Vk8.js                             12.84 kB │ gzip:   2.21 kB
+@arise/dashboard build: dist/assets/bat-qdxAdBWQ.js                                   12.88 kB │ gzip:   3.23 kB
+@arise/dashboard build: dist/assets/fish-BJitypiv.js                                  13.03 kB │ gzip:   1.73 kB
+@arise/dashboard build: dist/assets/nsis-CjNLYCLg.js                                  13.11 kB │ gzip:   4.06 kB
+@arise/dashboard build: dist/assets/v-DBj4K9d_.js                                     13.32 kB │ gzip:   2.75 kB
+@arise/dashboard build: dist/assets/pug-CoSJCqzk.js                                   13.84 kB │ gzip:   2.58 kB
+@arise/dashboard build: dist/assets/smalltalk-BHpQb5nM.js                             14.11 kB │ gzip:   2.14 kB
+@arise/dashboard build: dist/assets/github-light-default-BXViO-2h.js                  14.15 kB │ gzip:   3.02 kB
+@arise/dashboard build: dist/assets/clarity-CtfBBspg.js                               14.35 kB │ gzip:   2.50 kB
+@arise/dashboard build: dist/assets/github-dark-default-DXG-b-1a.js                   14.43 kB │ gzip:   3.12 kB
+@arise/dashboard build: dist/assets/gnuplot-7GGW24-e.js                               14.77 kB │ gzip:   3.27 kB
+@arise/dashboard build: dist/assets/rust-DpiIf5JO.js                                  15.16 kB │ gzip:   2.72 kB
+@arise/dashboard build: dist/assets/kusto-C7mF5XQf.js                                 15.16 kB │ gzip:   3.92 kB
+@arise/dashboard build: dist/assets/nix-IvuFDN5E.js                                   15.50 kB │ gzip:   2.47 kB
+@arise/dashboard build: dist/assets/actionscript-3-Cs6JJXT5.js                        15.53 kB │ gzip:   2.70 kB
+@arise/dashboard build: dist/assets/lua-CzdoiNmc.js                                   15.58 kB │ gzip:   3.18 kB
+@arise/dashboard build: dist/assets/abap-CLvhMVsD.js                                  15.84 kB │ gzip:   5.93 kB
+@arise/dashboard build: dist/assets/matlab-D7qyCx1q.js                                16.07 kB │ gzip:   3.06 kB
+@arise/dashboard build: dist/assets/cue-CE9AQfxI.js                                   16.19 kB │ gzip:   2.04 kB
+@arise/dashboard build: dist/assets/elixir-7aBCRMqa.js                                16.26 kB │ gzip:   2.76 kB
+@arise/dashboard build: dist/assets/luau-VGWVLoqX.js                                  16.29 kB │ gzip:   3.56 kB
+@arise/dashboard build: dist/assets/solidity-Bj7E1mRn.js                              16.40 kB │ gzip:   3.14 kB
+@arise/dashboard build: dist/assets/odin-B1RWQWA5.js                                  16.50 kB │ gzip:   2.92 kB
+@arise/dashboard build: dist/assets/ts-tags-C8KlwBEq.js                               16.54 kB │ gzip:   2.05 kB
+@arise/dashboard build: dist/assets/move-BYnGhZoM.js                                  17.65 kB │ gzip:   3.06 kB
+@arise/dashboard build: dist/assets/graphql-Akj-tKur.js                               18.07 kB │ gzip:   2.53 kB
+@arise/dashboard build: dist/assets/liquid-CCC5MON4.js                                18.10 kB │ gzip:   3.14 kB
+@arise/dashboard build: dist/assets/svelte-BmYfUwGc.js                                18.25 kB │ gzip:   3.14 kB
+@arise/dashboard build: dist/assets/gdscript-DYvRD3hg.js                              19.08 kB │ gzip:   3.76 kB
+@arise/dashboard build: dist/assets/groovy-CacY0gHj.js                                19.17 kB │ gzip:   3.59 kB
+@arise/dashboard build: dist/assets/glimmer-js-dd83R3Nb.js                            20.08 kB │ gzip:   2.94 kB
+@arise/dashboard build: dist/assets/glimmer-ts-COHnPLoJ.js                            20.08 kB │ gzip:   2.93 kB
+@arise/dashboard build: dist/assets/mdc-D_XencNh.js                                   20.08 kB │ gzip:   6.80 kB
+@arise/dashboard build: dist/assets/powershell-QtSnmXcu.js                            20.14 kB │ gzip:   4.05 kB
+@arise/dashboard build: dist/assets/viml-DvXPmvsu.js                                  20.35 kB │ gzip:   6.73 kB
+@arise/dashboard build: dist/assets/wit-DdvCle-K.js                                   21.46 kB │ gzip:   2.87 kB
+@arise/dashboard build: dist/assets/nushell--0fT3PI1.js                               21.76 kB │ gzip:   5.44 kB
+@arise/dashboard build: dist/assets/nim-4_1KUyIJ.js                                   22.45 kB │ gzip:   3.15 kB
+@arise/dashboard build: dist/assets/common-lisp-Cv5bFMCO.js                           22.57 kB │ gzip:   6.07 kB
+@arise/dashboard build: dist/assets/cadence-CQ2zXKGN.js                               23.66 kB │ gzip:   3.65 kB
+@arise/dashboard build: dist/assets/sql-Bd_BKrSB.js                                   23.72 kB │ gzip:   7.56 kB
+@arise/dashboard build: dist/assets/astro-CgTvgXa9.js                                 24.02 kB │ gzip:   7.59 kB
+@arise/dashboard build: dist/assets/apl-ChO4LO9M.js                                   24.02 kB │ gzip:   4.16 kB
+@arise/dashboard build: dist/assets/templ-Cq0QljI9.js                                 24.06 kB │ gzip:   5.41 kB
+@arise/dashboard build: dist/assets/angular-html-DQDwV4C6.js                          24.23 kB │ gzip:   3.98 kB
+@arise/dashboard build: dist/assets/vhdl-BroJfC0k.js                                  24.25 kB │ gzip:   3.86 kB
+@arise/dashboard build: dist/assets/purescript-9MfHhQsQ.js                            24.67 kB │ gzip:   3.24 kB
+@arise/dashboard build: dist/assets/twig-DNFwUoHy.js                                  24.85 kB │ gzip:   4.00 kB
+@arise/dashboard build: dist/assets/vue-DLBKJZ3s.js                                   24.96 kB │ gzip:   3.03 kB
+@arise/dashboard build: dist/assets/fsharp-D13ZGOAj.js                                25.30 kB │ gzip:   4.12 kB
+@arise/dashboard build: dist/assets/marko-CyyOVhu_.js                                 25.73 kB │ gzip:   3.66 kB
+@arise/dashboard build: dist/assets/c3-D0apG41V.js                                    26.37 kB │ gzip:   3.97 kB
+@arise/dashboard build: dist/assets/system-verilog-Dh5ihWbf.js                        26.54 kB │ gzip:   4.85 kB
+@arise/dashboard build: dist/assets/codeql-oeQT6MSM.js                                26.87 kB │ gzip:   3.79 kB
+@arise/dashboard build: dist/assets/dist-BVH2Vu6_.js                                  26.93 kB │ gzip:   8.83 kB
+@arise/dashboard build: dist/assets/typespec-BGhR2SqG.js                              26.99 kB │ gzip:   2.75 kB
+@arise/dashboard build: dist/assets/scss-BgzdQ4Ct.js                                  27.25 kB │ gzip:   4.22 kB
+@arise/dashboard build: dist/assets/java-C_1ajtoT.js                                  27.27 kB │ gzip:   4.30 kB
+@arise/dashboard build: dist/assets/coffee-DqlEI4wR.js                                27.42 kB │ gzip:   6.35 kB
+@arise/dashboard build: dist/assets/razor-CLCkNWsp.js                                 27.45 kB │ gzip:   3.54 kB
+@arise/dashboard build: dist/assets/langs-BhvwIVNa.js                                 28.72 kB │ gzip:   7.50 kB
+@arise/dashboard build: dist/assets/scala-BiFt_7mu.js                                 28.88 kB │ gzip:   3.93 kB
+@arise/dashboard build: dist/assets/crystal-D3rK8ohg.js                               29.41 kB │ gzip:   4.44 kB
+@arise/dashboard build: dist/assets/applescript-CCn79oCD.js                           29.56 kB │ gzip:   5.94 kB
+@arise/dashboard build: dist/assets/stylus-B6D30XZt.js                                31.06 kB │ gzip:   8.01 kB
+@arise/dashboard build: dist/assets/julia-C_zi3OTI.js                                 31.22 kB │ gzip:   4.34 kB
+@arise/dashboard build: dist/assets/ahk-DwADkxyd.js                                   31.44 kB │ gzip:   7.83 kB
+@arise/dashboard build: dist/assets/bsl-_VjlB9mv.js                                   33.94 kB │ gzip:   8.35 kB
+@arise/dashboard build: dist/assets/nginx-CvLkj6uk.js                                 35.35 kB │ gzip:   4.45 kB
+@arise/dashboard build: dist/assets/haxe-C8oCnwJJ.js                                  35.94 kB │ gzip:   6.00 kB
+@arise/dashboard build: dist/assets/org-D3XEamJT.js                                   36.26 kB │ gzip:   3.67 kB
+@arise/dashboard build: dist/assets/erlang-Cphh6RMH.js                                37.47 kB │ gzip:   4.36 kB
+@arise/dashboard build: dist/assets/bird2-CYIUgYqB.js                                 38.67 kB │ gzip:   8.49 kB
+@arise/dashboard build: dist/assets/cobol-DOgnF8gM.js                                 39.07 kB │ gzip:  10.89 kB
+@arise/dashboard build: dist/assets/asm-Cmm7eHzH.js                                   40.71 kB │ gzip:   8.16 kB
+@arise/dashboard build: dist/assets/haskell-D8IpX4py.js                               41.48 kB │ gzip:   6.41 kB
+@arise/dashboard build: dist/assets/shellscript-DeTjXlEV.js                           41.53 kB │ gzip:   6.12 kB
+@arise/dashboard build: dist/assets/perl-DKoN7hw8.js                                  43.14 kB │ gzip:   4.64 kB
+@arise/dashboard build: dist/assets/d-qD-0Kul2.js                                     43.78 kB │ gzip:   8.43 kB
+@arise/dashboard build: dist/assets/ahk2-_6rzW9BS.js                                  45.05 kB │ gzip:   9.87 kB
+@arise/dashboard build: dist/assets/ruby-B6f5Zj5L.js                                  46.63 kB │ gzip:   5.70 kB
+@arise/dashboard build: dist/assets/go-rLFTqkRN.js                                    46.81 kB │ gzip:   5.14 kB
+@arise/dashboard build: dist/assets/apex-KFGFyKwG.js                                  47.88 kB │ gzip:   6.85 kB
+@arise/dashboard build: dist/assets/ada-X3Y2mlq2.js                                   48.07 kB │ gzip:   5.96 kB
+@arise/dashboard build: dist/assets/imba-DsUTQ-LC.js                                  49.92 kB │ gzip:   9.47 kB
+@arise/dashboard build: dist/assets/css-BNU1CWsg.js                                   53.42 kB │ gzip:  12.52 kB
+@arise/dashboard build: dist/assets/mermaid-BxpfTIzt.js                               54.80 kB │ gzip:   4.79 kB
+@arise/dashboard build: dist/assets/wikitext-ClFFjSW2.js                              55.87 kB │ gzip:   4.81 kB
+@arise/dashboard build: dist/assets/stata-QLMfReDp.js                                 56.99 kB │ gzip:  12.39 kB
+@arise/dashboard build: dist/assets/html-BgRDWYtv.js                                  57.31 kB │ gzip:  11.78 kB
+@arise/dashboard build: dist/assets/engine-javascript-CNino86Q.js                     57.97 kB │ gzip:  20.31 kB
+@arise/dashboard build: dist/assets/ballerina-B7ZEbQpA.js                             58.68 kB │ gzip:   8.10 kB
+@arise/dashboard build: dist/assets/markdown-BYOwaDjH.js                              59.32 kB │ gzip:   5.66 kB
+@arise/dashboard build: dist/assets/ocaml-O90oeIOV.js                                 62.44 kB │ gzip:   5.04 kB
+@arise/dashboard build: dist/assets/mojo-fg40_ntQ.js                                  69.51 kB │ gzip:   9.20 kB
+@arise/dashboard build: dist/assets/python-gzcpVVnB.js                                69.94 kB │ gzip:   9.09 kB
+@arise/dashboard build: dist/assets/c-DJRGqE7M.js                                     72.16 kB │ gzip:  10.55 kB
+@arise/dashboard build: dist/assets/latex-C86dTThK.js                                 73.24 kB │ gzip:   6.78 kB
+@arise/dashboard build: dist/assets/vyper-CgoNMtux.js                                 74.64 kB │ gzip:  10.69 kB
+@arise/dashboard build: dist/assets/hack-FzxUmywV.js                                  81.07 kB │ gzip:  26.45 kB
+@arise/dashboard build: dist/assets/swift-CyEgAFGc.js                                 87.22 kB │ gzip:  14.79 kB
+@arise/dashboard build: dist/assets/fortran-free-form-CYNrtFtB.js                     88.96 kB │ gzip:  11.18 kB
+@arise/dashboard build: dist/assets/csharp-dmMxLVLW.js                                91.43 kB │ gzip:  10.79 kB
+@arise/dashboard build: dist/assets/racket-DcIDlBhZ.js                                92.38 kB │ gzip:  15.07 kB
+@arise/dashboard build: dist/assets/core-ZWcYBAvi.js                                  95.47 kB │ gzip:  30.08 kB
+@arise/dashboard build: dist/assets/less-DVTAwKKz.js                                  97.62 kB │ gzip:  14.84 kB
+@arise/dashboard build: dist/assets/blade-ChzTFyed.js                                104.97 kB │ gzip:  28.29 kB
+@arise/dashboard build: dist/assets/objective-c-D1A_Heim.js                          105.40 kB │ gzip:  23.63 kB
+@arise/dashboard build: dist/assets/php-Be7xFSt8.js                                  113.12 kB │ gzip:  28.84 kB
+@arise/dashboard build: dist/assets/asciidoc-SCjQUq34.js                             136.04 kB │ gzip:   9.45 kB
+@arise/dashboard build: dist/assets/mdx-DQZ5AkYe.js                                  136.10 kB │ gzip:  23.54 kB
+@arise/dashboard build: dist/assets/typst-B3nsLi8G.js                                163.49 kB │ gzip:  10.95 kB
+@arise/dashboard build: dist/assets/objective-cpp-BsSzOQcm.js                        171.96 kB │ gzip:  30.98 kB
+@arise/dashboard build: dist/assets/javascript-DcsbHGQD.js                           174.88 kB │ gzip:  16.67 kB
+@arise/dashboard build: dist/assets/tsx-CNt4lD9d.js                                  175.59 kB │ gzip:  16.67 kB
+@arise/dashboard build: dist/assets/jsx-BaLH_-G-.js                                  177.84 kB │ gzip:  16.76 kB
+@arise/dashboard build: dist/assets/typescript-CrjSSIsZ.js                           181.13 kB │ gzip:  16.28 kB
+@arise/dashboard build: dist/assets/angular-ts-CeJdfV9S.js                           183.73 kB │ gzip:  16.78 kB
+@arise/dashboard build: dist/assets/vue-vine-lVbtDM1u.js                             190.05 kB │ gzip:  18.07 kB
+@arise/dashboard build: dist/assets/dist-DQpQ5zqI.js                                 192.52 kB │ gzip:  75.33 kB
+@arise/dashboard build: dist/assets/wolfram-DLL8P-h_.js                              262.38 kB │ gzip:  77.63 kB
+@arise/dashboard build: dist/assets/CodeMirrorEditor-yyWad4rs.js                     305.06 kB │ gzip:  99.07 kB
+@arise/dashboard build: dist/assets/cpp-Guasg6mJ.js                                  785.53 kB │ gzip:  58.26 kB
+@arise/dashboard build: dist/assets/emacs-lisp-DR2vtWaj.js                           790.01 kB │ gzip: 200.31 kB
+@arise/dashboard build: dist/assets/index-6ZvZfCE-.js                              1,159.82 kB │ gzip: 348.30 kB
+@arise/dashboard build: dist/assets/elk.bundled-sRx_HWjg.js                        1,465.62 kB │ gzip: 453.39 kB
+@arise/dashboard build: 
+@arise/dashboard build: [plugin builtin:vite-reporter] 
+@arise/dashboard build: (!) Some chunks are larger than 500 kB after minification. Consider:
+@arise/dashboard build: - Using dynamic import() to code-split the application
+@arise/dashboard build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+@arise/dashboard build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+@arise/dashboard build: [INEFFECTIVE_DYNAMIC_IMPORT] ../../node_modules/.bun/yaml@2.9.1/node_modules/yaml/browser/index.js is dynamically imported by src/editor-validation.ts but also statically imported by src/log-format.ts, src/yaml-steps.ts, dynamic import will not move module into another chunk.
+@arise/dashboard build: 
+@arise/dashboard build: ✓ built in 2.03s
+@arise/dashboard build: Exited with code 0
+[1391ms]  minify  -16.21 MB (estimate)
+  [45ms]  bundle  1998 modules
+ [388ms] compile  <worktree>/dist/arise-darwin-arm64
+built <worktree>/dist/arise-darwin-arm64
