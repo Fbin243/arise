@@ -35,7 +35,10 @@ async function assertStopFlow(page: Page, base: string, token: string) {
     if (request.method() === "POST" && (path === "/api/stop" || path === "/api/resume")) actions.push(path);
   });
   const header = page.locator("header[data-page-header]");
-  await header.getByRole("button", { name: /^System Online\b/ }).waitFor();
+  await header
+    .getByRole("button", { name: "Health checks", exact: true })
+    .and(page.locator('[aria-description^="System Online"]'))
+    .waitFor();
   const stopAll = header.getByRole("button", { name: "Stop all", exact: true });
   const resume = header.getByRole("button", { name: "Resume", exact: true });
   const dialog = page.getByRole("dialog", { name: "Stop all projects?" });

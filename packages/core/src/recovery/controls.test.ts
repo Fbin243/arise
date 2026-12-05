@@ -145,6 +145,34 @@ describe("QuestControls", () => {
     }
   });
 
+  it("retains an unchanged null when replacing facts without recording an edit", async () => {
+    const { t, controls } = await rig();
+    t.store.facts.set(t.questId, "qa.null", null);
+
+    expect(controls.editFacts(t.questId, { "qa.null": null }, true)).toEqual([]);
+    expect(t.store.facts.all(t.questId)).toEqual({ "qa.null": null });
+    expect(t.kinds()).not.toContain("facts_edit");
+  });
+
+  it("stores explicit nulls and deletes omitted keys in a replacement", async () => {
+    const { t, controls } = await rig();
+    t.store.facts.set(t.questId, "items", 1);
+    t.store.facts.set(t.questId, "constructor", "old");
+
+    expect(controls.editFacts(t.questId, { items: null, toString: null }, true)).toEqual(["items", "+toString", "-constructor"]);
+    expect(t.store.facts.all(t.questId)).toEqual({ items: null, toString: null });
+    expect(t.store.questEvents.list(t.questId).find((e) => e.kind === "facts_edit")?.detail).toBe("items, +toString, -constructor");
+  });
+
+  it("deletes a stored null through a merge", async () => {
+    const { t, controls } = await rig();
+    t.store.facts.set(t.questId, "qa.null", null);
+    t.store.facts.set(t.questId, "items", 1);
+
+    expect(controls.editFacts(t.questId, { "qa.null": null })).toEqual(["-qa.null"]);
+    expect(t.store.facts.all(t.questId)).toEqual({ items: 1 });
+  });
+
   it("pauses by hand once, then resumes", async () => {
     const { t, controls } = await rig();
     controls.pause(t.questId, "hold on");

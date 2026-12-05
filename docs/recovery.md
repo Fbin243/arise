@@ -26,7 +26,7 @@ Pause interrupts current work, records a manual pause and stops the quest clock.
 
 ### Edit facts
 
-Use `arise facts <id> --set result.ready=true` to merge a correction. Null deletes a key. The HTTP facts endpoint also supports `replace: true`, which removes keys omitted from the replacement; preserve any facts you still need.
+Use `arise facts <id> --set result.ready=true` to merge a correction. In a merge, `null` deletes the named key and omitted keys stay unchanged. The Dashboard Facts editor saves the full JSON object using `replace: true`. In a replacement, explicit `null` is stored as a value and removing a key from the JSON deletes it.
 
 Fact edits do not enforce the idle/unfinished restrictions of step controls. As an operational precaution, pause or interrupt active work before changing facts it may be reading. Editing facts alone does not prove a failed step succeeded.
 

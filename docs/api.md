@@ -125,7 +125,7 @@ Quest controls:
 - `POST /api/quests/:id/steps/:step/retry`: retry one step.
 - `POST /api/quests/:id/steps/:step/skip`: `{ reason? }`.
 - `POST /api/quests/:id/steps/:step/goto`: `{ text? }`.
-- `PUT /api/quests/:id/facts`: `{ facts, replace? }`; merges by default, `null` removes a key.
+- `PUT /api/quests/:id/facts`: `{ facts, replace? }`. In a merge (the default), `null` deletes the named key and omitted keys are left unchanged. With `replace: true`, every supplied key is kept with its supplied value, including `null`, and omitted keys are deleted.
 
 Stop, pause, unpause, restart, interrupt, step retry, message, and decide return `404` with `{"error":"unknown quest <id>"}` when the quest does not exist. Request body validation still runs first on routes that validate a body.
 
