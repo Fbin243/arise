@@ -1,0 +1,38 @@
+$ bun test packages/server/src/http/worktree-switch.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/worktree-switch.test.ts:
+29 |     const response = await app.request(`/api/quests/${id}/worktree`, {
+30 |       method: "POST",
+31 |       headers: { "content-type": "application/json" },
+32 |       body: JSON.stringify({ target: target.ref }),
+33 |     });
+34 |     expect({ status: response.status, body: await response.json() }).toEqual({
+                                                                          ^
+error: expect(received).toEqual(expected)
+
+@@ -2,8 +2,7 @@
+    "body": {
+-     "needsConfirm": true,
+-     "reasons": [
+-       "quest is running a step",
+-     ],
++     "branch": "arise/target",
++     "ok": true,
++     "worktree": "/wt/proj/arise_target",
+    },
+-   "status": 409,
++   "status": 200,
+  }
+
+- Expected  - 5
++ Received  + 4
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_worktree-confirm-scripts-85e61302/packages/server/src/http/worktree-switch.test.ts:34:70)
+(fail) requires confirmation to switch a clean worktree while a script is running without an agent session [75.95ms]
+
+ 0 pass
+ 1 fail
+ 6 expect() calls
+Ran 1 test across 1 file. [3.80s]
+Exit code: 1
