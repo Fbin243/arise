@@ -1,0 +1,4 @@
+- Server activity regression before the fix: expected failure (HTTP 200 `[]` for a missing UUID) — `before-regression.txt`.
+- `bun test` for `server.test.ts` and `json-cli.test.ts`: 104 passed — `targeted-tests.txt`.
+- `bun run check:fast`: 263 passed; `bun run forbidden-paths`: passed — `check-fast.txt`, `forbidden-paths.txt`.
+- Fixture `curl` and `quest activity --json`: missing UUID changed from HTTP 200 / exit 0 to HTTP 404 / exit 1 — `before-api-cli.txt`, `after-api-cli.txt`.

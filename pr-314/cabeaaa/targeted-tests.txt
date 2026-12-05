@@ -1,0 +1,8 @@
+$ bun test packages/server/src/http/server.test.ts packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 104 pass
+ 0 fail
+ 392 expect() calls
+Ran 104 tests across 2 files. [9.84s]
+exit code: 0

@@ -1,0 +1,35 @@
+$ bun test packages/server/src/http/server.test.ts --test-name-pattern "quest activity api"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/server.test.ts:
+189 |   const missingId = "12d3660e-8dbb-4a8e-996b-44e7ddd5ba82";
+190 | 
+191 |   it("returns a structured 404 for a missing quest", async () => {
+192 |     const { app } = setup();
+193 |     const response = await app.request(`/api/quests/${missingId}/activity`);
+194 |     expect({ status: response.status, body: await response.json() }).toEqual({
+                                                                           ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "body": {
+-     "code": "QUEST_NOT_FOUND",
+-     "error": "quest not found",
+-   },
+-   "status": 404,
++   "body": [],
++   "status": 200,
+  }
+
+- Expected  - 5
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-activity-9da9d1a1/packages/server/src/http/server.test.ts:194:70)
+(fail) quest activity api > returns a structured 404 for a missing quest [49.63ms]
+
+ 4 pass
+ 55 filtered out
+ 1 fail
+ 9 expect() calls
+Ran 5 tests across 1 file. [4.02s]
+exit code: 1
