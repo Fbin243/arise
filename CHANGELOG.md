@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.21] - 2026-12-05
+
+### Changed
+
+- chore(quest): fix main CI (#244)
+
 ## [1.4.20] - 2026-12-05
 
 ### Changed
