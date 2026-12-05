@@ -87,7 +87,7 @@ async function measureDaemon(port: number, home: string, daemon: Bun.Subprocess,
 }
 
 async function sampleSmoke(sample: number): Promise<Metrics> {
-  if (sample > 1) console.log(`confirming startup budget with fresh daemon (${sample - 1}/2)`);
+  if (sample > 1) console.log(`confirming smoke budgets with fresh daemon (${sample - 1}/2)`);
   const home = mkdtempSync(join(tmpdir(), "arise-smoke-"));
   const cwd = mkdtempSync(join(tmpdir(), "arise-smoke-cwd-"));
   const port = freePort();
@@ -137,7 +137,10 @@ try {
     rssMb: flag("rss-mb"),
     binaryMb: flag("binary-mb"),
   });
-  const problems = await checkSmokeBudgets(sampleSmoke, budgets, args.includes("--confirm-slow-startup"));
+  const problems = await checkSmokeBudgets(sampleSmoke, budgets, {
+    startup: args.includes("--confirm-slow-startup"),
+    rss: args.includes("--confirm-idle-rss"),
+  });
   if (problems.length > 0) fail(problems.join("; "));
 } catch (error) {
   console.error(`binary smoke failed: ${error instanceof Error ? error.message : String(error)}`);
