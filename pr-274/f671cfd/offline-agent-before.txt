@@ -1,0 +1,147 @@
+$ bun test --preload /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/agent-trace.XXXXXX.ts tests/agent-binary.test.ts -t 'previews and applies offline agent setup'
+bun test v1.4.4 (38afee6c8)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'connect' '--agent' 'opencode' '--scope' 'project' '--config' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project/opencode.jsonc' '--client-version' '1.0.0' '--dry-run' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+stderr: (empty)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'connect' '--agent' 'opencode' '--scope' 'user' '--config' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/opencode.jsonc' '--client-version' '1.0.0' '--dry-run' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+stderr: (empty)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'skills' 'install' '--agent' 'opencode' '--scope' 'project' '--dest' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project/exported skills' '--dry-run' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+stderr: (empty)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'skills' 'install' '--agent' 'opencode' '--scope' 'user' '--dest' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/exported skills' '--dry-run' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+stderr: (empty)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'connect' '--agent' 'opencode' '--scope' 'user' '--config' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/opencode.jsonc' '--client-version' '1.0.0' '--apply' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+stderr: (empty)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'connect' '--agent' 'opencode' '--scope' 'project' '--config' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project/opencode.jsonc' '--client-version' '1.0.0' '--apply' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+stderr: (empty)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'skills' 'install' '--agent' 'opencode' '--scope' 'user' '--dest' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/exported skills' '--apply' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+stderr: (empty)
+$ cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/home/.arise' ARISE_API_URL='http://127.0.0.1:1' PATH='/usr/bin:/bin' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/arise' 'agent' 'skills' 'install' '--agent' 'opencode' '--scope' 'project' '--dest' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise agent binary OOP2VT/project/exported skills' '--apply' '--json'
+exit 1
+stdout: {"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+stderr: (empty)
+
+tests/agent-binary.test.ts:
+120 |       previewConnect,
+121 |       previewSkills,
+122 |       applyConnect,
+123 |       applySkills,
+124 |     ]);
+125 |     expect(commands.map(({ code, body }) => ({ code, body }))).toEqual(commands.map(() => ({ code: 0, body: { data: expect.any(Object) } })));
+                                                                     ^
+error: expect(received).toEqual(expected)
+
+@@ -3,5 +3,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree client configuration is forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+@@ -9,5 +12,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree destinations are forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+@@ -15,5 +21,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree client configuration is forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+@@ -21,5 +30,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree destinations are forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+@@ -27,5 +39,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree client configuration is forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+@@ -33,5 +48,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree destinations are forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+@@ -39,5 +57,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree client configuration is forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+@@ -45,5 +66,8 @@
+      "body": {
+-       "data": Any<Object>,
++       "error": {
++         "code": "CLI_ERROR",
++         "message": "Source-tree destinations are forbidden",
++       },
+      },
+-     "code": 0,
++     "code": 1,
+    },
+
+- Expected  - 16
++ Received  + 40
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-offline-agent-paths-1694ef25/tests/agent-binary.test.ts:125:64)
+(fail) host binary previews and applies offline agent setup in both scopes [3338.71ms]
+
+ 0 pass
+ 1 filtered out
+ 1 fail
+ 5 expect() calls
+Ran 1 test across 1 file. [4.03s]
+
+exit 1
