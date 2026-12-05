@@ -10,6 +10,8 @@ const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
 const calls: { method: string; path: string; body: unknown }[] = [];
 const factsQuestId = "facts-fixture-quest";
 const factsQuestPath = `/api/quests/${factsQuestId}`;
+const missingQuestId = "12d3660e-8dbb-4a8e-996b-44e7ddd5ba82";
+const missingActivityPath = `/api/quests/${missingQuestId}/activity`;
 const seedFacts = { version: 1, obsolete: true };
 let facts: Record<string, unknown> = { ...seedFacts };
 let stopped = false;
@@ -56,6 +58,9 @@ const server = Bun.serve({
         { id: "full-untruncated-quest-id", status: "waiting", lane: "waiting", costUsd: 0, title: "fixture", facts: {} },
       ]);
     if (path === "/api/quests/missing") return Response.json({ error: "not found", problems: ["missing quest"] }, { status: 404 });
+    if (path === missingActivityPath) {
+      return Response.json({ error: "quest not found", code: "QUEST_NOT_FOUND" }, { status: 404 });
+    }
     if (path === "/api/stop" && request.method === "POST") stopped = true;
     if (path === "/api/status") return Response.json({ stopped });
     if (path === "/api/repos" && request.method === "POST") return Response.json({ name: "fixture-repo" });
@@ -415,6 +420,18 @@ test("API errors remain nonzero and full exact IDs never require list prefix res
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).error.httpStatus).toBe(404);
   expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/quests/missing"]);
+});
+
+test("quest activity reports a missing exact ID as a single JSON error", async () => {
+  const before = calls.length;
+  const { stdout, stderr, exitCode } = await run(["quest", "activity", missingQuestId, "--json"]);
+  expect(exitCode).toBe(1);
+  expect(stderr).toBe("");
+  expect(stdout.trimEnd().split("\n")).toHaveLength(1);
+  expect(JSON.parse(stdout)).toEqual({
+    error: expect.objectContaining({ code: "QUEST_NOT_FOUND", message: "quest not found", httpStatus: 404 }),
+  });
+  expect(calls.slice(before)).toEqual([{ method: "GET", path: missingActivityPath, body: undefined }]);
 });
 
 test("pack config new and legacy inputs retain parsing and run directly", async () => {

@@ -185,6 +185,55 @@ describe("api", () => {
   );
 });
 
+describe("quest activity api", () => {
+  const missingId = "12d3660e-8dbb-4a8e-996b-44e7ddd5ba82";
+
+  it("returns a structured 404 for a missing quest", async () => {
+    const { app } = setup();
+    const response = await app.request(`/api/quests/${missingId}/activity`);
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 404,
+      body: { error: "quest not found", code: "QUEST_NOT_FOUND" },
+    });
+  });
+
+  it.each([0, 201])("rejects limit %i before checking for a missing quest", async (limit) => {
+    const { app } = setup();
+    const response = await app.request(`/api/quests/${missingId}/activity?limit=${limit}`);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: expect.stringContaining("limit") });
+  });
+
+  it("returns an empty array for a stored quest without activity", async () => {
+    const { app, engine, rt } = setup();
+    const id = engine.life.createQuest(rt.id, "quiet", "simple");
+    const response = await app.request(`/api/quests/${id}/activity`);
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: [] });
+  });
+
+  it("returns recent activity in order with the default and explicit limits", async () => {
+    const { activity, app, engine, rt } = setup();
+    const questId = engine.life.createQuest(rt.id, "active", "simple");
+    const lines = Array.from({ length: 200 }, (_, ts) => ({
+      questId,
+      agent: "worker",
+      kind: "tool" as const,
+      text: `activity ${ts}`,
+      ts,
+    }));
+    for (const line of lines) activity.push(line);
+
+    for (const [query, expected] of [
+      ["", lines.slice(-100)],
+      ["?limit=1", lines.slice(-1)],
+      ["?limit=200", lines],
+    ] as const) {
+      const response = await app.request(`/api/quests/${questId}/activity${query}`);
+      expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: expected });
+    }
+  });
+});
+
 describe("transcript api", () => {
   const session: TranscriptSession = {
     sessionId: "s1",
