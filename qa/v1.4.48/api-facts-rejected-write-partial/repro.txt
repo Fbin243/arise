@@ -1,0 +1,29 @@
+Arise v1.4.48 — two independent requests on a completed lab quest
+
+$ bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w \\nHTTP\ %\{http_code\}\\n --data \{\"facts\":\{\"qa.atomic.21\":21,\"pause\":\"invalid\"\}\}
+{"error":"fact \"pause\" is reserved for engine state"}
+HTTP 500
+
+exit=0
+
+$ zsh -o pipefail -c bin/lab-api\ GET\ \"\$1\"\ \|\ jq\ --arg\ key\ \"\$2\"\ \"\{value:.facts\[\\\$key\],\ factsEdit:\[.events\[\]\|select\(.kind==\\\"facts_edit\\\"\ and\ \(.detail\|contains\(\\\$key\)\)\)\]\}\" _ /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec qa.atomic.21
+{
+  "value": 21,
+  "factsEdit": []
+}
+
+exit=0
+
+$ bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w \\nHTTP\ %\{http_code\}\\n --data \{\"facts\":\{\"qa.atomic.22\":22,\"pause\":\"invalid\"\}\}
+{"error":"fact \"pause\" is reserved for engine state"}
+HTTP 500
+
+exit=0
+
+$ zsh -o pipefail -c bin/lab-api\ GET\ \"\$1\"\ \|\ jq\ --arg\ key\ \"\$2\"\ \"\{value:.facts\[\\\$key\],\ factsEdit:\[.events\[\]\|select\(.kind==\\\"facts_edit\\\"\ and\ \(.detail\|contains\(\\\$key\)\)\)\]\}\" _ /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec qa.atomic.22
+{
+  "value": 22,
+  "factsEdit": []
+}
+
+exit=0
