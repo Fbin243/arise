@@ -1,0 +1,12 @@
+$ bun test ./packages/dashboard/src/components/CronWatchInstances.test.tsx ./packages/dashboard/src/components/RegistryActions.test.tsx ./packages/dashboard/src/router.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/components/CronWatchInstances.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 35 pass
+ 0 fail
+ 220 expect() calls
+Ran 35 tests across 3 files. [4.15s]
+
+Exit code: 0
