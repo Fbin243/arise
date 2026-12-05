@@ -1,0 +1,4 @@
+- Baseline Chromium: original regressions reproduced on `origin/main` (`doctor-before.txt`); Doctor-first reconnect failed before the review fix (`doctor-response-order-before.txt`).
+- `bun run build` and `bun run --cwd packages/dashboard test:browser`: build succeeded, 20 Chromium tests passed (`doctor-chromium.txt`).
+- Focused tests: 56 Doctor and 24 recovery/CLI passed; fast, build and forbidden-path checks passed (`doctor-components.txt`, `facts-ci-*.txt`).
+- Isolated Chrome preview at 1440×900 and 1024×700: `*-offline-doctor.png` and `*-doctor-first.png` (`doctor-preview.txt`). CI startup-delay reproduction: `facts-ci-before.txt` and `facts-ci-after.txt`.

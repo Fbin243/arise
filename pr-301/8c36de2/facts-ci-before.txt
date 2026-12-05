@@ -1,0 +1,11 @@
+bun test v1.4.4 (38afee6c8)
+killed 1 dangling process
+
+packages/server/src/app/recovery.test.ts:
+(fail) facts CLI > rejects --replace --file= before contacting the daemon [5002.48ms]
+  ^ this test timed out after 5000ms.
+
+ 0 pass
+ 16 filtered out
+ 1 fail
+Ran 1 test across 1 file. [7.24s]
