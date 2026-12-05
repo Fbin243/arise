@@ -1,0 +1,88 @@
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-one-a; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-one-a/arise-pack.yaml
+id: qa/conflict-one-a
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack conflict-one-a
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-a; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-a/arise-pack.yaml
+id: qa/conflict-two-a
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack conflict-two-a
+conflicts:
+  qa/conflict-one-a: "*"
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-one-a"}'
+exit: 0
+HTTP 200 {"token": "<review-3>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/conflict-one-a", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-a"}'
+exit: 0
+HTTP 200 {"token": "<review-4>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/conflict-two-a", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-3>", "confirm": "<review-3>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/conflict-one-a@1.0.0"], "reloadProblemsCount": 30}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-4>", "confirm": "<review-4>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/conflict-two-a@1.0.0"], "reloadProblemsCount": 30}
+$ bin/lab-api GET /api/packs/verify --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 [{"id": "qa/conflict-one-a", "version": "1.0.0", "ok": true, "problems": [], "integrations": []}, {"id": "qa/conflict-two-a", "version": "1.0.0", "ok": true, "problems": [], "integrations": []}]
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-a"}'
+exit: 0
+HTTP 422 {"error": "qa/conflict-two-a@1.0.0 conflicts with qa/conflict-one-a@1.0.0 (*)"}
+$ bin/lab-api DELETE /api/packs/qa/conflict-two-a --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/conflict-two-a"]}
+$ bin/lab-api DELETE /api/packs/qa/conflict-one-a --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/conflict-one-a"]}
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-one-b; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-one-b/arise-pack.yaml
+id: qa/conflict-one-b
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack conflict-one-b
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-b; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-b/arise-pack.yaml
+id: qa/conflict-two-b
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack conflict-two-b
+conflicts:
+  qa/conflict-one-b: "*"
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-one-b"}'
+exit: 0
+HTTP 200 {"token": "<review-5>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/conflict-one-b", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-b"}'
+exit: 0
+HTTP 200 {"token": "<review-6>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/conflict-two-b", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-5>", "confirm": "<review-5>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/conflict-one-b@1.0.0"], "reloadProblemsCount": 30}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-6>", "confirm": "<review-6>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/conflict-two-b@1.0.0"], "reloadProblemsCount": 30}
+$ bin/lab-api GET /api/packs/verify --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 [{"id": "qa/conflict-one-b", "version": "1.0.0", "ok": true, "problems": [], "integrations": []}, {"id": "qa/conflict-two-b", "version": "1.0.0", "ok": true, "problems": [], "integrations": []}]
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/conflict-two-b"}'
+exit: 0
+HTTP 422 {"error": "qa/conflict-two-b@1.0.0 conflicts with qa/conflict-one-b@1.0.0 (*)"}
+$ bin/lab-api DELETE /api/packs/qa/conflict-two-b --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/conflict-two-b"]}
+$ bin/lab-api DELETE /api/packs/qa/conflict-one-b --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/conflict-one-b"]}
