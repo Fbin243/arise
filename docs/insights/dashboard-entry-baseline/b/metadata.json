@@ -1,0 +1,23 @@
+{
+  "commit": "bf658136dc49ae8045a6131fb2aab790af84b64b",
+  "lockfileSha256": "645552691c0842e0361b09a8748ab28f9af0b1e345700b80e1fc4ec74d4c08ea",
+  "platform": "darwin arm64 25.6.0",
+  "bun": "1.4.4",
+  "node": "v24.18.0",
+  "vite": "8.4.0",
+  "commands": ["bun install --frozen-lockfile --offline", "bun run build (packages/dashboard: tsc -p tsconfig.json && vite build)"],
+  "environment": {
+    "PATH": "<bun-bin>:<node-bin>:/usr/bin:/bin",
+    "HOME": "<temporary>/home",
+    "BUN_INSTALL_CACHE_DIR": "<local-cache>",
+    "NODE_ENV": "production",
+    "TZ": "UTC",
+    "LANG": "C",
+    "LC_ALL": "C"
+  },
+  "counting": {
+    "initial": "Local external executable scripts and modulepreload links from dist/index.html, plus the transitive manifest static imports by emitted filename; deduplicated. No dynamic imports or implicit CSS.",
+    "dist": "Every regular file recursively under dist except .vite/manifest.json. index.html includes the inline theme bootstrap, which is not a separate JavaScript file.",
+    "sizes": "Raw file bytes and sum of independent gzip streams (Bun node:zlib gzipSync, level 9), not network transfer or per-module gzip."
+  }
+}
