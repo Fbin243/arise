@@ -1,0 +1,4 @@
+- `bun test` (keyed HTTP replay regression, before fix): 1 expected failure; replay dropped the diagnostic. [request-replay-before.txt](request-replay-before.txt)
+- `bun test` (HTTP requests, routing schema and resolver, event bus): 59 passed. [request-replay-after.txt](request-replay-after.txt)
+- `bun run check:fast`: lint, format, and typecheck passed; 267 smoke tests passed. [check-fast.txt](check-fast.txt)
+- `bun run forbidden-paths`: passed. [forbidden-paths.txt](forbidden-paths.txt)
