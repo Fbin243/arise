@@ -9,7 +9,7 @@ import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import type { ServiceOptions } from "./options.js";
 import { QuestService } from "./quest-service.js";
-import { createApp } from "../http/app.js";
+import { createApp, type HttpDeps } from "../http/app.js";
 import { defaultOrigins } from "../http/origin.js";
 import { ApiAuth } from "../http/auth.js";
 import { Hono } from "hono";
@@ -49,9 +49,13 @@ export function setup(
   opts: FakeOptions = {},
   transcript?: TranscriptPort,
   extraFiles: Record<string, string> = {},
-  hooks: { telemetry?: Telemetry; onRegistriesReload?: ServiceOptions["onRegistriesReload"] } = {},
+  hooks: {
+    telemetry?: Telemetry;
+    onRegistriesReload?: ServiceOptions["onRegistriesReload"];
+    staticHandler?: HttpDeps["staticHandler"];
+  } = {},
 ) {
-  const { telemetry, onRegistriesReload } = hooks;
+  const { telemetry, onRegistriesReload, staticHandler } = hooks;
   const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
   const home = join(dir, "home");
   mkdirSync(join(home, "agents"), { recursive: true });
@@ -89,6 +93,7 @@ export function setup(
     activity,
     allowedOrigins: defaultOrigins(7777),
     stopFile: join(dir, "STOP"),
+    staticHandler,
     ...(transcript === undefined ? {} : { transcript }),
   });
   const app = new Hono()

@@ -6,7 +6,10 @@ import { listWorktrees, switchWorktree } from "../app/worktrees.js";
 import { setup } from "../app/test-support.js";
 import { isAllowedOrigin, defaultOrigins } from "./origin.js";
 import { parseEnv } from "../app/env.js";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createStaticHandler } from "./static.js";
 
 describe("origin", () => {
   it("allows missing and listed origins only", () => {
@@ -17,6 +20,51 @@ describe("origin", () => {
   });
   it("parses env files", () => {
     expect(parseEnv('A=1\n# c\nB="two"\n')).toEqual({ A: "1", B: "two" });
+  });
+});
+
+describe("GET catch-all", () => {
+  it("returns JSON for unknown API paths and preserves health and dashboard routing", async () => {
+    const assets = mkdtempSync(join(tmpdir(), "arise-routing-"));
+    try {
+      const html = "<h1>Dashboard fixture</h1>";
+      writeFileSync(join(assets, "index.html"), html);
+      const { app } = setup({}, undefined, {}, { staticHandler: createStaticHandler(assets) });
+      const jsonType = "application/json";
+      const htmlType = "text/html; charset=utf-8";
+      const expected = [
+        { path: "/api/no-such-route", status: 404, contentType: jsonType, body: { error: "not found" } },
+        { path: "/api/watchers/no-such-template", status: 404, contentType: jsonType, body: { error: "not found" } },
+        { path: "/api/health", status: 200, contentType: jsonType, body: { ok: true } },
+        { path: "/", status: 200, contentType: htmlType, body: html },
+        { path: "/quests/dashboard-fixture", status: 200, contentType: htmlType, body: html },
+      ];
+      const responses = await Promise.all(
+        expected.map(async ({ path }) => {
+          const response = await app.request(path);
+          const contentType = response.headers.get("content-type");
+          const body = contentType === jsonType ? await response.json() : await response.text();
+          return { path, status: response.status, contentType, body };
+        }),
+      );
+      const head = await app.request("/api/no-such-route", { method: "HEAD" });
+      expect({ status: head.status, contentType: head.headers.get("content-type"), body: await head.text() }).toEqual({
+        status: 200,
+        contentType: htmlType,
+        body: "",
+      });
+      expect(responses).toEqual(expected);
+    } finally {
+      rmSync(assets, { recursive: true, force: true });
+    }
+  });
+
+  it("returns a JSON 404 for unknown API paths without dashboard assets", async () => {
+    const { app } = setup();
+    const response = await app.request("/api/no-such-route");
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(await response.json()).toEqual({ error: "not found" });
   });
 });
 
