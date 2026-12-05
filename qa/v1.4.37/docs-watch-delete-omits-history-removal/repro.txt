@@ -1,0 +1,53 @@
+Arise v1.4.37; run from the lab root.
+source/docs/api.md:243: - `DELETE /api/watches/:id`: stop an instance.
+source/docs/api.md:245: - `POST /api/watches/:id/resume`: `{ ttlMin? }`, default 120.
+source/docs/api.md:247: - `GET /api/watches/:id/runs?limit=50`: history (limit 1–500).
+Released implementation: source/packages/server/src/http/routes-watch.ts:108 calls watches.remove; source/packages/core/src/store/watches.ts:195 deletes the instance and its cron_runs entries.
+$ bin/lab-api PUT '/api/script-files/qa-docs-watch.sh?scope=user' --max-time 4 -w '\n%{http_code}' --data-binary '{"content": "#!/bin/sh\nprintf '"'"'%s\\n'"'"' '"'"'{\"state\":{\"ok\":true}}'"'"'\n", "executable": true}'
+exit 0; HTTP 200: {"ok": true, "id": "qa-docs-watch.sh", "scope": "user", "bytes": 48}
+$ bin/lab-api PUT '/api/definitions/watchers/qa-docs-watch?scope=user' --max-time 4 -w '\n%{http_code}' --data-binary '{"raw": "run: qa-docs-watch.sh\nevery: 1m\n"}'
+exit 0; HTTP 200: {"ok": true, "id": "qa-docs-watch", "scope": "user", "bytes": 32}
+
+Trial 1
+$ bin/lab-api POST /api/watches --max-time 4 -w '\n%{http_code}' --data-binary '{"watcher": "qa-docs-watch", "ttlMin": 2}'
+exit 0; HTTP 200: {"ok": true, "created": true, "watch": {"id": "3d3d7d97-5880-4104-89be-56659cdabb29", "status": "active"}}
+$ bin/lab-api POST /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29/run --max-time 4 -w '\n%{http_code}' --data-binary '{}'
+exit 0; HTTP 200: {"ok": true, "runId": "2fbdff11-b4fe-46f7-beea-26257d9eb9e0"}
+$ bin/lab-api GET /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29/runs --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 200: {"id": "3d3d7d97-5880-4104-89be-56659cdabb29", "runs": [{"id": "2fbdff11-b4fe-46f7-beea-26257d9eb9e0", "status": "silent"}]}
+$ bin/lab-api POST /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29/resume --max-time 4 -w '\n%{http_code}' --data-binary '{"ttlMin": 1}'
+exit 0; HTTP 200: {"ok": true, "watch": {"id": "3d3d7d97-5880-4104-89be-56659cdabb29", "status": "active"}}
+$ bin/lab-api DELETE /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29 --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 200: {"ok": true}
+$ bin/lab-api GET /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29 --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 404: {"error": "unknown watch 3d3d7d97-5880-4104-89be-56659cdabb29"}
+$ bin/lab-api GET /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29/runs --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 404: {"error": "unknown watch 3d3d7d97-5880-4104-89be-56659cdabb29"}
+$ bin/lab-api POST /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29/resume --max-time 4 -w '\n%{http_code}' --data-binary '{"ttlMin": 1}'
+exit 0; HTTP 404: {"error": "unknown watch 3d3d7d97-5880-4104-89be-56659cdabb29"}
+$ bin/lab-api DELETE /api/watches/3d3d7d97-5880-4104-89be-56659cdabb29 --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 404: {"error": "unknown watch 3d3d7d97-5880-4104-89be-56659cdabb29"}
+
+Trial 2
+$ bin/lab-api POST /api/watches --max-time 4 -w '\n%{http_code}' --data-binary '{"watcher": "qa-docs-watch", "ttlMin": 2}'
+exit 0; HTTP 200: {"ok": true, "created": true, "watch": {"id": "b7376fcf-b4ba-417e-a580-14e5c1b9a59e", "status": "active"}}
+$ bin/lab-api POST /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e/run --max-time 4 -w '\n%{http_code}' --data-binary '{}'
+exit 0; HTTP 200: {"ok": true, "runId": "773d4242-c1bc-4eda-87c9-11a024d550cd"}
+$ bin/lab-api GET /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e/runs --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 200: {"id": "b7376fcf-b4ba-417e-a580-14e5c1b9a59e", "runs": [{"id": "773d4242-c1bc-4eda-87c9-11a024d550cd", "status": "silent"}]}
+$ bin/lab-api POST /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e/resume --max-time 4 -w '\n%{http_code}' --data-binary '{"ttlMin": 1}'
+exit 0; HTTP 200: {"ok": true, "watch": {"id": "b7376fcf-b4ba-417e-a580-14e5c1b9a59e", "status": "active"}}
+$ bin/lab-api DELETE /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 200: {"ok": true}
+$ bin/lab-api GET /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 404: {"error": "unknown watch b7376fcf-b4ba-417e-a580-14e5c1b9a59e"}
+$ bin/lab-api GET /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e/runs --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 404: {"error": "unknown watch b7376fcf-b4ba-417e-a580-14e5c1b9a59e"}
+$ bin/lab-api POST /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e/resume --max-time 4 -w '\n%{http_code}' --data-binary '{"ttlMin": 1}'
+exit 0; HTTP 404: {"error": "unknown watch b7376fcf-b4ba-417e-a580-14e5c1b9a59e"}
+$ bin/lab-api DELETE /api/watches/b7376fcf-b4ba-417e-a580-14e5c1b9a59e --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 404: {"error": "unknown watch b7376fcf-b4ba-417e-a580-14e5c1b9a59e"}
+$ bin/lab-api DELETE '/api/definitions/watchers/qa-docs-watch?scope=user' --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 200: {"ok": true, "id": "qa-docs-watch", "scope": "user"}
+$ bin/lab-api DELETE '/api/script-files/qa-docs-watch.sh?scope=user' --max-time 4 -w '\n%{http_code}'
+exit 0; HTTP 200: {"ok": true, "id": "qa-docs-watch.sh", "scope": "user"}
