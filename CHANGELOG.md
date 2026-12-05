@@ -4,6 +4,68 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.5.11] - 2026-12-06
+
+### Summary
+
+Arise protects newer Config and quest fact edits and prevents Undo from restoring files into the wrong checkout. A bad timezone no longer breaks the cron list, and registered projects keep the user packs they depend on.
+
+### Highlights
+
+- **Fixed:** Config rejects stale user and project YAML saves, keeping both your draft and the newer file. You can reload from disk or confirm a replacement.
+- **Fixed:** The dashboard saves only the top-level quest facts you edit, preserving concurrent changes to other keys. Rejected fact edits leave all facts unchanged; reserved keys return HTTP 400 and name the key.
+- **Fixed:** Undo checks the original worktree and branch or detached commit before restoring files. If the checkout differs, you can switch back and retry.
+- **Fixed:** Cron rejects invalid timezones before saving and skips affected jobs already on disk, so valid jobs and their upcoming runs stay visible.
+- **Fixed:** Pack removal and automatic cleanup protect user packs that registered projects still need. A blocked removal names the dependents; force still bypasses the check.
+- **Documentation:** A reproducible dashboard build diagnostic measures the JavaScript loaded initially for Quests and identifies the Config page as a candidate for deferred loading.
+- **Maintenance:** Installer, compiled onboarding, and registry tests handle slow subprocesses with bounded timeouts, clearer failure output, and smaller test cases.
+
+### Upgrade notes
+
+- Older restore points without checkout identity require manual recovery from the Git ref shown by Undo.
+- Correct invalid timezones in existing cron jobs to bring them back into the list; concurrent edits to the same top-level quest fact can still overwrite one another.
+- Raw Config API writes need to include the expected revision to get stale-save protection; broader upgrade compatibility has not been established.
+
+### References
+
+[Full changes](https://github.com/Fbin243/arise/compare/v1.5.1...94d6d0cb21b70c14e76666ecb54bd80283b2e1ae)
+
+#### Commits
+
+- [698d374](https://github.com/Fbin243/arise/commit/698d3749cd7d47028c539b89262491b1f359bf84) #331 \[Dashboard\] Measure JavaScript needed to open Quests (#354)
+- [6dbf67c](https://github.com/Fbin243/arise/commit/6dbf67c0855882fe51fcfae4a3c7c9af8d727bdf) chore(quest): fix main CI (#356)
+- [6509acb](https://github.com/Fbin243/arise/commit/6509acba693e0833040360a9bd2f3533c05a6e9d) fix(cron): reject invalid timezones before saving (#357)
+- [d39cdea](https://github.com/Fbin243/arise/commit/d39cdeac66aeecb415d363ed33d50c068ad310fd) #318 \[Daemon\] Undo overwrites files in a different worktree (#355)
+- [8058090](https://github.com/Fbin243/arise/commit/8058090491fe74224a430f160b48290921e5ebdd) #339 \[Daemon\] Removing a user pack can break project dependencies (#358)
+- [51b94df](https://github.com/Fbin243/arise/commit/51b94df3a4835cdde4339add6092b2df4da8fdfd) #332 \[Dashboard\] Saving a stale Config draft overwrites newer YAML (#360)
+- [500be60](https://github.com/Fbin243/arise/commit/500be60c860edd21fb29072fbf7c134de67da008) fix(quests): make fact edits atomic (#361)
+- [6274b72](https://github.com/Fbin243/arise/commit/6274b7267bdd931dca61d8ae6944b5c0f5589ed7) fix(dashboard): preserve concurrent quest facts on save (#362)
+- [b06c237](https://github.com/Fbin243/arise/commit/b06c237f0f494b4b1fab89b9842d6451af5dc93b) chore(quest): fix main CI (#366)
+- [94d6d0c](https://github.com/Fbin243/arise/commit/94d6d0cb21b70c14e76666ecb54bd80283b2e1ae) chore(quest): fix main CI (#367)
+
+#### Issues
+
+- [#318](https://github.com/Fbin243/arise/issues/318) \[Daemon\] Undo overwrites files in a different worktree
+- [#325](https://github.com/Fbin243/arise/issues/325) \[Daemon\] An invalid timezone breaks the entire cron list
+- [#331](https://github.com/Fbin243/arise/issues/331) \[Dashboard\] Measure JavaScript needed to open Quests
+- [#332](https://github.com/Fbin243/arise/issues/332) \[Dashboard\] Saving a stale Config draft overwrites newer YAML
+- [#339](https://github.com/Fbin243/arise/issues/339) \[Daemon\] Removing a user pack can break project dependencies
+- [#345](https://github.com/Fbin243/arise/issues/345) \[Daemon\] Rejected quest fact edits still write earlier keys
+- [#346](https://github.com/Fbin243/arise/issues/346) \[Dashboard\] Saving quest facts deletes newer changes
+
+#### Pull requests
+
+- [#354](https://github.com/Fbin243/arise/pull/354) #331 \[Dashboard\] Measure JavaScript needed to open Quests
+- [#355](https://github.com/Fbin243/arise/pull/355) #318 \[Daemon\] Undo overwrites files in a different worktree
+- [#356](https://github.com/Fbin243/arise/pull/356) fix(ci): repair main (d3a0a7e)
+- [#357](https://github.com/Fbin243/arise/pull/357) #325 \[Daemon\] An invalid timezone breaks the entire cron list
+- [#358](https://github.com/Fbin243/arise/pull/358) #339 \[Daemon\] Removing a user pack can break project dependencies
+- [#360](https://github.com/Fbin243/arise/pull/360) #332 \[Dashboard\] Saving a stale Config draft overwrites newer YAML
+- [#361](https://github.com/Fbin243/arise/pull/361) #345 \[Daemon\] Rejected quest fact edits still write earlier keys
+- [#362](https://github.com/Fbin243/arise/pull/362) #346 \[Dashboard\] Saving quest facts deletes newer changes
+- [#366](https://github.com/Fbin243/arise/pull/366) fix(ci): repair main (500be60)
+- [#367](https://github.com/Fbin243/arise/pull/367) fix(ci): repair main (b06c237)
+
 ## [1.5.1] - 2026-12-06
 
 ### Summary
