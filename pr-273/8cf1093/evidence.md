@@ -1,0 +1,4 @@
+- Chromium palette spec on `origin/main`: 8 failed; dashboard `bun run test:browser` after the fix: 15 passed. See `chromium-before.txt` and `chromium-after.txt`.
+- Palette navigation, dismissal, freshness and tooltip tests: 41 passed (`dashboard-unit.txt`).
+- `bun run check:fast`: 263 passed (`check-fast.txt`); `bun run forbidden-paths`: passed (`forbidden-paths.txt`).
+- Config after Enter → Escape → Tab: `before-*-tab-after-escape.png` and `after-*-tab-after-escape.png` at 1440×900, 1024×700 and 390×844. After the fix, Models has focus at all three widths.

@@ -1,0 +1,23 @@
+$ cd packages/dashboard && bun run test:browser
+$ playwright test browser/quest-events.spec.ts browser/quest-detail.spec.ts browser/health-checks.spec.ts browser/command-palette.spec.ts --browser=chromium --output=reports/browser
+
+Running 15 tests using 4 workers
+
+  ✓   4 [chromium] › browser/quest-detail.spec.ts:15:1 › a missing quest shows not found without retrying (557ms)
+  ✓   3 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (no-preference) (611ms)
+  ✓   1 [chromium] › browser/health-checks.spec.ts:92:3 › mobile health checks › Quests exposes diagnostics to Tab and Enter and restores focus on Escape (651ms)
+  ✓   5 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (no-preference) (235ms)
+  ✓   7 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (no-preference) (189ms)
+  ✓   6 [chromium] › browser/health-checks.spec.ts:107:3 › mobile health checks › Config opens diagnostics by touch and supports Close and outside dismissal (436ms)
+  ✓   2 [chromium] › browser/quest-events.spec.ts:138:3 › awaiting_approval: opening Events keeps overflow inside its tables (1.2s)
+  ✓   8 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (reduce) (259ms)
+  ✓   9 [chromium] › browser/health-checks.spec.ts:126:1 › desktop uses the same diagnostics and can re-check them (308ms)
+  ✓  11 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (reduce) (214ms)
+  ✓  12 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (reduce) (174ms)
+  ✓  10 [chromium] › browser/quest-events.spec.ts:138:3 › done: opening Events keeps overflow inside its tables (750ms)
+  ✓  13 [chromium] › browser/command-palette.spec.ts:68:1 › shortcut dismissal and native cancellation restore the previously focused element (196ms)
+  ✓  15 [chromium] › browser/command-palette.spec.ts:87:1 › the launcher can reopen the palette during its exit transition (222ms)
+  ✓  14 [chromium] › browser/quest-events.spec.ts:173:1 › an open Events history leaves vertical scrolling in the quest workspace (334ms)
+
+  15 passed (3.3s)
+Exit code: 0

@@ -1,0 +1,192 @@
+$ cd packages/dashboard && bunx --no-install playwright test browser/command-palette.spec.ts --browser=chromium --output=reports/browser
+
+Running 8 tests using 1 worker
+
+  ✘  1 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (no-preference) (386ms)
+  ✘  2 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (no-preference) (208ms)
+  ✘  3 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (no-preference) (199ms)
+  ✘  4 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (reduce) (222ms)
+  ✘  5 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (reduce) (207ms)
+  ✘  6 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (reduce) (204ms)
+  ✘  7 [chromium] › browser/command-palette.spec.ts:68:1 › shortcut dismissal and native cancellation restore the previously focused element (5.2s)
+  ✘  8 [chromium] › browser/command-palette.spec.ts:86:1 › the launcher can reopen the palette during its exit transition (226ms)
+
+
+  1) [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (no-preference) 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      58 |       await expect(search).toBeFocused();
+      59 |       await page.keyboard.press("Escape");
+    > 60 |       expect(await dialog.count()).toBe(0);
+         |                                    ^
+      61 |       expect(await launcher.evaluate((button) => document.activeElement === button)).toBe(true);
+      62 |       await page.keyboard.press("Tab");
+      63 |       await expect(models).toBeFocused();
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:60:36
+
+    Error Context: reports/browser/browser-command-palette-Es-9c58b--at-1440×900-no-preference--chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-Es-9c58b--at-1440×900-no-preference--chromium/error-context.md
+
+  2) [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (no-preference) 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      58 |       await expect(search).toBeFocused();
+      59 |       await page.keyboard.press("Escape");
+    > 60 |       expect(await dialog.count()).toBe(0);
+         |                                    ^
+      61 |       expect(await launcher.evaluate((button) => document.activeElement === button)).toBe(true);
+      62 |       await page.keyboard.press("Tab");
+      63 |       await expect(models).toBeFocused();
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:60:36
+
+    Error Context: reports/browser/browser-command-palette-Es-771d9--at-1024×700-no-preference--chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-Es-771d9--at-1024×700-no-preference--chromium/error-context.md
+
+  3) [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (no-preference) 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      58 |       await expect(search).toBeFocused();
+      59 |       await page.keyboard.press("Escape");
+    > 60 |       expect(await dialog.count()).toBe(0);
+         |                                    ^
+      61 |       expect(await launcher.evaluate((button) => document.activeElement === button)).toBe(true);
+      62 |       await page.keyboard.press("Tab");
+      63 |       await expect(models).toBeFocused();
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:60:36
+
+    Error Context: reports/browser/browser-command-palette-Es-83b2d-r-at-390×844-no-preference--chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-Es-83b2d-r-at-390×844-no-preference--chromium/error-context.md
+
+  4) [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (reduce) 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+      59 |       await page.keyboard.press("Escape");
+      60 |       expect(await dialog.count()).toBe(0);
+    > 61 |       expect(await launcher.evaluate((button) => document.activeElement === button)).toBe(true);
+         |                                                                                      ^
+      62 |       await page.keyboard.press("Tab");
+      63 |       await expect(models).toBeFocused();
+      64 |     });
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:61:86
+
+    Error Context: reports/browser/browser-command-palette-Es-ee9ac-auncher-at-1440×900-reduce--chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-Es-ee9ac-auncher-at-1440×900-reduce--chromium/error-context.md
+
+  5) [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (reduce) 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+      59 |       await page.keyboard.press("Escape");
+      60 |       expect(await dialog.count()).toBe(0);
+    > 61 |       expect(await launcher.evaluate((button) => document.activeElement === button)).toBe(true);
+         |                                                                                      ^
+      62 |       await page.keyboard.press("Tab");
+      63 |       await expect(models).toBeFocused();
+      64 |     });
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:61:86
+
+    Error Context: reports/browser/browser-command-palette-Es-0cb29-auncher-at-1024×700-reduce--chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-Es-0cb29-auncher-at-1024×700-reduce--chromium/error-context.md
+
+  6) [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (reduce) 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+      59 |       await page.keyboard.press("Escape");
+      60 |       expect(await dialog.count()).toBe(0);
+    > 61 |       expect(await launcher.evaluate((button) => document.activeElement === button)).toBe(true);
+         |                                                                                      ^
+      62 |       await page.keyboard.press("Tab");
+      63 |       await expect(models).toBeFocused();
+      64 |     });
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:61:86
+
+    Error Context: reports/browser/browser-command-palette-Es-4fb09-launcher-at-390×844-reduce--chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-Es-4fb09-launcher-at-390×844-reduce--chromium/error-context.md
+
+  7) [chromium] › browser/command-palette.spec.ts:68:1 › shortcut dismissal and native cancellation restore the previously focused element 
+
+    Error: expect(locator).toBeHidden() failed
+
+    Locator:  getByRole('dialog', { name: 'Command palette' })
+    Expected: hidden
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeHidden" getByRole('dialog', { name: 'Command palette' }) with timeout 5000ms
+      - waiting for getByRole('dialog', { name: 'Command palette' })
+        14 × locator resolved to <dialog open="" data-state="open" aria-label="Command palette" class="frame motion-modal m-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] overflow-visible border border-accent/50 bg-bg-2 p-0 text-fg backdrop:bg-bg/80">…</dialog>
+           - unexpected value "visible"
+
+
+      73 |   await expect(search).toBeFocused();
+      74 |   await page.keyboard.press("Escape");
+    > 75 |   await expect(dialog).toBeHidden();
+         |                        ^
+      76 |   await expect(models).toBeFocused();
+      77 |   await page.keyboard.press("Control+k");
+      78 |   await expect(search).toBeFocused();
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:75:24
+
+    Error Context: reports/browser/browser-command-palette-sh-f7047--previously-focused-element-chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-sh-f7047--previously-focused-element-chromium/error-context.md
+
+  8) [chromium] › browser/command-palette.spec.ts:86:1 › the launcher can reopen the palette during its exit transition 
+
+    Error: expect(received).toBeNull()
+
+    Received: ""
+
+       95 |   const retained = page.locator('dialog[aria-label="Command palette"]');
+       96 |   await expect(retained).toHaveAttribute("data-state", "closed");
+    >  97 |   expect(await retained.getAttribute("open")).toBeNull();
+          |                                               ^
+       98 |   await page.keyboard.press("Enter");
+       99 |   await expect(search).toBeFocused();
+      100 |   await expect(retained).toHaveAttribute("data-state", "open");
+        at /Users/lap15223/.arise/worktrees/arise/arise_palette-escape-focus-306d20ca/packages/dashboard/browser/command-palette.spec.ts:97:47
+
+    Error Context: reports/browser/browser-command-palette-th-9e26f--during-its-exit-transition-chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-th-9e26f--during-its-exit-transition-chromium/error-context.md
+
+  8 failed
+    [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (no-preference) 
+    [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (no-preference) 
+    [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (no-preference) 
+    [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (reduce) 
+    [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (reduce) 
+    [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (reduce) 
+    [chromium] › browser/command-palette.spec.ts:68:1 › shortcut dismissal and native cancellation restore the previously focused element 
+    [chromium] › browser/command-palette.spec.ts:86:1 › the launcher can reopen the palette during its exit transition 
+Exit code: 1
