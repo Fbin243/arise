@@ -1,0 +1,4 @@
+- `bunx --no-install playwright test browser/extensions.spec.ts --browser=chromium --output=reports/browser`: 3 expected failures on original behavior; `before-browser.txt`.
+- `bun run build` and `bun run test:browser` from `packages/dashboard`: build passed; 22 Chromium tests passed; `after-browser.txt`.
+- `bun test` (ExtensionsPage, dismissal, Motion), `bun run check:fast`, `bun run forbidden-paths`: 23 targeted and 267 smoke tests passed; tracked paths clean; `after-checks.txt`.
+- `arise-branch-preview.py start` + Chrome keyboard flow: one Enter removed the pack before the fix; after it, Escape preserved both packs and explicit confirmation sent one scoped DELETE. `before-preview.txt`, `after-preview.txt`, `before-*-single-enter.png`, `after-*-confirmation.png`, `after-390x844-cancelled.png`, `after-390x844-confirmed.png`.
