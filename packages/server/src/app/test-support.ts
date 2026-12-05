@@ -80,12 +80,13 @@ export function setup(
   const rt = engine.config.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);
   const auth = new ApiAuth("test-api-token");
+  const activity = new ActivityHub();
   const rawApp = createApp({
     auth,
     engine,
     accounts: fakeAccounts,
     cdc,
-    activity: new ActivityHub(),
+    activity,
     allowedOrigins: defaultOrigins(7777),
     stopFile: join(dir, "STOP"),
     ...(transcript === undefined ? {} : { transcript }),
@@ -96,5 +97,5 @@ export function setup(
       return await next();
     })
     .route("/", rawApp);
-  return { engine, rt, repo, app, rawApp, auth, fake, dir, home, cdc };
+  return { engine, rt, repo, app, rawApp, auth, fake, dir, home, cdc, activity };
 }

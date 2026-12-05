@@ -96,9 +96,11 @@ export function questRoutes(d: QuestRouteDeps) {
         return c.json({ error: missing ? "output file missing" : "output file unavailable" }, missing ? 404 : 403);
       }
     })
-    .get("/quests/:id/activity", valid("query", z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })), (c) =>
-      c.json(d.activity.recent(c.req.param("id"), c.req.valid("query").limit ?? 100)),
-    )
+    .get("/quests/:id/activity", valid("query", z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })), (c) => {
+      const id = c.req.param("id");
+      if (engine.store.quests.get(id) === undefined) return c.json({ error: "quest not found", code: "QUEST_NOT_FOUND" }, 404);
+      return c.json(d.activity.recent(id, c.req.valid("query").limit ?? 100));
+    })
     .post("/quests/:id/signal", valid("json", SignalSchema), async (c) => {
       await quests.signal(c.req.param("id"), c.req.valid("json"));
       return c.json({ ok: true });
