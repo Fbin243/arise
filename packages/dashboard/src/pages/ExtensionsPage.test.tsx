@@ -288,6 +288,70 @@ test("nests the bundled pack under its integration and lists only other packs be
   expect(page.textContent).toContain("Installed packs");
 });
 
+test("pack removal waits for confirmation, ignores duplicate submissions, and refreshes after a successful retry", async () => {
+  const requests: string[] = [];
+  const firstRemoval = Promise.withResolvers<Response>();
+  let packs = [pack("sample/alpha"), pack("sample/beta")];
+  let packReads = 0;
+  setHttpClient(createApiClient("http://extensions.test", async (request, init) => {
+    const url = new URL(String(request));
+    if (init?.method === "DELETE") {
+      requests.push(`${url.pathname}${url.search}`);
+      if (requests.length === 1) return firstRemoval.promise;
+      packs = packs.filter(({ id }) => id !== "sample/alpha");
+      return Response.json({ ok: true, removed: ["sample/alpha"], reloadProblems: [] });
+    }
+    if (url.pathname === "/api/packs") {
+      packReads += 1;
+      return Response.json({ packs, problems: [] });
+    }
+    return Response.json({ items: [] });
+  }));
+
+  const page = await render(<ToastProvider><ExtensionsPage route={route} /></ToastProvider>);
+  const alpha = page.querySelector("#extension-sample\\/alpha");
+  if (!alpha) throw new Error("Missing selected pack");
+  const remove = alpha.querySelector<HTMLButtonElement>("button[aria-label=Remove]");
+  if (!remove) throw new Error("Missing Remove button");
+  const readsBeforeRemoval = packReads;
+
+  await clickText(alpha, "Remove");
+  expect(requests).toEqual([]);
+  await clickText(alpha, "Cancel");
+  expect(alpha.querySelector("dialog")).toBeNull();
+  expect(requests).toEqual([]);
+
+  await clickText(alpha, "Remove");
+  const form = alpha.querySelector("dialog form");
+  if (!form) throw new Error("Missing removal confirmation form");
+  await act(async () => {
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await Bun.sleep(20);
+  });
+  const request = "/api/packs/sample/alpha?scope=user";
+  expect(requests).toEqual([request]);
+  expect(remove.disabled).toBe(true);
+  expect(packReads).toBe(readsBeforeRemoval);
+
+  await act(async () => {
+    firstRemoval.resolve(Response.json({ problems: ["Pack is in use"] }, { status: 409 }));
+    await Bun.sleep(20);
+  });
+  expect(page.querySelector("[aria-live=polite]")?.textContent).toContain("Pack is in use");
+  expect(alpha.isConnected).toBe(true);
+  expect(remove.disabled).toBe(false);
+  expect(packReads).toBe(readsBeforeRemoval);
+
+  await clickText(alpha, "Remove");
+  await clickText(alpha, "Remove pack");
+  await act(async () => { await Bun.sleep(20); });
+  expect(requests).toEqual([request, request]);
+  expect(packReads).toBeGreaterThan(readsBeforeRemoval);
+  expect(alpha.isConnected).toBe(false);
+  expect(page.querySelector("#extension-sample\\/beta")).not.toBeNull();
+});
+
 test("shows a conflict alert with a fix action and the dependents of an integration", async () => {
   serve(
     [

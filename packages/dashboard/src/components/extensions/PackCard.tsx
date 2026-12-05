@@ -1,5 +1,5 @@
 import { IconButton } from "../IconButton";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../../api";
 import type { InspectionView, ModuleView, PackView } from "../../api";
@@ -11,6 +11,7 @@ import { navigate } from "../../router";
 import { useScope } from "../../scope";
 import { ghostButton, hint, surface } from "../../ui";
 import { Badge, type BadgeTone } from "../Badge";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { ProblemList, WarningList } from "../EmptyState";
 import { useToast } from "../Toast";
 import { PackConfigEditor } from "./PackConfig";
@@ -60,6 +61,9 @@ export function PackCard({ pack, newer, integrations, onInspect, find }: CardPro
   const refresh = useRefreshExtensions();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const removing = useRef(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
   const configText = useMemo(() => JSON.stringify(pack.config, null, 2), [pack.config]);
   useFindReveal(configText, () => setOpen(true), !open);
   const toggle = useMutation({
@@ -72,7 +76,14 @@ export function PackCard({ pack, newer, integrations, onInspect, find }: CardPro
     mutationFn: () => api.removePack(pack.id, scope),
     onSuccess: refresh,
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
+    onSettled: () => { removing.current = false; },
   });
+  function confirmRemove() {
+    if (removing.current) return;
+    removing.current = true;
+    setConfirmRemoval(false);
+    remove.mutate();
+  }
   const builtin = pack.tier === "builtin";
   useProtectDraft(false, toggle.isPending || update.isPending || remove.isPending, () => setOpen(false));
   return (
@@ -93,7 +104,7 @@ export function PackCard({ pack, newer, integrations, onInspect, find }: CardPro
             <IconButton icon="power" label={pack.enabled ? "Disable" : "Enable"} disabled={toggle.isPending} onClick={() => toggle.mutate()} />
           )}
           {!builtin && (
-            <IconButton icon="delete" label="Remove" tone="danger" disabled={remove.isPending} onClick={() => remove.mutate()} />
+            <IconButton ref={removeButton} icon="delete" label="Remove" tone="danger" disabled={remove.isPending} onClick={() => setConfirmRemoval(true)} />
           )}
         </span>
       </div>
@@ -106,6 +117,15 @@ export function PackCard({ pack, newer, integrations, onInspect, find }: CardPro
       <ProblemList problems={pack.problems} />
       {update.error && <ProblemList problems={problemsOf(update.error)} />}
       {open && <PackConfigEditor pack={pack} />}
+      {confirmRemoval && (
+        <ConfirmDialog title={`Remove ${pack.id}@${pack.version}?`} confirmLabel="Remove pack" danger returnFocus={removeButton}
+          onConfirm={confirmRemove} onCancel={() => setConfirmRemoval(false)}>
+          <p>
+            This pack will be uninstalled and its contributions will become unavailable in the {scope.scope} scope.
+            {" "}Unused dependencies installed automatically may also be removed.
+          </p>
+        </ConfirmDialog>
+      )}
     </li>
   );
 }
