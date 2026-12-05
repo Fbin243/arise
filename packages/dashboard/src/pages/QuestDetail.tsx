@@ -95,7 +95,6 @@ function useLockedAction(id: string, lock: SubmissionLock, canStop: boolean, onC
   };
   return {
     submit,
-    reset: mutation.reset,
     stopping: mutation.variables === "stop" && mutation.isPending,
     stopError: mutation.variables === "stop" ? mutation.error?.message : undefined,
   };
@@ -116,9 +115,12 @@ function ActionBar({
   const canStop = lane !== "done";
   const [confirmation, setConfirmation] = useState<"restart" | "stop" | null>(null);
   if (!canStop && confirmation === "stop") setConfirmation(null);
+  const stopOpen = canStop && confirmation === "stop";
   const closeConfirmation = () => setConfirmation(null);
-  const { submit, reset, stopping, stopError } = useLockedAction(id, lock, canStop, closeConfirmation);
-  const openStop = () => { reset(); setConfirmation("stop"); };
+  const { submit, stopping, stopError } = useLockedAction(id, lock, canStop, closeConfirmation);
+  const stopAlert = stopError === undefined ? null : (
+    <p role="alert" className={`${reason} wrap-anywhere`}>Could not stop quest: {stopError}</p>
+  );
   const client = useQueryClient();
   const pause = useMutation({ mutationFn: () => api.pause(id), onSuccess: () => client.invalidateQueries() });
   return (
@@ -134,13 +136,14 @@ function ActionBar({
       {canStop && !hasDecision && (
         <IconButton icon="close" label="Reject" disabled={lock.pending} onClick={() => submit("reject")} />
       )}
-      {canStop && <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={openStop} />}
+      {canStop && <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={() => setConfirmation("stop")} />}
       {pr && (
         <ExternalLink href={pr.url}>
           Open PR
         </ExternalLink>
       )}
     </div>
+    {!stopOpen && stopAlert}
     <Presence show={confirmation === "restart"}>
       <ConfirmDialog
         title="Restart from the beginning?"
@@ -153,7 +156,7 @@ function ActionBar({
         <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
       </ConfirmDialog>
     </Presence>
-    {canStop && <Presence show={confirmation === "stop"}>
+    {canStop && <Presence show={stopOpen}>
       <ConfirmDialog
         title="Stop quest?"
         confirmLabel="Stop quest"
@@ -169,7 +172,7 @@ function ActionBar({
         </div>
         <p className="text-sm text-muted">Stopping interrupts this quest’s work and marks it as terminated.</p>
         <p role="status" className="text-sm text-muted empty:absolute">{stopping && "Submitting stop request…"}</p>
-        {stopError !== undefined && <p role="alert" className={`${reason} wrap-anywhere`}>{stopError}</p>}
+        {stopAlert}
       </ConfirmDialog>
     </Presence>}
     </>

@@ -231,6 +231,34 @@ test("a failed Stop shows an inline error and can be retried", async () => {
   expect(await waitFor(container, `${detailHeader} span.text-bad`)).not.toBeNull();
 }, 40_000);
 
+test.each(["Cancel", "Escape"])("Stop failure remains visible after dismissing a pending confirmation with %s", async (dismiss) => {
+  const { requests, complete, fail } = mockStop();
+  const { container } = await mount(<ToastProvider><Detail id={quest.id} onClose={() => undefined} /></ToastProvider>);
+  await openStop(container);
+  const dialog = activeStopDialog(container);
+  await act(async () => decisionButton(dialog, "Stop quest").click());
+  expect(dialog.querySelector('[role="status"]')?.textContent).toBe("Submitting stop request…");
+  await act(async () => {
+    if (dismiss === "Cancel") decisionButton(dialog, "Cancel").click();
+    else window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+  });
+  expect(container.querySelector(`${stopDialog}[data-state="open"]`)).toBeNull();
+
+  await act(async () => fail());
+  const alert = await waitFor(container, '[aria-label="Quest detail"] [role="alert"]:not(dialog *)');
+  expect(alert?.textContent).toBe("Could not stop quest: Stop temporarily unavailable");
+  expect(requests).toEqual([{ method: "POST", path: stopPath }]);
+
+  await openStop(container);
+  const retry = activeStopDialog(container);
+  expect(retry.querySelector('[role="alert"]')?.textContent).toContain("Stop temporarily unavailable");
+  await act(async () => decisionButton(retry, "Stop quest").click());
+  expect(retry.querySelector('[role="alert"]')).toBeNull();
+  expect(requests).toEqual([{ method: "POST", path: stopPath }, { method: "POST", path: stopPath }]);
+  await act(async () => complete());
+  expect(await waitFor(container, `${detailHeader} span.text-bad`)).not.toBeNull();
+}, 40_000);
+
 test("the quest refresh discards an open Stop confirmation when the quest becomes Done", async () => {
   const { requests, setQuest } = mockStop();
   const { container, client } = await mount(<ToastProvider><Detail id={quest.id} onClose={() => undefined} /></ToastProvider>);

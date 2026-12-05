@@ -342,7 +342,9 @@ test("ready marks inactive quests stale while cached rows and same-quest details
 });
 
 test("navigating to a cold quest never carries over the previous quest's actions", async () => {
-  const { host, render, count } = setup();
+  const { host, render, count } = setup((q) => q.id === "one"
+    ? { ...q, status: "idle", lane: "working", stage: "queued", activity: "idle" }
+    : q);
   await act(async () => render(page("one")));
   await advance(1);
   expect(host.querySelector('button[aria-label="Stop"]')).not.toBeNull();
