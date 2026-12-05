@@ -42,11 +42,13 @@ test("shows the checkout conflict and lets the user retry the same restore point
   const message = "Switch back to the original worktree and branch (or detached commit), then retry Undo.";
   const restored = { snapshot: "01700000000000-12345678", paths: ["draft.txt"] };
   const attempts: unknown[] = [];
+  const retryResponse = Promise.withResolvers<void>();
   let dismissed = 0;
   setHttpClient(createApiClient("http://undo.test", async (input, init) => {
     const request = new Request(input, init);
     attempts.push(await request.json());
     if (attempts.length === 1) return Response.json({ conflict: true, error: message }, { status: 409 });
+    await retryResponse.promise;
     return Response.json({ ok: true, snapshot: { id: restored.snapshot, at: 1_700_000_000_000, paths: restored.paths } });
   }));
   const undoButton = () => host.querySelector<HTMLButtonElement>("button");
@@ -65,10 +67,15 @@ test("shows the checkout conflict and lets the user retry the same restore point
     expect(host.querySelector('[role="status"]')?.textContent).toContain(message);
     expect(dismissed).toBe(0);
     await clickUndo();
-    await settleUntil(() => dismissed === 1);
+    await settleUntil(() => undoButton()?.disabled === true);
+    expect(undoButton()?.disabled).toBe(true);
+    retryResponse.resolve();
+    await settleUntil(() => undoButton()?.disabled === false);
+    expect(undoButton()?.disabled).toBe(false);
     expect(attempts).toEqual(Array.from({ length: 2 }, () => ({ snapshot: restored.snapshot, notify: true })));
     expect(dismissed).toBe(1);
   } finally {
+    retryResponse.resolve();
     await act(async () => root.unmount());
     client.clear();
     host.remove();
