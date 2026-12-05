@@ -30,7 +30,7 @@ const addBody = z.object({
   deliver: z.array(z.unknown()).optional(),
 });
 
-const resumeBody = z.object({ ttlMin: z.number().optional() });
+const resumeBody = z.object({ ttlMin: z.number().positive("ttlMin must be positive minutes").optional() });
 
 function stringMap(v: Record<string, unknown> | undefined): Record<string, string> {
   return Object.fromEntries(Object.entries(v ?? {}).map(([k, x]) => [k, typeof x === "string" ? x : JSON.stringify(x)]));

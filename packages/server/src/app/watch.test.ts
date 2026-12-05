@@ -74,6 +74,18 @@ async function runNow(s: ReturnType<typeof harness>, id: string) {
   return r;
 }
 
+async function expiredWatch(s: ReturnType<typeof harness>) {
+  const added = await s.api("POST", "/watches", { watcher: "pods", params: { ns: "dev" } });
+  expect(added.status).toBe(200);
+  const { id } = added.json.watch;
+  const records = s.engine.automation.watches.records;
+  const expiredAt = Date.now() - 60_000;
+  records.extend(id, expiredAt, expiredAt);
+  records.success(id, { n: 1 }, expiredAt);
+  expect(records.setStatus(id, "expired", "ttl elapsed", expiredAt)).toBe(true);
+  return records.must(id);
+}
+
 describe("watch API", () => {
   it("lists the watcher definition through the registry and rejects bad requests", async () => {
     const s = harness(() => "");
@@ -111,6 +123,32 @@ describe("watch API", () => {
     expect(del.status).toBe(200);
     expect((await s.api("GET", "/watches")).json.items).toHaveLength(0);
     expect((await s.api("GET", `/watches/${r.json.watch.id}`)).status).toBe(404);
+  });
+
+  it.each([-1, 0])("rejects a resume TTL of %i without changing the expired watch", async (ttlMin) => {
+    const s = harness(() => "");
+    const before = await expiredWatch(s);
+    const resumed = await s.api("POST", `/watches/${before.id}/resume`, { ttlMin });
+    const stored = s.engine.automation.watches.records.must(before.id);
+    expect(resumed.status).toBe(400);
+    expect(resumed.json.error).toBe("ttlMin must be positive minutes");
+    expect(stored).toEqual(before);
+  });
+
+  it.each([
+    ["a fractional TTL", { ttlMin: 0.5 }, 0.5],
+    ["the default TTL", {}, 120],
+  ])("resumes an expired watch with %s", async (_label, body, ttlMin) => {
+    const s = harness(() => "");
+    const { id } = await expiredWatch(s);
+    const duration = ttlMin * 60_000;
+    const before = Date.now();
+    const resumed = await s.api("POST", `/watches/${id}/resume`, body);
+    const after = Date.now();
+    expect(resumed.status).toBe(200);
+    expect(resumed.json.watch.status).toBe("active");
+    expect(resumed.json.watch.expiresAt).toBeGreaterThanOrEqual(before + duration);
+    expect(resumed.json.watch.expiresAt).toBeLessThanOrEqual(after + duration);
   });
 });
 
