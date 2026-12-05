@@ -28,6 +28,7 @@ const subprocessFiles = [
   "packages/server/src/app/requests.test.ts",
   "packages/server/src/boot/daemon.test.ts",
   "packages/server/src/boot/registry-reload.test.ts",
+  "packages/server/src/http/integration-packs.test.ts",
   "packages/server/src/packs/resolve.test.ts",
   "packages/server/src/packs/tools.test.ts",
   "packages/server/src/upgrade/backup.test.ts",

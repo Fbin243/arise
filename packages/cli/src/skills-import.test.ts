@@ -67,14 +67,14 @@ describe("importSkills", () => {
     expect(formatImportReport(report, opts).at(-1)).toBe("1 skill(s) would import, 1 rewrite(s), 0 to review");
   });
 
-  it("copies recursively with rewrites, keeps modes and skips existing without force", () => {
+  it("copies recursively with rewrites, applies the umask to source modes and skips existing without force", () => {
     const source = tree(files);
     chmodSync(join(source, "one/scripts/run.sh"), 0o755);
     const dest = join(mkdtempSync(join(tmpdir(), "skills-dest-")), "skills");
     importSkills({ source, dest, dryRun: false, force: false });
     expect(readFileSync(join(dest, "one/SKILL.md"), "utf8")).toBe("x\nsee ~/.arise/skills/one/ref.md\n");
     expect(readFileSync(join(dest, "one/refs/ref.md"), "utf8")).toBe("plain\n");
-    expect(statSync(join(dest, "one/scripts/run.sh")).mode & 0o777).toBe(0o755);
+    expect(statSync(join(dest, "one/scripts/run.sh")).mode & 0o777).toBe(0o755 & ~process.umask());
     expect(existsSync(join(dest, "notaskill"))).toBe(false);
     const again = importSkills({ source, dest, dryRun: false, force: false });
     expect(again.skipped).toHaveLength(1);

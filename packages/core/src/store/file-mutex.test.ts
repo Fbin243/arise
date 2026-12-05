@@ -110,7 +110,8 @@ test("empty interrupted reservation initializes in place but unknown bytes and s
 
 test("symlinks, writable parents, public modes and noncanonical paths refuse without repair", () => {
   const f = fixture();
-  writeFileSync(f.path, "", { mode: 0o644 });
+  writeFileSync(f.path, "", { mode: 0o600 });
+  chmodSync(f.path, 0o644);
   expect(() => acquireFileMutex(f.path)).toThrow("private");
   chmodSync(f.path, 0o600);
   chmodSync(f.root, 0o777);
