@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const home = mkdtempSync(join(tmpdir(), "arise-json-cli-"));
 const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
 const calls: { method: string; path: string; body: unknown }[] = [];
+let stopped = false;
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
@@ -22,7 +23,8 @@ const server = Bun.serve({
         { id: "full-untruncated-quest-id", status: "waiting", lane: "waiting", costUsd: 0, title: "fixture", facts: {} },
       ]);
     if (path === "/api/quests/missing") return Response.json({ error: "not found", problems: ["missing quest"] }, { status: 404 });
-    if (path === "/api/status") return Response.json({ stopped: true });
+    if (path === "/api/stop" && request.method === "POST") stopped = true;
+    if (path === "/api/status") return Response.json({ stopped });
     if (path === "/api/repos" && request.method === "POST") return Response.json({ name: "fixture-repo" });
     if (path === "/api/registry/entries/cron") return Response.json({ items: [{ id: "nightly" }] });
     if (path === "/api/packs/a/b/settings") return Response.json({ path: "/fixture/config.yaml", reloadProblems: ["warning"] });
@@ -39,6 +41,10 @@ const env = {
   ARISE_TUNNEL: "none",
   PATH: "",
 };
+
+beforeEach(() => {
+  stopped = false;
+});
 
 afterAll(() => {
   server.stop(true);
@@ -99,9 +105,56 @@ test("spawned existing and named read commands produce one native JSON result", 
   expect(status.stdout.trim().split("\n")).toHaveLength(1);
   expect(JSON.parse(status.stdout).data[0].id).toBe("full-untruncated-quest-id");
   const state = await run(["system", "status", "--json"]);
-  expect(JSON.parse(state.stdout)).toEqual({ data: { stopped: true } });
+  expect(JSON.parse(state.stdout)).toEqual({ data: { stopped: false } });
   const registry = await run(["registry", "list", "cron", "--json"]);
   expect(JSON.parse(registry.stdout).data.items[0].id).toBe("nightly");
+});
+
+test("bare stop prints both usages without sending a request or turning on STOP", async () => {
+  const before = calls.length;
+  const result = await run(["stop"]);
+  expect({ ...result, requests: calls.slice(before), stopped }).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: expect.stringContaining("arise stop <id>"),
+    requests: [],
+    stopped: false,
+  });
+  expect(result.stderr).toContain("arise stop --all");
+});
+
+test("bare stop reports INVALID_ARGUMENT in JSON without turning on STOP", async () => {
+  const before = calls.length;
+  const result = await run(["stop", "--json"]);
+  expect({ ...result, stdout: JSON.parse(result.stdout), requests: calls.slice(before), stopped }).toEqual({
+    exitCode: 1,
+    stdout: { error: { code: "INVALID_ARGUMENT", message: expect.stringMatching(/arise stop <id>.*arise stop --all/) } },
+    stderr: "",
+    requests: [],
+    stopped: false,
+  });
+});
+
+test("stop resolves a quest ID and forwards the reason without turning on STOP", async () => {
+  const before = calls.length;
+  const result = await run(["stop", "full-untruncated", "--reason", "fixture reason"]);
+  expect(result.exitCode).toBe(0);
+  expect(calls.slice(before)).toEqual([
+    { method: "GET", path: "/api/quest-identities/full-untruncated", body: undefined },
+    { method: "POST", path: "/api/quests/full-untruncated-quest-id/stop", body: JSON.stringify({ reason: "fixture reason" }) },
+  ]);
+  expect(stopped).toBe(false);
+});
+
+test.each([
+  ["without a quest ID", []],
+  ["with a quest ID", ["full-untruncated"]],
+] as const)("stop --all %s sends only the global STOP request", async (_scenario, ids) => {
+  const before = calls.length;
+  const result = await run(["stop", ...ids, "--all"]);
+  expect(result.exitCode).toBe(0);
+  expect(calls.slice(before)).toEqual([{ method: "POST", path: "/api/stop", body: "" }]);
+  expect(stopped).toBe(true);
 });
 
 test("connection initialization errors produce one redacted JSON error before transport", async () => {
