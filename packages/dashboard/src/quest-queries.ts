@@ -1,3 +1,4 @@
+import { ApiError } from "@arise/client";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
@@ -13,7 +14,12 @@ export const questListOptions = queryOptions({
 });
 
 export function questDetailOptions(id: string) {
-  return queryOptions({ ...freshness, queryKey: ["quest", id], queryFn: () => api.quest(id) });
+  return queryOptions({
+    ...freshness,
+    queryKey: ["quest", id],
+    queryFn: () => api.quest(id),
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 3,
+  });
 }
 
 export function useQuestFallback(): { refetchInterval: number | false; refetchIntervalInBackground: false } {
