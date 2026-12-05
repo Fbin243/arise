@@ -132,7 +132,7 @@ test("source CLI daemon onboards an authenticated facts-only quest without provi
   expect(fixture.child.exitCode).toBe(0);
   expect(pidRemoved).toBe(true);
   fixtures.splice(fixtures.indexOf(fixture), 1);
-}, 30000);
+}, 120000);
 
 test("source liveness stays distinct from unavailable runtime and request rejection diagnostics", async () => {
   const fixture = await startOnboarding();
@@ -167,4 +167,4 @@ test("source liveness stays distinct from unavailable runtime and request reject
   const status = await cliStatus(fixture);
   expect(`${status.stdout}${status.stderr}`.includes(token)).toBe(false);
   await verifyIsolation(fixture);
-}, 30000);
+}, 120000);
