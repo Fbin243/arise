@@ -1,0 +1,39 @@
+$ bun run --filter @arise/dashboard test:browser --grep "a missing quest"
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser: Running 1 test using 1 worker
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:   ✘  1 [chromium] › browser/quest-detail.spec.ts:15:1 › a missing quest shows not found without retrying (5.3s)
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:   1) [chromium] › browser/quest-detail.spec.ts:15:1 › a missing quest shows not found without retrying 
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:     Error: expect(locator).toBeVisible() failed
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:     Locator: getByRole('alert').filter({ hasText: /^not found$/ })
+@arise/dashboard test:browser:     Expected: visible
+@arise/dashboard test:browser:     Timeout: 5000ms
+@arise/dashboard test:browser:     Error: element(s) not found
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:     Call log:
+@arise/dashboard test:browser:       - Expect "toBeVisible" getByRole('alert').filter({ hasText: /^not found$/ }) with timeout 5000ms
+@arise/dashboard test:browser:       - waiting for getByRole('alert').filter({ hasText: /^not found$/ })
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:       42 |   await expect(page.getByText("No quests yet")).toBeVisible();
+@arise/dashboard test:browser:       43 |   await page.evaluate((id) => { window.location.hash = `/quests/${id}`; }, missingId);
+@arise/dashboard test:browser:     > 44 |   await expect(page.getByRole("alert").filter({ hasText: /^not found$/ })).toBeVisible();
+@arise/dashboard test:browser:          |                                                                            ^
+@arise/dashboard test:browser:       45 |   await expect(page.getByText("Loading quest…")).toHaveCount(0);
+@arise/dashboard test:browser:       46 |
+@arise/dashboard test:browser:       47 |   await page.clock.runFor(8_000);
+@arise/dashboard test:browser:         at /Users/lap15223/.arise/worktrees/arise/arise_skip-quest-404-retries-17967b14/packages/dashboard/browser/quest-detail.spec.ts:44:76
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:     Error Context: reports/browser/browser-quest-detail-a-mis-cc8d2--not-found-without-retrying-chromium/error-context.md
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:     Error Context: reports/browser/browser-quest-detail-a-mis-cc8d2--not-found-without-retrying-chromium/error-context.md
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:   1 failed
+@arise/dashboard test:browser:     [chromium] › browser/quest-detail.spec.ts:15:1 › a missing quest shows not found without retrying 
+@arise/dashboard test:browser: Exited with code 1
+
+exit=1
