@@ -1,0 +1,4 @@
+- CI `47567981144`: accelerated clock and 11-second CLI startup delays reproduced both failures before the fix; both passed after. See `ci-failed-47567981144.txt`, `{before,after}-recovery-clock.txt`, and `{before,after}-definition-cli-delay.txt`.
+- Rebased onto `94d6d0cb`: 190 targeted tests and 267 fast-suite tests passed; forbidden paths clean. See `targeted-rebase.txt`, `check-fast-rebase.txt`, and `forbidden-paths-rebase.txt`.
+- Earlier CI failures: `ci-failed.txt` and `ci-failed-47565917820.txt`. Passing delay probes: `after-cli-delay.txt`, `after-binary-cli-delay.txt`, and `after-registry-cli-delay.txt`.
+- Cron regression: 4 failures before, 102 passes after (`{before,after}-cron-regression.txt`). Preview logs (`{before,after}-preview-api.txt`) and `*-cron-history.png` show that only the baseline logged a scheduled run after removal.
