@@ -36,6 +36,53 @@ export const markdownUrl: UrlTransform = (value, key, node) => {
   return defaultUrlTransform(value) || undefined;
 };
 
+type InlinePiece = { image: boolean; nodes: ElementContent[] };
+
+function splitImageLinks(children: ElementContent[], href: string): InlinePiece[] {
+  const pieces: InlinePiece[] = [];
+  for (const child of children) {
+    for (const piece of imageLinkPieces(child, href)) {
+      const previous = pieces.at(-1);
+      if (!piece.image && previous && !previous.image) {
+        for (const node of piece.nodes) previous.nodes.push(node);
+      } else {
+        pieces.push(piece);
+      }
+    }
+  }
+  return pieces;
+}
+
+function imageLinkPieces(node: ElementContent, href: string): InlinePiece[] {
+  if (node.type !== "element") return [{ image: false, nodes: [node] }];
+  if (node.tagName === "img") {
+    node.properties["data-image-link"] = href;
+    return [{ image: true, nodes: [node] }];
+  }
+  const pieces = splitImageLinks(node.children, href);
+  if (!pieces.some((piece) => piece.image)) return [{ image: false, nodes: [node] }];
+  return pieces.map(({ image, nodes }) => ({ image, nodes: [{ ...node, children: nodes }] }));
+}
+
+function separateImageLinks(parent: Container): void {
+  parent.children = parent.children.flatMap((node): ElementContent[] => {
+    if (node.type === "doctype") return [];
+    if (node.type !== "element") return [node];
+    const href = node.properties["href"];
+    if (node.tagName !== "a" || typeof href !== "string") {
+      separateImageLinks(node);
+      return [node];
+    }
+    const pieces = splitImageLinks(node.children, markdownUrl(href, "href", node) ?? "");
+    if (!pieces.some((piece) => piece.image)) return [node];
+    return pieces.flatMap(({ image, nodes }) => image ? nodes : [{ ...node, children: nodes }]);
+  });
+}
+
+export function markdownImageLinks() {
+  return separateImageLinks;
+}
+
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 
 type MarkdownNode = ReturnType<typeof parser.parse> | ReturnType<typeof parser.parse>["children"][number];

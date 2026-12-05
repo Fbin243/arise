@@ -10,6 +10,24 @@ import { decisionButton, decisionView, quest, runningStep } from "./quest-detail
 await registryTestDom();
 const { createRoot } = await import("react-dom/client");
 
+test("linked quest images retain their destination until failure, then link only to the safe source", async () => {
+  const prompt = "[Read **this ![Proof](/public.png) report**](https://reports.example.test/)\n\n![Signed](/signed.png#%4A%57%54=fixture-secret)";
+  const view = await decisionView({ ...quest, prompt }, () => Promise.resolve(Response.json({})));
+  try {
+    const image = view.host.querySelector('img[alt="Proof"]');
+    expect(image?.closest("a")?.href).toBe("https://reports.example.test/");
+    expect(view.host.querySelector('img[alt="Signed"]')).toBeNull();
+    expect(view.host.innerHTML).not.toContain("fixture-secret");
+    await act(async () => image?.dispatchEvent(new Event("error")));
+    const fallback = view.host.querySelector('a[aria-label="Open original image: Proof"]');
+    expect(fallback?.getAttribute("href")).toBe("http://registry.test/public.png");
+    expect(fallback?.parentElement?.closest("a, button")).toBeNull();
+    expect([...view.host.querySelectorAll('a[href="https://reports.example.test/"]')].map((link) => link.textContent)).toEqual(["Read this ", " report"]);
+  } finally {
+    await view.close();
+  }
+});
+
 test("quest links share repository context without offering an OpenChamber control for an existing session", async () => {
   const text = "**Approval content** [spec](https://example.test/spec) #64";
   const pull = "https://github.com/team/project/pull/64";
