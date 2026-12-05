@@ -4,6 +4,38 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.5.12] - 2026-12-06
+
+### Summary
+
+The support-triage sample gives its personal-data masking script more time to finish. Guardrail errors now identify timeouts and report the configured limit without exposing script output.
+
+### Highlights
+
+- **Fixed:** Raised the support-triage sample’s masking timeout from 10 to 30 seconds so slower runs have more time to mask email addresses and phone numbers before prompts reach the model.
+- **Improved:** Guardrail timeouts now name the guardrail and show its time limit instead of reporting a missing decision, while keeping script output private.
+
+### Upgrade notes
+
+- If you use a local copy of the sample masking guardrail, set its timeout to 30 seconds to adopt the new limit.
+- Compatibility beyond the documented timeout changes has not been established.
+
+### References
+
+[Full changes](https://github.com/Fbin243/arise/compare/v1.5.11...ad9a0145594cf6b058ac0d257d3aa594c43acf6b)
+
+#### Commits
+
+- [ad9a014](https://github.com/Fbin243/arise/commit/ad9a0145594cf6b058ac0d257d3aa594c43acf6b) chore(quest): fix main CI (#368)
+
+#### Issues
+
+- No linked issues.
+
+#### Pull requests
+
+- [#368](https://github.com/Fbin243/arise/pull/368) fix(ci): repair main (7e9f179)
+
 ## [1.5.11] - 2026-12-06
 
 ### Summary
