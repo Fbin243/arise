@@ -15,6 +15,15 @@ function lockOf(f: Fixture, kind: "user" | "project" = "user") {
   return readLock(join(kind === "user" ? f.home : join(f.project, ".arise"), "packs.lock"));
 }
 
+function removalFixture() {
+  const f = fixture();
+  remote(f, "acme/lib", [{ files: { "arise-pack.yaml": manifestText({ id: "acme/lib", version: "2.1.0" }) }, tag: "v2.1.0" }]);
+  for (const id of ["acme/app", "acme/client"]) {
+    remote(f, id, [{ files: { "arise-pack.yaml": manifestText({ id, requires: { packs: { "acme/lib": "^2.0" } } }) }, tag: "v1.0.0" }]);
+  }
+  return f;
+}
+
 describe("install", () => {
   test("stages, inspects and only then activates after the confirmation token", async () => {
     const f = fixture();
@@ -203,11 +212,7 @@ describe("update and outdated", () => {
 
 describe("remove", () => {
   test("removes a pack, its orphaned dependencies, and refuses while another pack needs it", async () => {
-    const f = fixture();
-    remote(f, "acme/lib", [{ files: { "arise-pack.yaml": manifestText({ id: "acme/lib", version: "2.1.0" }) }, tag: "v2.1.0" }]);
-    remote(f, "acme/app", [
-      { files: { "arise-pack.yaml": manifestText({ id: "acme/app", requires: { packs: { "acme/lib": "^2.0" } } }) }, tag: "v1.0.0" },
-    ]);
+    const f = removalFixture();
     await install(f, "github:acme/app@v1.0.0");
     expect(Object.keys(lockOf(f).packs)).toEqual(["acme/app", "acme/lib"]);
     expect(lockOf(f).packs["acme/lib"]?.explicit).toBe(false);
@@ -217,5 +222,52 @@ describe("remove", () => {
     expect(Object.keys(lockOf(f).packs)).toEqual([]);
     expect(existsSync(join(f.home, "packs", "acme"))).toBe(false);
     expect(() => f.manager.remove(f.user, "acme/app")).toThrow(/not installed/);
+  });
+
+  test("combines and deduplicates blockers across scopes in sorted order, with a force bypass", async () => {
+    const f = removalFixture();
+    await install(f, "github:acme/client@v1.0.0");
+    await install(f, "github:acme/client@v1.0.0", f.projectScope);
+    await install(f, "github:acme/app@v1.0.0", f.projectScope);
+    const scopes = [f.projectScope];
+    expect(() => f.manager.remove(f.user, "acme/lib", false, scopes)).toThrow(/^acme\/lib is required by acme\/app, acme\/client$/);
+    const projectLock = lockOf(f, "project");
+    expect(f.manager.remove(f.user, "acme/lib", true, scopes)).toEqual(["acme/lib"]);
+    expect(lockOf(f, "project")).toEqual(projectLock);
+    expect(Object.keys(lockOf(f).packs)).toEqual(["acme/client"]);
+  });
+
+  test("allows pruning the user library when the project has its own locked copy", async () => {
+    const f = removalFixture();
+    await install(f, "github:acme/app@v1.0.0");
+    await install(f, "github:acme/lib@v2.1.0", f.projectScope);
+    await install(f, "github:acme/client@v1.0.0", f.projectScope);
+    const projectLock = lockOf(f, "project");
+    expect(projectLock.packs["acme/lib"]?.version).toBe("2.1.0");
+    expect(projectLock.packs["acme/client"]?.dependencies).toEqual({ "acme/lib": "2.1.0" });
+    expect(f.manager.remove(f.user, "acme/app", false, [f.projectScope])).toEqual(["acme/app", "acme/lib"]);
+    expect(lockOf(f, "project")).toEqual(projectLock);
+    expect(existsSync(installDir(f.projectScope, "acme/lib", "2.1.0"))).toBe(true);
+  });
+
+  test("preserves an implicit user library during pruning when the locked project copy has no manifest", async () => {
+    const f = removalFixture();
+    await install(f, "github:acme/app@v1.0.0");
+    await install(f, "github:acme/lib@v2.1.0", f.projectScope);
+    await install(f, "github:acme/client@v1.0.0", f.projectScope);
+    const projectLib = installDir(f.projectScope, "acme/lib", "2.1.0");
+    rmSync(join(projectLib, "arise-pack.yaml"));
+    const library = lockOf(f).packs["acme/lib"];
+    const projectLock = lockOf(f, "project");
+    expect(library?.explicit).toBe(false);
+    expect(projectLock.packs["acme/lib"]?.version).toBe("2.1.0");
+    expect(existsSync(projectLib)).toBe(true);
+    expect(projectLock.packs["acme/client"]?.dependencies).toEqual({ "acme/lib": "2.1.0" });
+    expect(f.manager.remove(f.user, "acme/app", false, [f.projectScope])).toEqual(["acme/app"]);
+    const userLock = lockOf(f);
+    expect(Object.keys(userLock.packs)).toEqual(["acme/lib"]);
+    expect(userLock.packs["acme/lib"]).toEqual(library);
+    expect(existsSync(installDir(f.user, "acme/lib", "2.1.0"))).toBe(true);
+    expect(lockOf(f, "project")).toEqual(projectLock);
   });
 });

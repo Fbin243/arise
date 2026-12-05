@@ -134,18 +134,30 @@ export function activate(scope: PackScope, placements: readonly Placement[]): vo
   for (const old of superseded) removeVersion(scope, old.id, old.version);
 }
 
-export function dependentsOf(lock: Lock, id: string): string[] {
+function dependentsOf(lock: Lock, id: string): string[] {
   return Object.entries(lock.packs)
     .filter(([other, entry]) => other !== id && id in entry.dependencies)
-    .map(([other]) => other)
-    .sort();
+    .map(([other]) => other);
 }
 
-export function removePack(scope: PackScope, id: string, options: { force: boolean }): string[] {
-  const lock = readScopeLock(scope);
-  if (lock.packs[id] === undefined) throw new PackError(`${id} is not installed in the ${scope.kind} scope`);
-  const dependents = dependentsOf(lock, id);
-  if (dependents.length > 0 && !options.force) throw new PackError(`${id} is required by ${dependents.join(", ")}`);
+function projectDependents(scopes: readonly PackScope[]): Map<string, Set<string>> {
+  const byDependency = new Map<string, Set<string>>();
+  for (const scope of scopes) {
+    const packs = installedPacks(scope);
+    const supplied = new Set(packs.filter((pack) => pack.manifest !== undefined && pack.problems.length === 0).map((pack) => pack.id));
+    for (const { id, entry } of packs) {
+      for (const dependency of Object.keys(entry.dependencies)) {
+        if (supplied.has(dependency)) continue;
+        const dependents = byDependency.get(dependency) ?? new Set<string>();
+        dependents.add(id);
+        byDependency.set(dependency, dependents);
+      }
+    }
+  }
+  return byDependency;
+}
+
+function removeWithOrphans(scope: PackScope, id: string, lock: Lock, projectUses: ReadonlyMap<string, ReadonlySet<string>>): string[] {
   const removed: string[] = [];
   const queue = [id];
   const packs = { ...lock.packs };
@@ -158,12 +170,23 @@ export function removePack(scope: PackScope, id: string, options: { force: boole
     removeVersion(scope, current, entry.version);
     for (const dep of Object.keys(entry.dependencies)) {
       const candidate = packs[dep];
-      const stillNeeded = Object.values(packs).some((other) => dep in other.dependencies);
+      const stillNeeded = projectUses.has(dep) || Object.values(packs).some((other) => dep in other.dependencies);
       if (candidate !== undefined && !candidate.explicit && !stillNeeded) queue.push(dep);
     }
   }
   writeLock(lockPathOf(scope), { ...lock, packs });
   return removed;
+}
+
+export function removePack(scope: PackScope, id: string, options: { force: boolean; projectScopes: readonly PackScope[] }): string[] {
+  const lock = readScopeLock(scope);
+  if (lock.packs[id] === undefined) throw new PackError(`${id} is not installed in the ${scope.kind} scope`);
+  const projectUses = projectDependents(scope.kind === "user" && !options.force ? options.projectScopes : []);
+  if (!options.force) {
+    const dependents = new Set([...dependentsOf(lock, id), ...(projectUses.get(id) ?? [])]);
+    if (dependents.size > 0) throw new PackError(`${id} is required by ${[...dependents].sort().join(", ")}`);
+  }
+  return removeWithOrphans(scope, id, lock, projectUses);
 }
 
 export interface VerifyResult {

@@ -6,7 +6,16 @@ import { type PackToolsInput, publishPack, runPackTests, validatePackPath } from
 import { statesOf } from "../packs/integration-check.js";
 import type { ServeApi } from "../packs/scenario-run.js";
 import { searchPacks } from "../packs/search.js";
-import { applyInspection, describeFailure, findPack, listPacks, otherScopes, scopeOf, writePackSettings } from "../packs/service.js";
+import {
+  applyInspection,
+  describeFailure,
+  findPack,
+  listPacks,
+  otherScopes,
+  removeInstalledPack,
+  scopeOf,
+  writePackSettings,
+} from "../packs/service.js";
 import { inspectionView } from "../packs/views.js";
 import { optionalText, requiredText, scopeQuery, valid } from "./validate.js";
 
@@ -121,7 +130,7 @@ export function packRoutes(d: PackRouteDeps) {
       const q = c.req.valid("query");
       const target = targetOf(engine, q.scope, q.repo);
       try {
-        const removed = engine.packs.remove(scopeOf(target), `${owner}/${name}`, q.force === "true");
+        const removed = removeInstalledPack(engine, target, `${owner}/${name}`, q.force === "true");
         const reloadProblems = engine.reloadAll();
         changed();
         return c.json({ ok: true, removed, reloadProblems });

@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 import type { QuestService, RepoRuntime } from "../app/quest-service.js";
 import { HttpError, type Target, assertWritable } from "../app/registry-store.js";
@@ -20,6 +20,14 @@ export function scopeOf(target: Target): PackScope {
 
 export function otherScopes(engine: QuestService, target: Target): PackScope[] {
   return target.scope === "project" && engine.home !== null ? [{ kind: "user", root: engine.home }] : [];
+}
+
+export function removeInstalledPack(engine: QuestService, target: Target, id: string, force: boolean): string[] {
+  const projectScopes: PackScope[] =
+    target.scope === "user" && !force
+      ? Array.from(engine.config.repos.values(), (repo) => ({ kind: "project", root: join(repo.path, ".arise") }))
+      : [];
+  return engine.packs.remove(scopeOf(target), id, force, projectScopes);
 }
 
 function packsOf(engine: QuestService, repo: RepoRuntime | undefined): LoadedPack[] {

@@ -222,8 +222,8 @@ export class PackManager {
     this.pending.delete(token);
   }
 
-  remove(scope: PackScope, id: string, force = false): string[] {
-    return removePack(scope, id, { force });
+  remove(scope: PackScope, id: string, force = false, projectScopes: readonly PackScope[] = []): string[] {
+    return removePack(scope, id, { force, projectScopes });
   }
 
   verify(scope: PackScope, states?: IntegrationStates) {
