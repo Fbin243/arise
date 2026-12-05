@@ -1,0 +1,4 @@
+$ FIXTURE_MODULE=./tests/fixtures/agent-onboarding.ts bun -e const\ \{\ cliStatus,\ ready,\ startOnboarding,\ stopOnboarding\ \}\ =\ await\ import\(process.env.FIXTURE_MODULE\)\;\ const\ cli\ =\ \[process.execPath,\ \`\$\{process.cwd\(\)\}/packages/cli/src/main.ts\`\]\;\ const\ fixture\ =\ await\ startOnboarding\(cli\)\;\ try\ \{\ await\ ready\(fixture\)\;\ fixture.command\ =\ \[\"/bin/sh\",\ \"-c\",\ \"sleep\ 6\;\ exec\ \\\"\$@\\\"\",\ \"delayed-cli\",\ ...cli\]\;\ const\ result\ =\ await\ cliStatus\(fixture\)\;\ if\ \(result.body\?.data\?.ok\ !==\ true\)\ throw\ new\ Error\(\"CLI\ status\ did\ not\ report\ readiness\"\)\;\ console.log\(JSON.stringify\(result.body\)\)\;\ \}\ finally\ \{\ await\ stopOnboarding\(fixture\)\;\ \}
+{"data":{"ok":true,"stop":false}}
+
+Exit status: 0

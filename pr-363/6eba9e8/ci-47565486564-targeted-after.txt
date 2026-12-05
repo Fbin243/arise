@@ -1,0 +1,9 @@
+$ bun test --isolate --ci --timeout 60000 ./tests/agent-onboarding-source.test.ts ./tests/agent-registry-semantics.test.ts ./tests/agent-config-input.test.ts ./tests/agent-nested-input.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 16 pass
+ 0 fail
+ 194 expect() calls
+Ran 16 tests across 4 files. [26.08s]
+
+Exit status: 0

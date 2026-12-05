@@ -1,0 +1,4 @@
+- Chromium — preservation regression reproduced and fixed (`browser-before.txt`, `browser-after.txt`); both tests passed on the current PR head (`current-head-browser.txt`).
+- Recovery and MCP tests — original results in `recovery-after.txt` and `routing-{before,after}.txt`; all 131 targeted tests passed after updating the rollback assertion (`rebase-regressions-{before,after}.txt`).
+- CI timeout follow-ups — delayed CLI failed before and passed after (`ci-47565486564-delayed-{before,after}.txt`); 56 isolated tests passed with coverage after rebasing (`rebase-94d6d0cb-regressions.txt`).
+- Branch preview — API and CLI results in `api-cli-before.txt` and `api-cli-after.txt`; reopened Dashboard Facts editor in `before-{1440x900,390x844}-null-fact.png` and `after-{1440x900,390x844}-null-fact.png`.
