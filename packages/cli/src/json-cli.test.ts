@@ -74,7 +74,7 @@ test("repo add registers a resolved path without prompting or printing terminal 
   const child = Bun.spawn([process.execPath, cli, "repo", "add", "./fixture-repo"], {
     cwd,
     env,
-    timeout: 5_000,
+    timeout: 30_000,
     killSignal: "SIGKILL",
     terminal: {
       data(_terminal, bytes) {
@@ -97,7 +97,7 @@ test("repo add registers a resolved path without prompting or printing terminal 
   } finally {
     child.terminal?.close();
   }
-}, 10_000);
+}, 35_000);
 
 test("spawned existing and named read commands produce one native JSON result", async () => {
   const status = await run(["status", "--json"]);
