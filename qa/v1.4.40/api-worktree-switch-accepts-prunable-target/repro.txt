@@ -1,0 +1,53 @@
+Arise v1.4.40; lab cwd
+$ bin/lab-api POST /api/requests --data '{"repo":"fbc298b3-cee3-4897-a23e-9290266aa159","pipeline":"lab-approval","source":"http","text":"QA switch stale destinations"}' -w '
+HTTP %{http_code}
+'
+{"id":"d52d2d3b-99a4-4550-a53f-b8d64618c017","pipeline":"lab-approval","route":{"by":"explicit","rule":"lab-approval"}}
+HTTP 201
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-prunable-a /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-a main
+Preparing worktree (new branch 'qa-switch-prunable-a')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ mv /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-a /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/data/qa-switch/qa-switch-prunable-a-moved
+[exit 0]
+$ test -d /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-a
+[exit 1]
+$ bin/lab-api POST /api/quests/d52d2d3b-99a4-4550-a53f-b8d64618c017/worktree --data '{"target":"qa-switch-prunable-a"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-a","branch":"qa-switch-prunable-a"}
+HTTP 200
+[exit 0]
+$ bin/lab-api GET /api/quests/d52d2d3b-99a4-4550-a53f-b8d64618c017/workdir/tree -w '
+HTTP %{http_code}
+'
+{"available":false}
+HTTP 200
+[exit 0]
+$ git -C data/lab-repo worktree add -b qa-switch-prunable-b /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-b main
+Preparing worktree (new branch 'qa-switch-prunable-b')
+HEAD is now at e5330ae chore: lab commit 3
+[exit 0]
+$ mv /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-b /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/data/qa-switch/qa-switch-prunable-b-moved
+[exit 0]
+$ test -d /Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-b
+[exit 1]
+$ bin/lab-api POST /api/quests/d52d2d3b-99a4-4550-a53f-b8d64618c017/worktree --data '{"target":"qa-switch-prunable-b"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-prunable-b","branch":"qa-switch-prunable-b"}
+HTTP 200
+[exit 0]
+$ bin/lab-api GET /api/quests/d52d2d3b-99a4-4550-a53f-b8d64618c017/workdir/tree -w '
+HTTP %{http_code}
+'
+{"available":false}
+HTTP 200
+[exit 0]
+$ bin/lab-api POST /api/quests/d52d2d3b-99a4-4550-a53f-b8d64618c017/worktree --data '{"target":"qa-switch-epsilon"}' -w '
+HTTP %{http_code}
+'
+{"ok":true,"worktree":"/Users/lap15223/.arise-qa/runs/20261205-194418-v1.4.40/home/worktrees/lab-repo/qa-switch-epsilon","branch":"qa-switch-epsilon"}
+HTTP 200
+[exit 0]
