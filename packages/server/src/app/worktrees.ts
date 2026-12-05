@@ -40,6 +40,7 @@ export async function switchWorktree(engine: QuestService, questId: string, targ
     baseBranch: rt.config.workspace.base,
     usedByOthers: new Set(worktreesInUse(engine, q).keys()),
     dirty,
+    runningStep: rt.pipeline.guarded(questId),
     confirm,
   });
   if (plan.kind !== "switch") return plan;

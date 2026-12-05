@@ -18,6 +18,7 @@ function input(over: Partial<WorktreeSwitchInput> = {}): WorktreeSwitchInput {
     baseBranch: "main",
     usedByOthers: new Set<string>(),
     dirty: false,
+    runningStep: false,
     confirm: false,
     ...over,
   };
@@ -91,7 +92,10 @@ describe("planWorktreeSwitch", () => {
     expect(refuse({ target: "arise_fix-bug" })).toEqual({ kind: "refuse", reason: "target is already the quest's current worktree" });
   });
   it("refuses the base branch even when confirmed", () => {
-    expect(refuse({ target: "scratch", confirm: true })).toEqual({ kind: "refuse", reason: "target is the base branch main" });
+    expect(refuse({ target: "scratch", runningStep: true, confirm: true })).toEqual({
+      kind: "refuse",
+      reason: "target is the base branch main",
+    });
   });
   it("refuses a worktree used by another quest in progress", () => {
     const usedByOthers = new Set(["/wt/repo/arise_add-power"]);
@@ -100,6 +104,23 @@ describe("planWorktreeSwitch", () => {
   it("asks for confirmation when the quest is running", () => {
     const quest = { workdir: "/wt/repo/arise_fix-bug", terminated: 0, completed: 0, published: 0, activity: "active" };
     expect(refuse({ quest })).toEqual({ kind: "confirm", reasons: ["quest is running; its agent will be stopped"] });
+  });
+  it("asks for confirmation when a step is running without an active agent", () => {
+    expect(refuse({ runningStep: true })).toEqual({ kind: "confirm", reasons: ["quest is running a step"] });
+  });
+  it("includes the dirty warning while a step is running", () => {
+    expect(refuse({ runningStep: true, dirty: true })).toEqual({
+      kind: "confirm",
+      reasons: ["quest is running a step", "current worktree has uncommitted changes"],
+    });
+  });
+  it("switches without abort when a running step is confirmed without an active agent", () => {
+    expect(refuse({ runningStep: true, confirm: true })).toEqual({
+      kind: "switch",
+      dir: "/wt/repo/arise_add-power",
+      branch: "arise/add-power",
+      abort: false,
+    });
   });
   it("asks for confirmation when the current worktree is dirty", () => {
     expect(refuse({ dirty: true })).toEqual({ kind: "confirm", reasons: ["current worktree has uncommitted changes"] });
