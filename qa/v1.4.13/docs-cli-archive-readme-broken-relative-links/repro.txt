@@ -1,0 +1,40 @@
+Run 1 — extracted v1.4.13 arm64 CLI payload
+$ ls -1
+LICENSE
+NOTICE
+README.md
+arise
+build-info.json
+install-runtime.sh
+opencode-version
+exit=0
+$ grep -nE "Installation path|installation path|verify and install|local first quest" README.md
+15:Choose an installation path in [Setup](docs/setup.md#install-and-run). **The repository is private:** release downloads require an account with access. The prerelease `v1.0.0-rc.1` was published on 2026-11-26.
+19:Download a CLI archive for macOS or Linux, arm64 or x64, with authenticated `gh release download`; [verify and install it](docs/setup.md#binary). One `arise` executable contains both CLI and daemon.
+52:Try the [local first quest](docs/setup.md#first-local-quest) without an agent, or follow [model setup](docs/setup.md#connect-a-provider-and-choose-a-model) to authenticate and choose a model for agent work. `arise login` lists providers rather than connecting one by itself; `arise model` lists available models.
+exit=0
+$ test -r docs/setup.md
+exit=1
+$ test -r docs/desktop.md
+exit=1
+Run 2 — extracted v1.4.13 arm64 CLI payload
+$ ls -1
+LICENSE
+NOTICE
+README.md
+arise
+build-info.json
+install-runtime.sh
+opencode-version
+exit=0
+$ grep -nE "Installation path|installation path|verify and install|local first quest" README.md
+15:Choose an installation path in [Setup](docs/setup.md#install-and-run). **The repository is private:** release downloads require an account with access. The prerelease `v1.0.0-rc.1` was published on 2026-11-26.
+19:Download a CLI archive for macOS or Linux, arm64 or x64, with authenticated `gh release download`; [verify and install it](docs/setup.md#binary). One `arise` executable contains both CLI and daemon.
+52:Try the [local first quest](docs/setup.md#first-local-quest) without an agent, or follow [model setup](docs/setup.md#connect-a-provider-and-choose-a-model) to authenticate and choose a model for agent work. `arise login` lists providers rather than connecting one by itself; `arise model` lists available models.
+exit=0
+$ test -r docs/setup.md
+exit=1
+$ test -r docs/desktop.md
+exit=1
+$ test -r source/docs/setup.md
+exit=0
