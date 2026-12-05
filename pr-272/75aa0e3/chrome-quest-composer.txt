@@ -1,0 +1,20 @@
+Chrome isolated browser, Quests page, login URLs omitted.
+
+Before (origin/main d8ca2341)
+Activate Issue quest with a blank prompt at 1440x900, 1024x700, and 390x844.
+No inline error in any screenshot. Inspection after activation showed focus on Issue quest, no aria-invalid or aria-describedby, and no alert.
+At 390x844 select composer-fixture, enter "  Réparer la quête — 東京 🧭  ", press Enter, then search for "no-matching-quest".
+Result: {"viewport":[390,844],"value":"","status":null,"questVisible":false}
+
+After (branch build)
+At each viewport, focus and activate the blank composer's submit button, then inspect the input and its described-by target:
+{"viewport":[1440,900],"enabled":true,"focused":true,"invalid":"true","describedBy":"_r_3_","message":"A quest description is required","role":"alert","directlyBelow":true,"visible":true}
+{"viewport":[1024,700],"enabled":true,"focused":true,"invalid":"true","describedBy":"_r_3_","message":"A quest description is required","role":"alert","directlyBelow":true,"visible":true}
+{"viewport":[390,844],"enabled":true,"focused":true,"invalid":"true","describedBy":"_r_3_","message":"A quest description is required","role":"alert","directlyBelow":true,"visible":true}
+
+At 1440x900 replace the blank prompt with "Temporary correction", then enter three spaces. Before Enter: {"value":"   ","focused":true,"message":""}
+Press Enter while the input still has focus. Result: {"value":"   ","focused":true,"message":"A quest description is required","invalid":"true","role":"alert"}
+
+At 390x844, search for "no-matching-quest", select composer-fixture, and correct the prompt. Before Enter: {"value":"  Réparer la quête — 東京 🧭  ","focused":true,"filter":"no-matching-quest","invalid":null,"pipeline":"composer-fixture"}
+Press Enter. Result: {"viewport":[390,844],"value":"","status":"Quest submitted","role":"status","visible":true,"questVisible":false,"filter":"no-matching-quest","requestCount":1}
+Chrome network log for the full after run: one POST /api/requests (201), after the valid submission, followed by GET /api/quests (200).
