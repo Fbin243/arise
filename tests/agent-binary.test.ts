@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { link, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -173,25 +173,24 @@ function expectRefusal(result: Awaited<ReturnType<typeof binaryCommand>>, messag
   expect(result.body).toMatchObject({ error: { message: expect.stringContaining(message) } });
 }
 
-async function refuseActualCheckout(artifact: { root: string; binary: string }): Promise<void> {
+async function refuseActualCheckout(artifact: { root: string; binary: string }, scope: Scope): Promise<string> {
   const nested = join(source, "packages/cli");
   const absent = join(nested, `${basename(artifact.root)}-guard`);
   const ariseHome = join(artifact.root, ".arise");
-  const user = offlineAgent(artifact.binary, nested, artifact.root, ariseHome);
-  const project = offlineAgent(artifact.binary, artifact.root, nested, ariseHome);
-  expectRefusal(await user.connect("user", join(absent, "opencode.jsonc"), "--dry-run"), "Source-tree client configuration");
-  expectRefusal(await user.skills("user", join(absent, "skills"), "--dry-run"), "Source-tree destinations");
-  expectRefusal(await project.connect("project", join(absent, "opencode.jsonc"), "--dry-run"), "Source-tree client configuration");
-  expectRefusal(await project.skills("project", join(absent, "skills"), "--dry-run"), "Source-tree destinations");
-  await expect(readdir(absent)).rejects.toMatchObject({ code: "ENOENT" });
+  const [home, project] = scope === "user" ? [nested, artifact.root] : [artifact.root, nested];
+  const agent = offlineAgent(artifact.binary, home, project, ariseHome);
+  expectRefusal(await agent.connect(scope, join(absent, "opencode.jsonc"), "--dry-run"), "Source-tree client configuration");
+  expectRefusal(await agent.skills(scope, join(absent, "skills"), "--dry-run"), "Source-tree destinations");
+  return absent;
 }
 
 async function refuseUnsafeApplies(
   agent: ReturnType<typeof offlineAgent>,
   scope: Scope,
-  directory: string,
-  outside: string,
+  paths: { directory: string; outside: string },
+  operation: "connect" | "skills",
 ): Promise<void> {
+  const { directory, outside } = paths;
   const checkout = join(directory, "checkout");
   await writeCheckoutMarkers(checkout, "arise-monorepo");
   const nested = join(checkout, "nested");
@@ -209,16 +208,14 @@ async function refuseUnsafeApplies(
   await writeFile(skill, "user-owned content\n");
   const before = (await readdir(directory, { recursive: true })).sort();
 
-  for (const [path, message] of [
+  const connectCases = [
     [checkoutConfig, "Source-tree client configuration"],
     [outsideConfig, "selected scope root"],
     [`${directory}/../outside/opencode.jsonc`, "without traversal"],
     [join(alias, "opencode.jsonc"), "Symbolic links"],
     [hardConfig, "Hard-linked files"],
-  ] as const) {
-    expectRefusal(await agent.connect(scope, path, "--apply"), message);
-  }
-  for (const [path, message] of [
+  ] as const;
+  const skillsCases = [
     [join(nested, "missing", "skills"), "Source-tree destinations"],
     [checkout, "Source-tree destinations"],
     [join(outside, "skills"), "selected scope root"],
@@ -226,33 +223,50 @@ async function refuseUnsafeApplies(
     [join(alias, "skills"), "Symbolic links"],
     [directory, "dedicated directory"],
     [unowned, "Unowned skill conflicts"],
-  ] as const) {
-    expectRefusal(await agent.skills(scope, path, "--apply"), message);
+  ] as const;
+  const cases = operation === "connect" ? connectCases : skillsCases;
+  for (const [path, message] of cases) {
+    expectRefusal(await agent[operation](scope, path, "--apply"), message);
   }
   expect((await readdir(directory, { recursive: true })).sort()).toEqual(before);
   expect(await readFile(checkoutConfig)).toEqual(Buffer.from(originalConfig));
   expect(await readFile(skill, "utf8")).toBe("user-owned content\n");
 }
 
-test("host binary refuses checkout targets and unsafe offline writes in both scopes", async () => {
-  const artifact = await binaryFixture();
-  try {
-    await refuseActualCheckout(artifact);
-    const home = join(artifact.root, "home");
-    const project = join(artifact.root, "project");
-    const outside = join(artifact.root, "outside");
-    await Promise.all([home, project, outside].map((path) => mkdir(path)));
-    const outsideConfig = join(outside, "opencode.jsonc");
-    await writeFile(outsideConfig, originalConfig);
-    const agent = offlineAgent(artifact.binary, home, project);
-    await refuseUnsafeApplies(agent, "user", home, outside);
-    await refuseUnsafeApplies(agent, "project", project, outside);
-    expect(await readdir(outside)).toEqual(["opencode.jsonc"]);
-    expect(await readFile(outsideConfig)).toEqual(Buffer.from(originalConfig));
-  } finally {
-    await rm(artifact.root, { recursive: true, force: true });
+describe("host binary offline write safety", () => {
+  let artifact: Awaited<ReturnType<typeof binaryFixture>>;
+  beforeAll(async () => {
+    artifact = await binaryFixture();
+  }, 120_000);
+  afterAll(async () => {
+    if (artifact) await rm(artifact.root, { recursive: true, force: true });
+  });
+
+  for (const scope of scopes) {
+    test(`refuses ${scope} checkout targets`, async () => {
+      const absent = await refuseActualCheckout(artifact, scope);
+      await expect(readdir(absent)).rejects.toMatchObject({ code: "ENOENT" });
+    }, 120_000);
+    test.each(["connect", "skills"] as const)(
+      `refuses unsafe ${scope} %s writes`,
+      async (operation) => {
+        const root = join(artifact.root, `${scope}-${operation}`);
+        const home = join(root, "home");
+        const project = join(root, "project");
+        const outside = join(root, "outside");
+        await Promise.all([home, project, outside].map((path) => mkdir(path, { recursive: true })));
+        const outsideConfig = join(outside, "opencode.jsonc");
+        await writeFile(outsideConfig, originalConfig);
+        const agent = offlineAgent(artifact.binary, home, project);
+        const directory = scope === "user" ? home : project;
+        await refuseUnsafeApplies(agent, scope, { directory, outside }, operation);
+        expect(await readdir(outside)).toEqual(["opencode.jsonc"]);
+        expect(await readFile(outsideConfig)).toEqual(Buffer.from(originalConfig));
+      },
+      120_000,
+    );
   }
-}, 120_000);
+});
 
 async function assertQuestSubmitHelp(binary: string, fixture: OnboardingFixture): Promise<void> {
   const env = { ...fixture.env, NO_COLOR: "1" };

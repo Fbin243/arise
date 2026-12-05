@@ -42,6 +42,7 @@ const subprocessFiles = [
   "tests/agent-config-input.test.ts",
   "tests/agent-nested-input.test.ts",
   "tests/agent-onboarding-source.test.ts",
+  "tests/agent-registry-semantics.test.ts",
   "tests/packs-research.test.ts",
   "tests/packs-support-triage.test.ts",
   "tests/packs-tooling.test.ts",
