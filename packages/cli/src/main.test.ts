@@ -33,6 +33,23 @@ test("renders submit help from the required input option without running the com
   }
 });
 
+test("submits escaped submit as request text after pipeline flags", async () => {
+  const exitCode = process.exitCode;
+  const log = spyOn(console, "log").mockImplementation(() => undefined);
+  const acceptance = { id: "fixture-quest", pipeline: "lab-ok", route: { by: "explicit", rule: "lab-ok" } } as const;
+  const start = spyOn(AriseApi.prototype, "start").mockResolvedValue(acceptance);
+  try {
+    await runCli(["--json", "quest", "--repo", "fixture-repo", "--pipeline", "lab-ok", "--", "submit"]);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledWith("fixture-repo", "submit", { pipeline: "lab-ok" });
+    expect(log.mock.calls).toEqual([[JSON.stringify({ data: acceptance })]]);
+  } finally {
+    process.exitCode = exitCode ?? 0;
+    start.mockRestore();
+    log.mockRestore();
+  }
+});
+
 test("dispatches stop only when a quest ID or --all is supplied", async () => {
   const exitCode = process.exitCode;
   const log = spyOn(console, "log").mockImplementation(() => undefined);
