@@ -120,6 +120,7 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["setKey", () => api.setKey("K", "v"), "PUT /api/keys/K"],
   ["deleteKey", () => api.deleteKey("K"), "DELETE /api/keys/K"],
   ["logs", () => api.logs("info", 50), "GET /api/logs?level=info&tail=50"],
+  ["logs replay snapshot", () => api.logs("warn", 300, true), "GET /api/logs?level=warn&tail=300&replay=1"],
 ];
 
 describe("every api call maps onto the typed daemon route", () => {

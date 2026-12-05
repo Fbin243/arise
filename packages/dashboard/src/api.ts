@@ -56,7 +56,7 @@ export type PackView = PacksView["packs"][number];
 export type InspectionView = Data<R["packs"]["inspect"]["$post"]>;
 export type PlannedPackView = InspectionView["packs"][number];
 export type LogsView = Data<R["logs"]["$get"]>;
-export type LogEntry = Omit<LogsView["entries"][number], "fields"> & { fields: Record<string, unknown> };
+export type LogEntry = Omit<LogsView["entries"][number], "fields"> & { fields: Record<string, unknown>; id?: string };
 export type LogLevel = LogEntry["level"];
 export type AnalyticsView = Data<R["analytics"]["$get"]>;
 export type AnalyticsRow = AnalyticsView["rows"][number];
@@ -276,7 +276,8 @@ export const api = {
   keys: () => unwrap(http().api.keys.$get()),
   setKey: (name: string, value: string) => unwrap(http().api.keys[":name"].$put({ param: { name }, json: { value } })),
   deleteKey: (name: string) => unwrap(http().api.keys[":name"].$delete({ param: { name } })),
-  logs: (level: LogLevel, tail: number) => unwrap(http().api.logs.$get({ query: { level, tail: String(tail) } })),
+  logs: (level: LogLevel, tail: number, replay = false) =>
+    unwrap(http().api.logs.$get({ query: { level, tail: String(tail), ...(replay ? { replay: "1" } : {}) } })),
   analytics: (groupBy: GroupBy, days: number, repo: string | null) =>
     unwrap(
       http().api.analytics.$get({

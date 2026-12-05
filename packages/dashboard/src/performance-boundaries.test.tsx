@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
-import { createApiClient } from "@arise/client";
+import { createApiClient, type Fetcher } from "@arise/client";
 import { Window } from "happy-dom";
 import { act, useState, type ReactNode } from "react";
 import { api, setHttpClient } from "./api";
@@ -21,7 +21,7 @@ class Source extends window.EventTarget {
   closed = false;
   constructor(readonly url: string) { super(); Source.instances.push(this); }
   close() { this.closed = true; }
-  send(type: string, data: string) { this.dispatchEvent(new window.MessageEvent(type, { data })); }
+  send(type: string, data: string, lastEventId = "") { this.dispatchEvent(new window.MessageEvent(type, { data, lastEventId })); }
 }
 const frames = new Map<number, FrameRequestCallback>();
 let frameId = 0;
@@ -55,10 +55,10 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
-async function render(node: ReactNode) {
+async function render(node: ReactNode, fetchLogs: Fetcher = async () => Response.json({ entries: [], path: "fixture", cursor: "0" })) {
   document.documentElement.setAttribute("data-motion", "reduce");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  setHttpClient(createApiClient("http://performance.test", async () => Response.json({ entries: [], path: "fixture" })));
+  setHttpClient(createApiClient("http://performance.test", fetchLogs));
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -337,23 +337,110 @@ test("inactive keys stay stale and get one scheduled read when observed again", 
   }
 });
 
+function logHistory() {
+  const persisted: { id: string; ts: number; level: string; msg: string; fields: { questId: string } }[] = [];
+  return {
+    snapshot(url: string) {
+      const entries = persisted.filter((entry) => new URL(url).searchParams.get("level") !== "warn" || entry.level === "warn");
+      return Response.json({ path: "fixture", entries, cursor: String(persisted.length) });
+    },
+    emit(msg: string, level = "warn", questId = "quest-208") {
+      const entry = { id: String(persisted.length + 1), ts: 100, level, msg, fields: { questId } };
+      persisted.push(entry);
+      for (const source of Source.instances.filter((source) => !source.closed)) {
+        if (level === "warn" || !source.url.includes("level=warn")) source.send("log", JSON.stringify(entry));
+      }
+    },
+    replay() {
+      const source = Source.instances.at(-1);
+      const cursor = new URL(source?.url ?? "/", window.location.href).searchParams.get("cursor");
+      if (!source || cursor === null) return;
+      for (const entry of persisted.slice(Math.max(0, Number(cursor) - 1))) {
+        if (entry.level === "warn") source.send("log", JSON.stringify(entry));
+      }
+      source.send("ready", "{}", String(persisted.length));
+    },
+  };
+}
+
+test("resuming the filtered log tail catches up in order across repeated pauses", async () => {
+  const history = logHistory();
+  history.emit("snapshot");
+  const pending = Promise.withResolvers<void>();
+  const { container, client } = await render(<LogsPage />, async (input) => {
+    if (new URL(String(input)).searchParams.get("level") === "warn") await pending.promise;
+    return history.snapshot(String(input));
+  });
+  const oldSource = Source.instances[0];
+  const level = required<HTMLButtonElement>(container, '[role="combobox"][aria-label="Min level"]');
+  await act(async () => level.click());
+  await act(async () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent?.endsWith("warn"))?.click());
+  const toggle = async (value: string) => act(async () => required<HTMLInputElement>(container, `input[value="${value}"]`).click());
+  expect(client.getQueryState(["logs", "warn"])?.fetchStatus).toBe("fetching");
+  await toggle("paused");
+  oldSource?.send("log", JSON.stringify({ id: "stale", ts: 100, level: "info", msg: "obsolete callback", fields: {} }));
+  await flush();
+  expect(required(container, '[role="log"]').textContent).not.toContain("obsolete callback");
+  expect(oldSource?.closed).toBe(true);
+  await act(async () => { pending.resolve(); await Bun.sleep(20); });
+  await toggle("live");
+  expect(level.textContent).toContain("warn");
+  const search = required<HTMLInputElement>(container, 'input[aria-label="Search logs"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(search, "quest-208");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const rows = () => [...container.querySelectorAll('[role="log"] [data-nav-item]')].map((row) => row.children[2]?.firstChild?.textContent);
+  await act(async () => history.emit("before pause"));
+  const firstSource = Source.instances.at(-1);
+  await toggle("paused");
+  expect(firstSource?.closed).toBe(true);
+  history.emit("during pause");
+  expect(rows()).toEqual(["snapshot", "before pause"]);
+  await toggle("live");
+  await act(async () => history.replay());
+  await flush();
+  expect(rows()).toEqual(["snapshot", "before pause", "during pause"]);
+  expect(firstSource?.url).toBe("/api/logs/stream?level=warn&cursor=1");
+  expect(Source.instances.at(-1)?.url).toBe("/api/logs/stream?level=warn&cursor=2");
+  await act(async () => history.emit("after resume"));
+  await toggle("paused");
+  firstSource?.send("log", JSON.stringify({ id: "stale", ts: 100, level: "warn", msg: "obsolete callback", fields: { questId: "quest-208" } }));
+  history.emit("identical");
+  history.emit("identical");
+  history.emit("below minimum", "info");
+  history.emit("other quest", "warn", "another");
+  history.emit("filtered checkpoint", "info");
+  await toggle("live");
+  await act(async () => history.replay());
+  await flush();
+  expect(rows()).toEqual(["snapshot", "before pause", "during pause", "after resume", "identical", "identical"]);
+  expect(Source.instances.at(-1)?.url).toBe("/api/logs/stream?level=warn&cursor=4");
+  expect(search.value).toBe("quest-208");
+  expect(level.textContent).toContain("warn");
+  await toggle("paused");
+  await toggle("live");
+  expect(Source.instances.at(-1)?.url).toBe("/api/logs/stream?level=warn&cursor=9");
+});
+
 test("log bursts retain one thousand entries with bounded DOM and preserve paused and unpinned history", async () => {
   window.localStorage.setItem("arise.pageSize", "25");
   const { container } = await render(<LogsPage />);
   const source = Source.instances.find((entry) => entry.url.includes("/logs/stream"));
   if (!source) throw new Error("Missing log source");
   await act(async () => {
-    for (let index = 0; index < 2000; index += 1) source.send("log", JSON.stringify({ ts: index, level: "info", msg: `Entry ${index}`, fields: {} }));
+    for (let index = 0; index < 2000; index += 1) source.send("log", JSON.stringify({ id: String(index), ts: index, level: "info", msg: `Entry ${index}`, fields: {} }));
   });
   expect(frames.size).toBe(1);
   await flush();
   const log = required<HTMLElement>(container, "[role=log]");
   expect(log.querySelectorAll("[data-nav-item]")).toHaveLength(25);
+  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-1999");
   expect(log.textContent).toContain("Entry 1999");
   expect(container.textContent).toContain("of 1000");
   await act(async () => required<HTMLButtonElement>(container, '[aria-label="Previous page"]').click());
   const history = log.textContent;
-  await act(async () => source.send("log", JSON.stringify({ ts: 2000, level: "info", msg: "new tail", fields: {} })));
+  await act(async () => source.send("log", JSON.stringify({ id: "2000", ts: 2000, level: "info", msg: "new tail", fields: {} })));
   await flush();
   expect(log.textContent).not.toContain("new tail");
   expect(log.textContent).not.toBe(history);
