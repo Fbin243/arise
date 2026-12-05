@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.26] - 2026-12-05
+
+### Changed
+
+- #246 [CLI] Stop without a quest ID halts every project (#260)
+- fix(release): run macOS builds on hosted runners (#259)
+- #199 [Dashboard] Health checks are unavailable at mobile width (#241)
+
 ## [1.4.23] - 2026-12-05
 
 ### Changed
