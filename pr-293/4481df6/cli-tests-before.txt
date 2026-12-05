@@ -1,0 +1,112 @@
+$ bun test packages/cli/src/json-cli.test.ts packages/cli/src/main.test.ts
+ M packages/cli/src/json-cli.test.ts
+ M packages/cli/src/main.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+126 |       [...command, flag, "--json"],
+127 |     ]) {
+128 |       const { stdout, stderr, exitCode } = await run(args);
+129 |       expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
+130 |       expect(stdout.trimEnd().split("\n")).toHaveLength(1);
+131 |       expect(JSON.parse(stdout)).toEqual({ data: { help: ordinary.stdout.slice(0, -1) } });
+                        ^
+SyntaxError: JSON Parse error: Unexpected EOF
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-before.01UZ4O/packages/cli/src/json-cli.test.ts:131:19)
+(fail) help for command [] prints the same usage in both formats [57.00ms]
+126 |       [...command, flag, "--json"],
+127 |     ]) {
+128 |       const { stdout, stderr, exitCode } = await run(args);
+129 |       expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
+130 |       expect(stdout.trimEnd().split("\n")).toHaveLength(1);
+131 |       expect(JSON.parse(stdout)).toEqual({ data: { help: ordinary.stdout.slice(0, -1) } });
+                        ^
+SyntaxError: JSON Parse error: Unexpected EOF
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-before.01UZ4O/packages/cli/src/json-cli.test.ts:131:19)
+(fail) help for command ["version"] prints the same usage in both formats [56.96ms]
+126 |       [...command, flag, "--json"],
+127 |     ]) {
+128 |       const { stdout, stderr, exitCode } = await run(args);
+129 |       expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
+130 |       expect(stdout.trimEnd().split("\n")).toHaveLength(1);
+131 |       expect(JSON.parse(stdout)).toEqual({ data: { help: ordinary.stdout.slice(0, -1) } });
+                        ^
+SyntaxError: JSON Parse error: Unexpected EOF
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-before.01UZ4O/packages/cli/src/json-cli.test.ts:131:19)
+(fail) help for command ["registry","get"] prints the same usage in both formats [58.34ms]
+225 | ] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
+226 |   const before = calls.length;
+227 |   const result = await run(["--json", "quest", ...flags, "--", prompt]);
+228 |   expect(result.exitCode).toBe(0);
+229 |   const requests = calls.slice(before);
+230 |   expect(requests).toEqual([{ method: "POST", path: "/api/requests", body: expect.any(String) }]);
+                         ^
+error: expect(received).toEqual(expected)
+
+- [
+-   {
+-     "body": Any<String>,
+-     "method": "POST",
+-     "path": "/api/requests",
+-   },
+- ]
++ []
+
+- Expected  - 7
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-before.01UZ4O/packages/cli/src/json-cli.test.ts:230:20)
+(fail) quest submits literal --help with flags [] [28.86ms]
+225 | ] as const)("quest submits literal %s with flags %j", async (prompt, flags, pipeline) => {
+226 |   const before = calls.length;
+227 |   const result = await run(["--json", "quest", ...flags, "--", prompt]);
+228 |   expect(result.exitCode).toBe(0);
+229 |   const requests = calls.slice(before);
+230 |   expect(requests).toEqual([{ method: "POST", path: "/api/requests", body: expect.any(String) }]);
+                         ^
+error: expect(received).toEqual(expected)
+
+- [
+-   {
+-     "body": Any<String>,
+-     "method": "POST",
+-     "path": "/api/requests",
+-   },
+- ]
++ []
+
+- Expected  - 7
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-before.01UZ4O/packages/cli/src/json-cli.test.ts:230:20)
+(fail) quest submits literal -h with flags [] [30.30ms]
+
+packages/cli/src/main.test.ts:
+31 |     expect(help).toContain("arise quest submit --input - --json");
+32 |     expect(help).toContain("arise quest submit --input request.json --json");
+33 |     expect(log.mock.calls).toEqual([[help]]);
+34 |     log.mockClear();
+35 |     await runCli(["quest", "submit", "--help", "--json"]);
+36 |     expect(log.mock.calls).toEqual([[JSON.stringify({ data: { help } })]]);
+                                ^
+error: expect(received).toEqual(expected)
+
+- [
+-   [
+-     "{"data":{"help":"\u001b[90mSubmit the full request contract (arise quest submit)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest submit [OPTIONS] --input=<input>\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--input=<input>\u001b[39m    JSON file or - for stdin \u001b[90m(Required)\u001b[39m\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}",
+-   ],
+- ]
++ []
+
+- Expected  - 5
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-json-help-before.01UZ4O/packages/cli/src/main.test.ts:36:28)
+(fail) renders submit help from the required input option without running the command [0.85ms]
+
+ 34 pass
+ 6 fail
+ 158 expect() calls
+Ran 40 tests across 2 files. [1.76s]
+
+Exit code: 1

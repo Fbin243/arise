@@ -1,0 +1,377 @@
+Worktree: /Users/lap15223/.arise/worktrees/arise-json-help-before.01UZ4O
+Revision: 7913a2ee6deac975b66964a8bd300b50641f757a
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --help
+Exit code: 0
+stdout:
+Autonomous quest runner (arise v1.4.33)
+
+USAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume
+
+COMMANDS
+
+       system    Read daemon health and STOP state                                                  
+      metrics    Read JSON or Prometheus metrics                                                    
+         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   
+     sessions    Search daemon sessions                                                             
+    analytics    Read filtered analytics                                                            
+          key    Manage key metadata and private stdin credentials                                  
+      trigger    Inspect compiled triggers                                                          
+      channel    Inspect delivery targets and results                                               
+       events    Observe authenticated activity events as bounded NDJSON                            
+      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval
+     dialogue    Read an already submitted agent advice result without another provider call        
+     pipeline    Explicit pipeline execution; quest submit supports optional repo                   
+    guardrail    Inspect, edit and test guardrails                                                  
+      webhook    Inspect, validate and test webhooks                                                
+     provider    Manage provider connections without exposing private login material                
+      profile    Manage exact provider profiles                                                     
+     registry    Read and author daemon-managed registry entries                                    
+       schema    Read daemon schema catalog                                                         
+   definition    Manage explicitly scoped authoring files over HTTP                                 
+        agent    Offline external-agent setup; no daemon or provider operations                     
+          mcp    Serve the agent tools over stdio                                                   
+       daemon    Run the arise daemon                                                               
+    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       
+       doctor    Check the daemon, database, agent runtime, quests and watchers                     
+      version    Print the arise CLI version                                                        
+         init    Create configVersion 1 folders, config.yaml and editor schemas                     
+       config    Validate arise YAML configuration                                                  
+        quest    Start a quest                                                                      
+       status    List quests                                                                        
+         show    Show a quest timeline                                                              
+        steer    Send guidance to a quest's agent                                                   
+       answer    Answer planning questions ("yes all" accepts every recommendation)                 
+     feedback    Ask for changes to the proposed plan                                               
+         stop    Stop one quest, or everything with --all                                           
+          ask    Ask another agent for bounded advice through the daemon                            
+         repo    Manage repositories                                                                
+     worktree    Inspect or switch a quest's worktree                                               
+  integration    Manage integrations                                                                
+       script    Work with scripts                                                                  
+        route    Inspect request routing                                                            
+         cron    Manage cron jobs                                                                   
+        watch    Start, list and stop watchers (script monitors, background or on demand)           
+         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  
+       skills    Manage local skills                                                                
+        model    List the models you can use                                                        
+        login    List providers or log in to one                                                    
+      approve    Approve a plan, or a quest waiting in the penalty zone                             
+       reject    Reject a quest                                                                     
+        retry    Re-arise a quest from the step that failed or was interrupted                      
+    interrupt    Abort the step a quest is running now (it ends as a timeout)                       
+        pause    Pause a quest: abort the running step and freeze its clock until you resume it     
+      unpause    Resume a paused quest from where it stopped                                        
+         step    Control one step of a quest                                                        
+        facts    Show or edit the facts of a quest                                                  
+       decide    Submit a choice to a waiting quest                                                 
+      message    Send guidance to a quest                                                           
+      restart    Restart a quest from its failed step or the beginning                              
+       resume    Remove the global STOP                                                             
+
+Use arise <command> --help for more information about a command.
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json --help
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --help --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli -h
+Exit code: 0
+stdout:
+Autonomous quest runner (arise v1.4.33)
+
+USAGE arise system|metrics|logs|sessions|analytics|key|trigger|channel|events|upgrade|dialogue|pipeline|guardrail|webhook|provider|profile|registry|schema|definition|agent|mcp|daemon|dashboard|doctor|version|init|config|quest|status|show|steer|answer|feedback|stop|ask|repo|worktree|integration|script|route|cron|watch|pack|skills|model|login|approve|reject|retry|interrupt|pause|unpause|step|facts|decide|message|restart|resume
+
+COMMANDS
+
+       system    Read daemon health and STOP state                                                  
+      metrics    Read JSON or Prometheus metrics                                                    
+         logs    Read bounded daemon logs or observe bounded NDJSON with --follow                   
+     sessions    Search daemon sessions                                                             
+    analytics    Read filtered analytics                                                            
+          key    Manage key metadata and private stdin credentials                                  
+      trigger    Inspect compiled triggers                                                          
+      channel    Inspect delivery targets and results                                               
+       events    Observe authenticated activity events as bounded NDJSON                            
+      upgrade    Capability-gated daemon upgrade operations; no automatic install, retry or approval
+     dialogue    Read an already submitted agent advice result without another provider call        
+     pipeline    Explicit pipeline execution; quest submit supports optional repo                   
+    guardrail    Inspect, edit and test guardrails                                                  
+      webhook    Inspect, validate and test webhooks                                                
+     provider    Manage provider connections without exposing private login material                
+      profile    Manage exact provider profiles                                                     
+     registry    Read and author daemon-managed registry entries                                    
+       schema    Read daemon schema catalog                                                         
+   definition    Manage explicitly scoped authoring files over HTTP                                 
+        agent    Offline external-agent setup; no daemon or provider operations                     
+          mcp    Serve the agent tools over stdio                                                   
+       daemon    Run the arise daemon                                                               
+    dashboard    Print a one-time dashboard login URL (valid for two minutes)                       
+       doctor    Check the daemon, database, agent runtime, quests and watchers                     
+      version    Print the arise CLI version                                                        
+         init    Create configVersion 1 folders, config.yaml and editor schemas                     
+       config    Validate arise YAML configuration                                                  
+        quest    Start a quest                                                                      
+       status    List quests                                                                        
+         show    Show a quest timeline                                                              
+        steer    Send guidance to a quest's agent                                                   
+       answer    Answer planning questions ("yes all" accepts every recommendation)                 
+     feedback    Ask for changes to the proposed plan                                               
+         stop    Stop one quest, or everything with --all                                           
+          ask    Ask another agent for bounded advice through the daemon                            
+         repo    Manage repositories                                                                
+     worktree    Inspect or switch a quest's worktree                                               
+  integration    Manage integrations                                                                
+       script    Work with scripts                                                                  
+        route    Inspect request routing                                                            
+         cron    Manage cron jobs                                                                   
+        watch    Start, list and stop watchers (script monitors, background or on demand)           
+         pack    Build, share and install packs (agents, pipelines, actions, watchers, … from git)  
+       skills    Manage local skills                                                                
+        model    List the models you can use                                                        
+        login    List providers or log in to one                                                    
+      approve    Approve a plan, or a quest waiting in the penalty zone                             
+       reject    Reject a quest                                                                     
+        retry    Re-arise a quest from the step that failed or was interrupted                      
+    interrupt    Abort the step a quest is running now (it ends as a timeout)                       
+        pause    Pause a quest: abort the running step and freeze its clock until you resume it     
+      unpause    Resume a paused quest from where it stopped                                        
+         step    Control one step of a quest                                                        
+        facts    Show or edit the facts of a quest                                                  
+       decide    Submit a choice to a waiting quest                                                 
+      message    Send guidance to a quest                                                           
+      restart    Restart a quest from its failed step or the beginning                              
+       resume    Remove the global STOP                                                             
+
+Use arise <command> --help for more information about a command.
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json -h
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli -h --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version --help
+Exit code: 0
+stdout:
+Print the arise CLI version (arise version v1.4.33)
+
+USAGE arise version 
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json version --help
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version --help --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version -h
+Exit code: 0
+stdout:
+Print the arise CLI version (arise version v1.4.33)
+
+USAGE arise version 
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json version -h
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli version -h --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get --help
+Exit code: 0
+stdout:
+Read full editor document (registry get)
+
+USAGE registry get [OPTIONS] <KIND> <ID>
+
+ARGUMENTS
+
+  KIND    Registry kind (Required) 
+    ID    Exact entry id (Required)
+
+OPTIONS
+
+  --scope=<scope>    Explicit user or project scope         
+    --repo=<repo>    Registered repository for project scope
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json registry get --help
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get --help --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get -h
+Exit code: 0
+stdout:
+Read full editor document (registry get)
+
+USAGE registry get [OPTIONS] <KIND> <ID>
+
+ARGUMENTS
+
+  KIND    Registry kind (Required) 
+    ID    Exact entry id (Required)
+
+OPTIONS
+
+  --scope=<scope>    Explicit user or project scope         
+    --repo=<repo>    Registered repository for project scope
+
+
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json registry get -h
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli registry get -h --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help
+Exit code: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit --help
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h
+Exit code: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit -h
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
+$ NO_COLOR=1 python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h --json
+Exit code: 0
+stdout:
+(empty)
+stderr:
+(empty)
+
