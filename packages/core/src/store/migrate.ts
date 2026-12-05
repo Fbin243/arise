@@ -48,8 +48,30 @@ function backup(raw: Database, version: number): string | undefined {
   return path;
 }
 
+function initialize(raw: Database): void {
+  const foreignKeys = raw.query<{ foreign_keys: number }, []>("PRAGMA foreign_keys").get()?.foreign_keys ?? 0;
+  raw.run("PRAGMA foreign_keys = OFF");
+  try {
+    raw.transaction(() => {
+      raw.run("CREATE TABLE _migrations (idx INTEGER PRIMARY KEY)");
+      for (const [idx, migration] of MIGRATIONS.entries()) {
+        execute(raw, migration);
+        raw.prepare("INSERT INTO _migrations(idx) VALUES (?)").run(idx);
+        if (needsForeignKeysOff(migration)) assertForeignKeys(raw, idx);
+      }
+      assertForeignKeys(raw, MIGRATIONS.length - 1);
+    })();
+  } finally {
+    raw.run(foreignKeys === 1 ? "PRAGMA foreign_keys = ON" : "PRAGMA foreign_keys = OFF");
+  }
+}
+
 export function migrate(raw: Database, onBackup?: (path: string) => void): void {
   const tables = raw.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+  if (tables.length === 0) {
+    initialize(raw);
+    return;
+  }
   const hasHistory = tables.some((table) => table.name === "_migrations");
   const done = new Set(
     hasHistory

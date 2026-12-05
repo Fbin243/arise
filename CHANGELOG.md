@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Release artifact transfers retry once with a ten-minute limit per attempt and avoid recompressing already-compressed archives; persistent failures still block publication.
+- Release verification fetches only the tag commit and `main` history instead of every branch, removing about three minutes of checkout from each release.
+- Pristine databases initialize in a single atomic transaction instead of separately committing every historical migration; existing databases retain per-migration commits and backups.
+
 ## [1.4.26] - 2026-12-05
 
 ### Changed

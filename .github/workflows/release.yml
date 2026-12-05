@@ -31,8 +31,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
+      - name: fetch main history
+        run: |
+          shallow=""
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then shallow="--unshallow"; fi
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" git fetch --no-tags $shallow origin +refs/heads/main:refs/remotes/origin/main "$(git rev-parse HEAD)"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
@@ -49,13 +56,11 @@ jobs:
           bun scripts/release.ts verify-tag "$TAG"
           if [ "$PUBLISH" = "true" ]; then
             [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" = "$TAG" ] || { echo "publishing requires running on the tag"; exit 1; }
-            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" git fetch origin main
             git merge-base --is-ancestor HEAD origin/main || { echo "tag is not on main"; exit 1; }
           fi
         env:
           TAG: ${{ steps.meta.outputs.tag }}
           PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
-          GH_TOKEN: ${{ github.token }}
       - name: forbidden paths
         run: bun run forbidden-paths
       - run: bun run check
@@ -116,15 +121,30 @@ jobs:
         run: |
           mkdir -p "stage/v$VERSION"
           cp "release/arise-$VERSION-$NATIVE.tar.gz" "stage/v$VERSION/"
-          (cd "stage/v$VERSION" && shasum -a 256 -- * > SHA256SUMS)
+          (cd "stage/v$VERSION" && sha256sum -- * > SHA256SUMS)
           install_dir=$(mktemp -d "$RUNNER_TEMP/arise-install.XXXXXX")
           trap 'rm -rf "$install_dir"' EXIT
           HOME="$install_dir/home" ARISE_RELEASE_BASE="file://$PWD/stage" ARISE_VERSION="$VERSION" ARISE_INSTALL_DIR="$install_dir/bin" sh scripts/install.sh
           "$install_dir/bin/arise" version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        timeout-minutes: 10
+        continue-on-error: true
         with:
           name: cli-${{ matrix.name }}
           path: release/*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - name: retry CLI artifact upload
+        if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        timeout-minutes: 10
+        with:
+          name: cli-${{ matrix.name }}
+          path: release/*.tar.gz
+          compression-level: 0
+          overwrite: true
           if-no-files-found: error
           retention-days: 14
   desktop:
@@ -218,16 +238,31 @@ jobs:
             bun run binary:smoke --no-build --binary="$sidecar" --idle=5
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        timeout-minutes: 10
+        continue-on-error: true
         with:
           name: desktop-${{ matrix.target }}
           path: release/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - name: retry desktop artifact upload
+        if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        timeout-minutes: 10
+        with:
+          name: desktop-${{ matrix.target }}
+          path: release/*
+          compression-level: 0
+          overwrite: true
           if-no-files-found: error
           retention-days: 14
   checksums:
     needs: [verify, cli, desktop]
     environment: release-signing
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -236,6 +271,17 @@ jobs:
         with:
           bun-version-file: package.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        id: download
+        timeout-minutes: 10
+        continue-on-error: true
+        with:
+          pattern: "{cli,desktop}-*"
+          merge-multiple: true
+          path: release
+      - name: retry build artifact download
+        if: ${{ !cancelled() && steps.download.outcome == 'failure' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        timeout-minutes: 10
         with:
           pattern: "{cli,desktop}-*"
           merge-multiple: true
@@ -262,9 +308,24 @@ jobs:
         if: github.event.repository.private
         run: echo "Provenance attestations are disabled for private repositories. SHA256SUMS provides integrity only; no cosign signatures or SBOM are produced." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        timeout-minutes: 10
+        continue-on-error: true
         with:
           name: release-assets
           path: release/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - name: retry signed artifact upload
+        if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        timeout-minutes: 10
+        with:
+          name: release-assets
+          path: release/*
+          compression-level: 0
+          overwrite: true
           if-no-files-found: error
           retention-days: 14
   provenance:
@@ -291,7 +352,7 @@ jobs:
       (needs.provenance.result == 'success' || (github.event.repository.private && needs.provenance.result == 'skipped')) &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
     env:
@@ -306,6 +367,16 @@ jobs:
         with:
           bun-version-file: package.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        id: download
+        timeout-minutes: 10
+        continue-on-error: true
+        with:
+          name: release-assets
+          path: release
+      - name: retry signed artifact download
+        if: ${{ !cancelled() && steps.download.outcome == 'failure' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        timeout-minutes: 10
         with:
           name: release-assets
           path: release
