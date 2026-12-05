@@ -155,8 +155,10 @@ test("native facts writes distinguish shallow merge and replacement including em
       values: [false, 0, "", null, {}, []],
     });
     await ctx.data("arise_quest_facts_set", { id, facts: { only: false, nil: null }, replace: true });
-    expect((await ctx.data("arise_quest_get", { id }))["facts"]).toEqual({ only: false });
+    expect((await ctx.data("arise_quest_get", { id }))["facts"]).toEqual({ only: false, nil: null });
     await ctx.data("arise_quest_facts_set", { id, facts: {}, replace: false });
+    expect((await ctx.data("arise_quest_get", { id }))["facts"]).toEqual({ only: false, nil: null });
+    await ctx.data("arise_quest_facts_set", { id, facts: { nil: null } });
     expect((await ctx.data("arise_quest_get", { id }))["facts"]).toEqual({ only: false });
     await ctx.data("arise_quest_facts_set", { id, facts: {}, replace: true });
     expect((await ctx.data("arise_quest_get", { id }))["facts"]).toEqual({});
