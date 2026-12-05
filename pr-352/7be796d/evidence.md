@@ -1,0 +1,4 @@
+- CI run `47554529870` killed three CLI subprocesses at 5 seconds (`ci-failed.txt`). With 5.5 seconds of startup delay, the old deadlines failed (`before-cli-delay.txt`, `before-cli-child-delay.txt`); all 7 planning-flag cases now pass (`after-cli-delay.txt`).
+- Follow-up: 58 targeted tests and 263 fast checks passed; forbidden paths clean. See `after-ci-regression.txt`, `check-fast.txt`, and `forbidden-paths.txt`.
+- Cron regression: 4 expected failures before, 102 passes after. See `before-cron-regression.txt` and `after-cron-regression.txt`.
+- Cron preview: baseline logged a scheduled run; fixed history stayed empty until a successful manual run. See `before-preview-api.txt`, `after-preview-api.txt`, and `*-cron-history.png` (1440×900 and 390×844).
