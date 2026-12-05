@@ -41,7 +41,7 @@ export function validateAssets(expected: readonly string[], actual: readonly str
 export function releaseConfig(env: Record<string, string | undefined>, version: string): Record<string, string> {
   const tag = env["INPUT_TAG"] || (env["GITHUB_REF_TYPE"] === "tag" ? env["GITHUB_REF_NAME"] : undefined) || `v${version}`;
   const parsed = tagVersion(tag);
-  const os = macRunner(env["ARISE_MAC_RUNNER"]);
+  const os = ["macos-15"];
   const include = [{ os, triple: "aarch64-apple-darwin", target: "darwin-arm64", bundles: "app" }];
   const cli = [{ os, name: "macos", targets: "darwin-arm64 darwin-x64", native: "darwin-arm64" }];
   if (env["LINUX_RELEASE"] === "true") {

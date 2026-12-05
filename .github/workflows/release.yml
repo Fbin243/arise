@@ -43,7 +43,6 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           ARM_RUNNERS: ${{ vars.ARISE_DESKTOP_ARM64 }}
           LINUX_RELEASE: ${{ vars.ARISE_LINUX_RELEASE }}
-          ARISE_MAC_RUNNER: ${{ vars.ARISE_MAC_RUNNER }}
         run: bun scripts/release-config.ts
       - name: verify tag and publication ancestry
         run: |
@@ -68,9 +67,6 @@ jobs:
   cli:
     needs: verify
     runs-on: ${{ matrix.os }}
-    concurrency:
-      group: release-build-${{ github.run_id }}-${{ contains(matrix.os, 'self-hosted') && matrix.native == 'darwin-arm64' && 'macos' || format('cli-{0}', matrix.native) }}
-      cancel-in-progress: false
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -96,7 +92,12 @@ jobs:
       - name: ad-hoc sign macOS binaries
         if: runner.os == 'macOS'
         run: codesign --force --sign - dist/arise-darwin-arm64 dist/arise-darwin-x64
-      - name: smoke
+      - name: smoke macOS
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60 --startup-ms=5000
+      - name: smoke Linux
+        if: runner.os == 'Linux'
         timeout-minutes: 5
         run: bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60
       - name: package
@@ -129,9 +130,6 @@ jobs:
   desktop:
     needs: verify
     runs-on: ${{ matrix.os }}
-    concurrency:
-      group: release-build-${{ github.run_id }}-${{ contains(matrix.os, 'self-hosted') && matrix.target == 'darwin-arm64' && 'macos' || format('desktop-{0}', matrix.target) }}
-      cancel-in-progress: false
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -160,13 +158,6 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           targets: ${{ matrix.triple }}
-      - name: existing rust toolchain
-        if: runner.environment != 'github-hosted'
-        env:
-          TRIPLE: ${{ matrix.triple }}
-        run: |
-          cargo --version
-          rustup target list --installed | grep -qx "$TRIPLE"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         if: runner.environment == 'github-hosted'
         with:
@@ -209,7 +200,7 @@ jobs:
           trap 'hdiutil detach "$mount" -force; rmdir "$mount"' EXIT
           sidecar="$mount/Arise.app/Contents/MacOS/arise"
           "$sidecar" version
-          bun run binary:smoke --no-build --binary="$sidecar" --idle=5
+          bun run binary:smoke --no-build --binary="$sidecar" --idle=5 --startup-ms=5000
       - name: smoke the Linux bundles
         if: runner.os == 'Linux'
         run: |

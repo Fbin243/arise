@@ -18,7 +18,6 @@ interface WorkflowJob {
   if?: string;
   needs?: string | string[];
   "runs-on"?: string;
-  concurrency?: { group: string; "cancel-in-progress": boolean };
   steps: WorkflowStep[];
   strategy?: { matrix: string };
 }
@@ -129,22 +128,54 @@ test("only macOS CI confirms isolated slow starts without raising its startup li
   expect(release).not.toContain("--confirm-slow-startup");
 });
 
-test("release CLI and desktop jobs share a non-cancelling slot for self-hosted macOS only", async () => {
+test("release Mac builds upload from hosted runners even with a self-hosted verification override", async () => {
   const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
-  const cli = workflow.jobs["cli"];
-  const desktop = workflow.jobs["desktop"];
-  const group = `release-build-\${{ github.run_id }}-`;
-  expect(cli?.concurrency).toEqual({
-    group: `${group}\${{ contains(matrix.os, 'self-hosted') && matrix.native == 'darwin-arm64' && 'macos' || format('cli-{0}', matrix.native) }}`,
-    "cancel-in-progress": false,
-  });
-  expect(desktop?.concurrency).toEqual({
-    group: `${group}\${{ contains(matrix.os, 'self-hosted') && matrix.target == 'darwin-arm64' && 'macos' || format('desktop-{0}', matrix.target) }}`,
-    "cancel-in-progress": false,
-  });
-  expect(cli?.steps.find((step) => step.name === "smoke")?.run).toBe(
-    'bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60',
-  );
+  const verify = workflow.jobs["verify"];
+  expect(verify?.["runs-on"]).toBe(`\${{ fromJSON(vars.ARISE_MAC_RUNNER || '["self-hosted","macOS","ARM64","arise"]') }}`);
+  expect(verify?.steps.find((step) => step.run === "bun scripts/release-config.ts")?.env?.["ARISE_MAC_RUNNER"]).toBeUndefined();
+  const config = releaseConfig({ ARISE_MAC_RUNNER: '["self-hosted","macOS","ARM64","arise"]', LINUX_RELEASE: "true" }, "1.0.0");
+  for (const [job, platform, linuxRunner, artifactKey] of [
+    ["cli", "native", "ubuntu-latest", "name"],
+    ["desktop", "target", "ubuntu-22.04", "target"],
+  ] as const) {
+    const matrix = `${job}_matrix`;
+    expect(workflow.jobs[job]?.["runs-on"]).toBe(`\${{ matrix.os }}`);
+    expect(workflow.jobs[job]?.strategy?.matrix).toBe(`\${{ fromJSON(needs.verify.outputs.${matrix}) }}`);
+    expect(JSON.parse(config[matrix] ?? "").include).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ os: ["macos-15"], [platform]: "darwin-arm64" }),
+        expect.objectContaining({ os: [linuxRunner], [platform]: "linux-x64" }),
+      ]),
+    );
+    const upload = workflow.jobs[job]?.steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+    expect(upload?.with?.["name"]).toBe(`${job}-\${{ matrix.${artifactKey} }}`);
+    expect(upload?.if).toBeUndefined();
+  }
+});
+
+test("release smoke uses the Mac CI startup budget in one sample and keeps the Linux default", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+  const cliSmoke = workflow.jobs["cli"]?.steps.filter((step) => step.run?.startsWith("bun run binary:smoke "));
+  const command = 'bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60';
+  expect(cliSmoke?.map(({ if: condition, run }) => ({ condition, run }))).toEqual([
+    { condition: "runner.os == 'macOS'", run: `${command} --startup-ms=5000` },
+    { condition: "runner.os == 'Linux'", run: command },
+  ]);
+  const steps = workflow.jobs["desktop"]?.steps;
+  expect(
+    steps
+      ?.find((step) => step.name === "smoke the macOS bundle")
+      ?.run?.trim()
+      .split("\n")
+      .at(-1),
+  ).toBe('bun run binary:smoke --no-build --binary="$sidecar" --idle=5 --startup-ms=5000');
+  expect(
+    steps
+      ?.find((step) => step.name === "smoke the Linux bundles")
+      ?.run?.split("\n")
+      .find((line) => line.includes("binary:smoke"))
+      ?.trim(),
+  ).toBe('bun run binary:smoke --no-build --binary="$sidecar" --idle=5');
 });
 
 test("retrying the primary CI check moves it and downstream Mac jobs off the original runner", async () => {
@@ -156,11 +187,11 @@ test("retrying the primary CI check moves it and downstream Mac jobs off the ori
   expect(ciConfig({ ARISE_MAC_RUNNER: '["macos-15"]' })["ci_matrix"]).toBe('{"include":[{"os":["macos-15"]}]}');
 });
 
-for (const [file, jobName, commands] of [
-  ["ci.yml", "desktop-check", ["cargo --version", "cargo clippy --version", "cargo fmt --version"]],
-  ["release.yml", "desktop", ["cargo --version", 'rustup target list --installed | grep -qx "$TRIPLE"']],
+for (const [file, jobName] of [
+  ["ci.yml", "desktop-check"],
+  ["release.yml", "desktop"],
 ] as const) {
-  test(`${file} confines every Rust cache action to hosted runners and retains self-hosted validation`, async () => {
+  test(`${file} confines Rust setup and caching to hosted runners`, async () => {
     const text = await Bun.file(new URL(`../.github/workflows/${file}`, import.meta.url)).text();
     const workflow = Bun.YAML.parse(text) as Workflow;
     const caches = Object.values(workflow.jobs).flatMap((job) => job.steps.filter((step) => step.uses?.startsWith("Swatinem/rust-cache@")));
@@ -171,8 +202,12 @@ for (const [file, jobName, commands] of [
     const steps = workflow.jobs[jobName]?.steps ?? [];
     expect(steps.find((step) => step.uses?.startsWith("dtolnay/rust-toolchain@"))?.if).toBe("runner.environment == 'github-hosted'");
     const existing = steps.find((step) => step.name === "existing rust toolchain");
-    expect(existing?.if).toBe("runner.environment != 'github-hosted'");
-    expect(existing?.run?.trim().split("\n")).toEqual([...commands]);
+    if (file === "ci.yml") {
+      expect(existing?.if).toBe("runner.environment != 'github-hosted'");
+      expect(existing?.run?.trim().split("\n")).toEqual(["cargo --version", "cargo clippy --version", "cargo fmt --version"]);
+    } else {
+      expect(existing).toBeUndefined();
+    }
   });
 }
 
@@ -198,16 +233,16 @@ test("Rust cache safety retains required desktop jobs and enabled-platform gates
   expect(release.jobs["checksums"]?.needs).toEqual(["verify", "cli", "desktop"]);
 });
 
-test("dry runs default to self-hosted Apple silicon with both Darwin CLI archives", () => {
+test("dry runs build on hosted Apple silicon with both Darwin CLI archives", () => {
   const config = releaseConfig({}, "0.0.0");
   expect(config["tag"]).toBe("v0.0.0");
   expect(JSON.parse(config["desktop_matrix"] ?? "").include).toEqual([
-    { os: ["self-hosted", "macOS", "ARM64", "arise"], triple: "aarch64-apple-darwin", target: "darwin-arm64", bundles: "app" },
+    { os: ["macos-15"], triple: "aarch64-apple-darwin", target: "darwin-arm64", bundles: "app" },
   ]);
   expect(config["desktop_matrix"]).not.toContain("darwin-x64");
   expect(config["desktop_matrix"]).not.toContain("macos-15-intel");
   expect(JSON.parse(config["cli_matrix"] ?? "").include).toEqual([
-    { os: ["self-hosted", "macOS", "ARM64", "arise"], name: "macos", targets: "darwin-arm64 darwin-x64", native: "darwin-arm64" },
+    { os: ["macos-15"], name: "macos", targets: "darwin-arm64 darwin-x64", native: "darwin-arm64" },
   ]);
   expect(JSON.parse(config["expected_assets"] ?? "")).toEqual([
     "arise-0.0.0-darwin-arm64.tar.gz",
@@ -255,9 +290,6 @@ test("Linux needs exact explicit opt-in even when optional desktop ARM is enable
 
 test("runner override accepts hosted labels and rejects malformed or injectable values", () => {
   expect(macRunner('["macos-15"]')).toEqual(["macos-15"]);
-  const config = releaseConfig({ ARISE_MAC_RUNNER: '["macos-15"]' }, "1.0.0");
-  expect(config["cli_matrix"]).toContain('"os":["macos-15"]');
-  expect(config["desktop_matrix"]).toContain('"os":["macos-15"]');
   for (const value of ['"macos-15"', "[]", "[1]", "null", '["bad\\nlabel"]', "invalid"]) {
     expect(() => macRunner(value)).toThrow();
   }

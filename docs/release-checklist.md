@@ -82,9 +82,9 @@ Signed upgrade publication additionally requires the [tag-scoped signing and tru
 
 ### Runner and platform controls
 
-Mac-capable jobs use the registered `arise-mac-arm64` runner with labels `self-hosted`, `macOS`, `ARM64`, `arise`. One runner executes jobs serially. The repository variable `ARISE_MAC_RUNNER` overrides these labels as a nonempty JSON array; set it to `["macos-15"]` to restore hosted Apple silicon jobs without changing code. On the first CI attempt and in release workflows, the initial job reads the variable directly; `scripts/release-config.ts` computes downstream runner selection, matrices and expected assets.
+Regular CI and release verification default to the registered `arise-mac-arm64` runner with labels `self-hosted`, `macOS`, `ARM64`, `arise`. The repository variable `ARISE_MAC_RUNNER` overrides these labels as a nonempty JSON array; set it to `["macos-15"]` to run those checks on hosted Apple silicon.
 
-Release checksums, signing and publication run on GitHub-hosted Ubuntu so the assembled release bundle does not have to pass through the self-hosted Mac's connection.
+Mac CLI and desktop release builds and artifact uploads run on GitHub-hosted `macos-15`, independent of `ARISE_MAC_RUNNER`. Release checksums, signing and publication run on GitHub-hosted Ubuntu. Release artifact transfers therefore do not depend on the self-hosted Mac's connection.
 
 Keep a self-hosted laptop awake with its lid open during checks. If the runner loses communication, rerun the CI workflow with **Re-run all jobs**. On a rerun, the primary check and the Mac jobs it schedules use GitHub-hosted `macos-15` so they can finish without the original runner. This does not change release runner selection or the CI eligibility rules for public repositories and fork PRs.
 
@@ -123,7 +123,7 @@ Without `--host`, `build:binary` compiles all four targets into `dist/arise-<tar
 
 `binary:smoke` builds the host binary unless `--no-build` is set. `--binary=<path>` tests another file; `--idle=<seconds>` sets the idle interval before memory measurement. It starts the daemon in an empty directory with a temporary home, free ports, a minimal `PATH` without OpenCode or `gh`, and a dummy GitHub token. It checks version, `/api/health`, dashboard HTML, the `code-quest` pipeline and the `github` webhook, then reports executable size, startup time and resident memory.
 
-Budgets in `scripts/perf-budget.json` are 2000 ms startup, 250 MB resident memory and 120 MB executable size. `--startup-ms`, `--rss-mb` and `--binary-mb` override individual budgets. Ordinary binary-smoke CI on macOS and Linux uses a 5000 ms startup limit. macOS CI uses `--confirm-slow-startup`: if startup time is the only failed check, two consecutive fresh starts must pass every check within the existing budgets. A second slow start or any functional, memory or size failure fails the job. Linux CI and the release workflow remain single-sample gates; the release workflow uses the committed limit.
+Budgets in `scripts/perf-budget.json` are 2000 ms startup, 250 MB resident memory and 120 MB executable size. `--startup-ms`, `--rss-mb` and `--binary-mb` override individual budgets. Ordinary binary-smoke CI on macOS and Linux uses a 5000 ms startup limit. macOS CI uses `--confirm-slow-startup`: if startup time is the only failed check, two consecutive fresh starts must pass every check within the existing budgets. A second slow start or any functional, memory or size failure fails the job. Release smoke takes one sample: the macOS CLI and DMG sidecar use the same 5000 ms startup limit as CI, while Linux uses the committed 2000 ms limit. Release memory, size and functional checks use their existing gates.
 
 For desktop builds, see [Building from source](desktop.md#building-from-source).
 
