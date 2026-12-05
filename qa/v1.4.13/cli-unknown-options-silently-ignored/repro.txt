@@ -1,0 +1,26 @@
+Trial 1
+$ bin/arise-lab version --unknown-qa-option --json
+exit: 0
+{"data":{"version":"1.4.13","summary":"arise 1.4.13 (api 1, config 1)"}}
+$ bin/arise-lab logs --help
+exit: 0
+              --tail=<tail>    Maximum 1–5000 entries (Default: 200)               
+$ bin/arise-lab logs --taill=1 --json
+exit: 0
+decoded JSON: {'entries': 113}
+$ bin/arise-lab logs --tail=1 --json
+exit: 0
+decoded JSON: {'entries': 1}
+Trial 2
+$ bin/arise-lab version --unknown-qa-option --json
+exit: 0
+{"data":{"version":"1.4.13","summary":"arise 1.4.13 (api 1, config 1)"}}
+$ bin/arise-lab logs --help
+exit: 0
+              --tail=<tail>    Maximum 1–5000 entries (Default: 200)               
+$ bin/arise-lab logs --taill=1 --json
+exit: 0
+decoded JSON: {'entries': 113}
+$ bin/arise-lab logs --tail=1 --json
+exit: 0
+decoded JSON: {'entries': 1}
