@@ -1,0 +1,9 @@
+$ bun test ./packages/core/src/registry/schemas/cron.test.ts ./packages/core/src/cron/schedule.test.ts ./packages/server/src/http/registry-api.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 40 pass
+ 0 fail
+ 232 expect() calls
+Ran 40 tests across 3 files. [16.64s]
+
+Command exit status: 0

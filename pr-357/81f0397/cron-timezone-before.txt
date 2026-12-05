@@ -1,0 +1,186 @@
+$ bun test ./packages/core/src/registry/schemas/cron.test.ts ./packages/core/src/cron/schedule.test.ts ./packages/server/src/http/registry-api.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/core/src/registry/schemas/cron.test.ts:
+15 |   }
+16 | });
+17 | 
+18 | test.each(["Invalid/Timezone", "Europe/NotACity", ""])("rejects an invalid timezone (%j) at its field", (timezone) => {
+19 |   const result = CronSchema.safeParse({ ...job, timezone });
+20 |   expect(result.error?.issues).toEqual([expect.objectContaining({ path: ["timezone"], message: expect.stringContaining("timezone") })]);
+                                    ^
+error: expect(received).toEqual(expected)
+
+- [
+-   ObjectContaining {
+-     "message": StringContaining "timezone",
+-     "path": [
+-       "timezone",
+-     ],
+-   },
+- ]
++ undefined
+
+- Expected  - 8
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-cron-timezone-ec1a7474/packages/core/src/registry/schemas/cron.test.ts:20:32)
+(fail) rejects an invalid timezone ("Invalid/Timezone") at its field [1.28ms]
+15 |   }
+16 | });
+17 | 
+18 | test.each(["Invalid/Timezone", "Europe/NotACity", ""])("rejects an invalid timezone (%j) at its field", (timezone) => {
+19 |   const result = CronSchema.safeParse({ ...job, timezone });
+20 |   expect(result.error?.issues).toEqual([expect.objectContaining({ path: ["timezone"], message: expect.stringContaining("timezone") })]);
+                                    ^
+error: expect(received).toEqual(expected)
+
+- [
+-   ObjectContaining {
+-     "message": StringContaining "timezone",
+-     "path": [
+-       "timezone",
+-     ],
+-   },
+- ]
++ undefined
+
+- Expected  - 8
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-cron-timezone-ec1a7474/packages/core/src/registry/schemas/cron.test.ts:20:32)
+(fail) rejects an invalid timezone ("Europe/NotACity") at its field [0.06ms]
+15 |   }
+16 | });
+17 | 
+18 | test.each(["Invalid/Timezone", "Europe/NotACity", ""])("rejects an invalid timezone (%j) at its field", (timezone) => {
+19 |   const result = CronSchema.safeParse({ ...job, timezone });
+20 |   expect(result.error?.issues).toEqual([expect.objectContaining({ path: ["timezone"], message: expect.stringContaining("timezone") })]);
+                                    ^
+error: expect(received).toEqual(expected)
+
+- [
+-   ObjectContaining {
+-     "message": StringContaining "timezone",
+-     "path": [
+-       "timezone",
+-     ],
+-   },
+- ]
++ undefined
+
+- Expected  - 8
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-cron-timezone-ec1a7474/packages/core/src/registry/schemas/cron.test.ts:20:32)
+(fail) rejects an invalid timezone ("") at its field [0.04ms]
+
+packages/core/src/cron/schedule.test.ts:
+44 |     const bad = parseSchedule("not a cron");
+45 |     expect(bad.ok ? "" : bad.error).toContain("bad cron expression");
+46 |   });
+47 | 
+48 |   it("rejects invalid timezones when parsing calendar schedules", () => {
+49 |     expect(parseSchedule("daily at 09:00", "Invalid/Timezone")).toEqual({
+                                                                     ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "error": "invalid timezone "Invalid/Timezone"",
+-   "ok": false,
++   "ok": true,
++   "schedule": {
++     "expr": "0 9 * * *",
++     "kind": "cron",
++     "timezone": "Invalid/Timezone",
++   },
+  }
+
+- Expected  - 2
++ Received  + 6
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-cron-timezone-ec1a7474/packages/core/src/cron/schedule.test.ts:49:65)
+(fail) schedule parsing > rejects invalid timezones when parsing calendar schedules [0.11ms]
+
+packages/server/src/http/registry-api.test.ts:
+194 |     expect((await ctx.call("PUT", "/cron/daily?scope=user", { value: daily })).status).toBe(200);
+195 |     const file = join(ctx.home, "cron", "daily.yaml");
+196 |     const before = readFileSync(file, "utf8");
+197 |     for (const id of ["new-job", "daily"]) {
+198 |       const rejected = await ctx.call("PUT", `/cron/${id}?scope=user`, body);
+199 |       expect(rejected).toMatchObject({ status: 422, data: { error: "schema validation failed" } });
+                             ^
+error: expect(received).toMatchObject(expected)
+
+@@ -2,5 +2,5 @@
+    "data": {
+-     "error": "schema validation failed",
++     "error": "CronDate: Failed to convert date to timezone 'Invalid/Timezone'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Invalid/Timezone' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Invalid/Timezone",
+    },
+-   "status": 422,
++   "status": 500,
+  }
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-cron-timezone-ec1a7474/packages/server/src/http/registry-api.test.ts:199:24)
+(fail) cron api > rejects invalid cron timezone saves without changing disk or the active job ({"value":{"schedule":"daily at 09:00","timezone":"Invalid/Timezone","then":{"uses":"script","with":{"run":"a.sh"}}}}) [227.13ms]
+194 |     expect((await ctx.call("PUT", "/cron/daily?scope=user", { value: daily })).status).toBe(200);
+195 |     const file = join(ctx.home, "cron", "daily.yaml");
+196 |     const before = readFileSync(file, "utf8");
+197 |     for (const id of ["new-job", "daily"]) {
+198 |       const rejected = await ctx.call("PUT", `/cron/${id}?scope=user`, body);
+199 |       expect(rejected).toMatchObject({ status: 422, data: { error: "schema validation failed" } });
+                             ^
+error: expect(received).toMatchObject(expected)
+
+@@ -2,5 +2,5 @@
+    "data": {
+-     "error": "schema validation failed",
++     "error": "CronDate: Failed to convert date to timezone 'Europe/NotACity'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Europe/NotACity' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Europe/NotACity",
+    },
+-   "status": 422,
++   "status": 500,
+  }
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-cron-timezone-ec1a7474/packages/server/src/http/registry-api.test.ts:199:24)
+(fail) cron api > rejects invalid cron timezone saves without changing disk or the active job ({"raw":"schedule: daily at 09:00\ntimezone: Europe/NotACity\nthen: { uses: script, with: { run: a.sh } }\n"}) [231.92ms]
+215 | 
+216 |   it("skips a cron file with an invalid timezone on load and exposes its raw configuration for repair", async () => {
+217 |     const raw = dailyYaml("Europe/NotACity");
+218 |     const ctx = await setup({ daily: dailyYaml("UTC"), malformed: raw, removable: raw });
+219 |     const list = await ctx.call("GET", "/cron");
+220 |     expect(list).toMatchObject({ status: 200, data: { items: [{ id: "daily", timezone: "UTC" }] } });
+                       ^
+error: expect(received).toMatchObject(expected)
+
+@@ -2,10 +2,5 @@
+    "data": {
+-     "items": [
+-       {
+-         "id": "daily",
+-         "timezone": "UTC",
+-       },
+-     ],
++     "error": "CronDate: Failed to convert date to timezone 'Europe/NotACity'. This may happen with invalid timezone names or dates. Original error: toTZ: Invalid timezone 'Europe/NotACity' or date. Please provide a valid IANA timezone (e.g., 'America/New_York', 'Europe/Stockholm'). Original error: invalid time zone: Europe/NotACity",
+    },
+-   "status": 200,
++   "status": 500,
+  }
+
+- Expected  - 7
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-cron-timezone-ec1a7474/packages/server/src/http/registry-api.test.ts:220:18)
+(fail) cron api > skips a cron file with an invalid timezone on load and exposes its raw configuration for repair [70.87ms]
+
+ 33 pass
+ 7 fail
+ 201 expect() calls
+Ran 40 tests across 3 files. [6.39s]
+
+Exit code: 1

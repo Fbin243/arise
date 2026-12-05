@@ -1,0 +1,5 @@
+$ bun run forbidden-paths
+$ bun scripts/forbidden-paths.ts
+forbidden-paths: tracked paths clean; no content or secret scan performed
+
+Command exit status: 0

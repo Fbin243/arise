@@ -1,0 +1,4 @@
+- Targeted `bun test` (cron schema, schedule, registry HTTP): 7 reproducing failures before; 40 passed after. `cron-timezone-before.txt`, `cron-timezone-after.txt`.
+- `bun run check:fast`: 267 passed. `bun run forbidden-paths`: passed. `check-fast.txt`, `forbidden-paths.txt`.
+- Branch preview `api PUT` / `api GET`: before, invalid save broke the list; after, the save was rejected and the list returned the daily job with three upcoming runs. `cron-api-before.txt`, `cron-api-after.txt`.
+- Branch preview Cron page: error before, healthy job after. `before-1440x900-cron-list.png`, `after-1440x900-cron-list.png`, `before-390x844-cron-list.png`, `after-390x844-cron-list.png`.
