@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -41,6 +41,45 @@ test("applies every migration once and is idempotent", () => {
   expect(raw.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM _migrations").get()?.n).toBe(MIGRATIONS.length);
   expect(raw.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE name = 'quest_labels'").get()).toBeDefined();
   raw.close();
+});
+
+test("initializes a pristine database in one durable transaction with foreign keys enforced afterward", () => {
+  const { raw } = fixture();
+  raw.run("PRAGMA foreign_keys = ON");
+  const transactions = spyOn(raw, "transaction");
+  try {
+    migrate(raw);
+    expect(transactions).toHaveBeenCalledTimes(1);
+    expect(raw.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    expect(raw.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(raw.query("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
+    expect(raw.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM _migrations").get()?.n).toBe(MIGRATIONS.length);
+  } finally {
+    transactions.mockRestore();
+    raw.close();
+  }
+});
+
+test("a failed pristine initialization rolls back all schema changes and restores foreign keys", () => {
+  const { raw } = fixture();
+  raw.run("PRAGMA foreign_keys = ON");
+  const run = raw.run.bind(raw);
+  let creates = 0;
+  const failure = spyOn(raw, "run").mockImplementation((sql, ...bindings) => {
+    if (sql.includes("CREATE TABLE") && ++creates === 3) throw new Error("injected schema failure");
+    return run(sql, ...bindings);
+  });
+  try {
+    expect(() => migrate(raw)).toThrow("injected schema failure");
+    expect(raw.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()).toEqual([]);
+    expect(raw.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    failure.mockRestore();
+    migrate(raw);
+    expect(raw.query("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
+  } finally {
+    failure.mockRestore();
+    raw.close();
+  }
 });
 
 test("refuses a newer schema without modifying it or creating backups", () => {
