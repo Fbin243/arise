@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setup as baseSetup } from "./test-support.js";
 
 const FLOW = [
@@ -47,6 +48,82 @@ async function failedQuest(opts: Parameters<typeof baseSetup>[0] = { shellResult
   await s.rt.dispatcher.idle();
   return { ...s, id };
 }
+
+async function runFactsCli(s: Awaited<ReturnType<typeof failedQuest>>, flags: string[]) {
+  let requests = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      requests++;
+      return s.rawApp.fetch(request);
+    },
+  });
+  try {
+    const cli = fileURLToPath(new URL("../../../cli/src/main.ts", import.meta.url));
+    const child = Bun.spawn({
+      cmd: [process.execPath, cli, "facts", s.id, ...flags],
+      cwd: s.dir,
+      env: {
+        HOME: s.dir,
+        ARISE_HOME: s.home,
+        ARISE_API_URL: server.url.origin,
+        ARISE_API_TOKEN: "test-api-token",
+        ARISE_TUNNEL: "none",
+      },
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "pipe",
+      timeout: 5_000,
+    });
+    const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+    return { code, stderr, requests };
+  } finally {
+    await server.stop(true);
+  }
+}
+
+async function questWithFacts() {
+  const s = await failedQuest();
+  s.engine.store.facts.set(s.id, "qa.edit", 2);
+  s.engine.store.facts.set(s.id, "qa.unrelated", { keep: true });
+  s.engine.store.facts.set(s.id, "other", "preserved");
+  return s;
+}
+
+describe("facts CLI", () => {
+  it.each([
+    ["--replace --set qa.edit=3", ["--replace", "--set", "qa.edit=3"]],
+    ["--replace", ["--replace"]],
+    ["--replace --file=", ["--replace", "--file="]],
+  ] as const)("rejects %s before contacting the daemon", async (_label, flags) => {
+    const s = await questWithFacts();
+    const before = s.engine.store.facts.all(s.id);
+    const { code, stderr, requests } = await runFactsCli(s, [...flags]);
+    expect(s.engine.store.facts.all(s.id)).toEqual(before);
+    expect(code).not.toBe(0);
+    expect(stderr).toContain("--replace requires --file");
+    expect(requests).toBe(0);
+  });
+
+  it("merges --set updates and replaces facts from a file, with --set taking precedence", async () => {
+    const s = await questWithFacts();
+    const before = s.engine.store.facts.all(s.id);
+    expect(await runFactsCli(s, ["--set", "qa.edit=3"])).toMatchObject({ code: 0, stderr: "" });
+    expect(s.engine.store.facts.all(s.id)).toEqual({ ...before, "qa.edit": 3 });
+
+    const file = join(s.dir, "facts.json");
+    writeFileSync(file, JSON.stringify({ "qa.replacement": 4 }));
+    expect(await runFactsCli(s, ["--replace", "--file", file])).toMatchObject({ code: 0, stderr: "" });
+    expect(s.engine.store.facts.all(s.id)).toEqual({ "qa.replacement": 4 });
+
+    expect(await runFactsCli(s, ["--replace", "--file", file, "--set", "qa.replacement=5"])).toMatchObject({
+      code: 0,
+      stderr: "",
+    });
+    expect(s.engine.store.facts.all(s.id)).toEqual({ "qa.replacement": 5 });
+  }, 20_000);
+});
 
 describe("recovery API", () => {
   it("restart resumes from the failed step and fromStart restarts", async () => {
