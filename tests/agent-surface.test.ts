@@ -103,6 +103,14 @@ describe("agent surface foundation", () => {
     ]);
   });
 
+  test("accounts for quest evidence image delivery only as a daemon transport exception", () => {
+    const path = "/api/quests/:id/evidence-image";
+    expect(Object.values(agentSurface).map((entry) => entry.path)).not.toContain(path);
+    expect(surfaceTransportExceptions.filter((entry) => entry.path === path)).toEqual([
+      { listener: "daemon", method: "GET", path, reason: expect.stringContaining("Dashboard") },
+    ]);
+  });
+
   test("every catalog operation binds to the typed Hono client without runtime server access", () => {
     const bindings: [MissingBindings] extends [never] ? true : MissingBindings = true;
     const responseBindings = {} satisfies Record<MissingResponses, true>;

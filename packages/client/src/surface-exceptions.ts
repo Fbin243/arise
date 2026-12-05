@@ -8,6 +8,12 @@ export const surfaceTransportExceptions = [
   {
     listener: "daemon",
     method: "GET",
+    path: "/api/quests/:id/evidence-image",
+    reason: "Dashboard transport for raster images referenced in the quest description",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
     path: "/api/upgrade/versions",
     reason: "Dashboard release picker; automation uses upgrade check and exact inspection",
   },
