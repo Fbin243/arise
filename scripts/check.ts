@@ -30,10 +30,14 @@ async function runChain(steps: string[]): Promise<Outcome> {
   return { ok: true, log };
 }
 
-const outcomes = await Promise.all([runChain(staticSteps), runChain(testSteps)]);
-for (const outcome of outcomes) process.stdout.write(outcome.log);
-if (outcomes.some((outcome) => !outcome.ok)) process.exit(1);
+async function main(): Promise<number> {
+  const outcomes = await Promise.all([runChain(staticSteps), runChain(testSteps)]);
+  for (const outcome of outcomes) process.stdout.write(outcome.log);
+  if (outcomes.some((outcome) => !outcome.ok)) return 1;
 
-const final = await runChain(finalSteps);
-process.stdout.write(final.log);
-process.exit(final.ok ? 0 : 1);
+  const final = await runChain(finalSteps);
+  process.stdout.write(final.log);
+  return final.ok ? 0 : 1;
+}
+
+process.exitCode = await main();
