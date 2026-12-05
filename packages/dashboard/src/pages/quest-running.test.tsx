@@ -85,11 +85,22 @@ test("a quest step notice refreshes the board, detail badge and pipeline graph t
 const detailHeader = '[aria-label="Quest detail"] header';
 const stopDialog = 'dialog[aria-label="Stop quest?"]';
 const stopPath = `/api/quests/${quest.id}/stop`;
+const stopButton = '[aria-label="Quest detail"] button[aria-label="Stop"]';
+const rejectButton = '[aria-label="Quest detail"] button[aria-label="Reject"]';
 
-function mockStop() {
+function completedQuest(): QuestDetail {
+  const data = scriptQuest(true);
+  return {
+    ...data, status: "done", activity: "exited", lane: "done", stage: "done",
+    progress: data.progress.map((step) => ({ ...step, status: "success" })),
+    steps: data.steps.map((step) => ({ ...step, status: "success" })),
+  };
+}
+
+function mockStop(initial = scriptQuest(true)) {
   const requests: { method: string; path: string }[] = [];
-  const response = Promise.withResolvers<Response>();
-  let data = scriptQuest(true);
+  let response = Promise.withResolvers<Response>();
+  let data = initial;
   setHttpClient(createApiClient("http://registry.test", async (input, init) => {
     const { pathname } = new URL(String(input));
     if (init?.method === "POST") {
@@ -103,6 +114,11 @@ function mockStop() {
   }));
   return {
     requests,
+    setQuest: (next: QuestDetail) => { data = next; },
+    fail: () => {
+      response.resolve(Response.json({ error: "Stop temporarily unavailable" }, { status: 503 }));
+      response = Promise.withResolvers<Response>();
+    },
     complete: () => {
       data = {
         ...data,
@@ -119,7 +135,7 @@ function mockStop() {
 }
 
 async function openStop(container: HTMLElement) {
-  const stop = await waitFor(container, '[aria-label="Quest detail"] button[aria-label="Stop"]');
+  const stop = await waitFor(container, stopButton);
   if (!(stop instanceof HTMLElement)) throw new Error("Missing quest toolbar Stop");
   await act(async () => stop.click());
 }
@@ -129,6 +145,24 @@ function activeStopDialog(container: HTMLElement) {
   if (!dialog) throw new Error("Missing Stop quest dialog");
   return dialog;
 }
+
+async function expectDoneWithoutStop(container: HTMLElement) {
+  const badge = await waitFor(container, `${detailHeader} span.text-ok`);
+  expect(badge?.textContent).toBe("done");
+  expect(container.querySelectorAll(`${stopButton}, ${rejectButton}`).length).toBe(0);
+}
+
+test("completed quest detail offers neither Stop nor Reject", async () => {
+  const { requests } = mockStop(completedQuest());
+  const { container } = await mount(<ToastProvider><Detail id={quest.id} onClose={() => undefined} /></ToastProvider>);
+
+  await expectDoneWithoutStop(container);
+  const details = Array.from(container.querySelectorAll("summary")).find((summary) => summary.textContent === "Details");
+  await act(async () => details?.click());
+  expect(details?.closest("details")?.open).toBe(false);
+  expect(container.querySelector(stopDialog)).toBeNull();
+  expect(requests).toEqual([]);
+}, 40_000);
 
 test("Stop requires confirmation and refreshes only after submitting the selected quest's stop request", async () => {
   const { requests, complete } = mockStop();
@@ -161,15 +195,62 @@ test("Stop requires confirmation and refreshes only after submitting the selecte
   });
   expect(requests).toEqual([{ method: "POST", path: stopPath }]);
   expect(confirm.disabled).toBe(true);
+  expect(activeStopDialog(container).querySelector('[role="status"]')?.textContent).toBe("Submitting stop request…");
   expect(container.querySelector(`${detailHeader} span`)?.textContent).toBe("running");
 
   await act(async () => complete());
+  expect((await waitFor(container, '[aria-live="polite"] [data-state="open"]'))?.textContent).toContain("Stop request submitted.");
   expect(await waitFor(container, `${detailHeader} span[class~="text-bad"]`)).not.toBeNull();
   expect(container.querySelector(`${detailHeader} span`)?.textContent).toContain("terminated");
   expect(await waitFor(container, 'button[aria-label="execute: halted"]')).not.toBeNull();
   expect(container.querySelector('[aria-label="Quest detail"] p.border-bad')).toBeNull();
   expect(container.querySelector(`${stopDialog}[data-state="open"]`)).toBeNull();
+  expect(container.querySelector(stopButton)).toBeNull();
+  expect(container.querySelector(rejectButton)).toBeNull();
   expect(requests).toEqual([{ method: "POST", path: stopPath }]);
+}, 40_000);
+
+test("a failed Stop shows an inline error and can be retried", async () => {
+  const { requests, complete, fail } = mockStop();
+  const { container } = await mount(<ToastProvider><Detail id={quest.id} onClose={() => undefined} /></ToastProvider>);
+  await openStop(container);
+  const dialog = activeStopDialog(container);
+  const confirm = decisionButton(dialog, "Stop quest");
+
+  await act(async () => confirm.click());
+  await act(async () => fail());
+  expect((await waitFor(dialog, '[role="alert"]'))?.textContent).toContain("Stop temporarily unavailable");
+  expect(dialog.querySelector('[role="status"]')?.textContent).toBe("");
+  expect(confirm.disabled).toBe(false);
+  expect(requests).toEqual([{ method: "POST", path: stopPath }]);
+
+  await act(async () => confirm.click());
+  expect(dialog.querySelector('[role="alert"]')).toBeNull();
+  expect(requests).toEqual([{ method: "POST", path: stopPath }, { method: "POST", path: stopPath }]);
+  await act(async () => complete());
+  expect(await waitFor(container, `${detailHeader} span.text-bad`)).not.toBeNull();
+}, 40_000);
+
+test("the quest refresh discards an open Stop confirmation when the quest becomes Done", async () => {
+  const { requests, setQuest } = mockStop();
+  const { container, client } = await mount(<ToastProvider><Detail id={quest.id} onClose={() => undefined} /></ToastProvider>);
+  await openStop(container);
+  const staleConfirm = decisionButton(activeStopDialog(container), "Stop quest");
+  const refresh = async (data: QuestDetail) => {
+    setQuest(data);
+    await act(async () => client.invalidateQueries({ queryKey: ["quest", quest.id] }));
+  };
+
+  await refresh(completedQuest());
+  await expectDoneWithoutStop(container);
+  expect(container.querySelector(stopDialog)).toBeNull();
+  await act(async () => staleConfirm.click());
+  expect(requests).toEqual([]);
+
+  await refresh(scriptQuest(true));
+  expect(await waitFor(container, stopButton)).not.toBeNull();
+  expect(container.querySelector(stopDialog)).toBeNull();
+  expect(requests).toEqual([]);
 }, 40_000);
 
 function SwitchableDetail() {

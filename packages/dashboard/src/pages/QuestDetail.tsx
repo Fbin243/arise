@@ -13,6 +13,7 @@ import { DecisionPanel, type SubmissionLock } from "../DecisionPanel";
 import { decisionOf } from "../decision-context";
 import { useNow } from "./QuestBoard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useToast } from "../components/Toast";
 import { FactsPanel } from "../components/FactsPanel";
 import { EventsTable } from "../components/EventsTable";
 import { Collapsible } from "../components/Collapsible";
@@ -76,36 +77,48 @@ function flagsOf(data: QuestDetail): Flags {
 const lockedActions = { stop: api.stop, reject: api.reject, retry: api.retry, restart: api.restartQuest };
 type LockedAction = keyof typeof lockedActions;
 
-function useLockedAction(id: string, lock: SubmissionLock, onConfirmedSuccess: () => void) {
+function useLockedAction(id: string, lock: SubmissionLock, canStop: boolean, onConfirmedSuccess: () => void) {
   const client = useQueryClient();
+  const toast = useToast();
   const mutation = useMutation({
     mutationFn: (action: LockedAction) => lockedActions[action](id),
     onSuccess: (_result, action) => {
+      if (action === "stop") toast.push("ok", "Stop request submitted.");
       if (action === "restart" || action === "stop") onConfirmedSuccess();
       return client.invalidateQueries();
     },
     onSettled: lock.release,
   });
-  return (action: LockedAction) => {
+  const submit = (action: LockedAction) => {
+    if (!canStop && (action === "stop" || action === "reject")) return;
     if (lock.acquire()) mutation.mutate(action);
+  };
+  return {
+    submit,
+    reset: mutation.reset,
+    stopping: mutation.variables === "stop" && mutation.isPending,
+    stopError: mutation.variables === "stop" ? mutation.error?.message : undefined,
   };
 }
 
 function ActionBar({
-  quest: { id, title },
+  quest: { id, title, lane },
   flags,
   hasDecision,
   lock,
 }: {
-  quest: Pick<QuestDetail, "id" | "title">;
+  quest: Pick<QuestDetail, "id" | "title" | "lane">;
   flags: Flags;
   hasDecision: boolean;
   lock: SubmissionLock;
 }) {
   const { pr, blocked, paused, canPause } = flags;
+  const canStop = lane !== "done";
   const [confirmation, setConfirmation] = useState<"restart" | "stop" | null>(null);
+  if (!canStop && confirmation === "stop") setConfirmation(null);
   const closeConfirmation = () => setConfirmation(null);
-  const submit = useLockedAction(id, lock, closeConfirmation);
+  const { submit, reset, stopping, stopError } = useLockedAction(id, lock, canStop, closeConfirmation);
+  const openStop = () => { reset(); setConfirmation("stop"); };
   const client = useQueryClient();
   const pause = useMutation({ mutationFn: () => api.pause(id), onSuccess: () => client.invalidateQueries() });
   return (
@@ -118,10 +131,10 @@ function ActionBar({
       {(blocked || paused) && (
         <IconButton icon="reset" label="Restart from beginning" disabled={lock.pending} onClick={() => setConfirmation("restart")} />
       )}
-      {!hasDecision && (
+      {canStop && !hasDecision && (
         <IconButton icon="close" label="Reject" disabled={lock.pending} onClick={() => submit("reject")} />
       )}
-      <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={() => setConfirmation("stop")} />
+      {canStop && <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={openStop} />}
       {pr && (
         <ExternalLink href={pr.url}>
           Open PR
@@ -140,7 +153,7 @@ function ActionBar({
         <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
       </ConfirmDialog>
     </Presence>
-    <Presence show={confirmation === "stop"}>
+    {canStop && <Presence show={confirmation === "stop"}>
       <ConfirmDialog
         title="Stop quest?"
         confirmLabel="Stop quest"
@@ -155,8 +168,10 @@ function ActionBar({
           <p className="font-mono text-xs text-muted">Quest ID: {id}</p>
         </div>
         <p className="text-sm text-muted">Stopping interrupts this quest’s work and marks it as terminated.</p>
+        <p role="status" className="text-sm text-muted empty:absolute">{stopping && "Submitting stop request…"}</p>
+        {stopError !== undefined && <p role="alert" className={`${reason} wrap-anywhere`}>{stopError}</p>}
       </ConfirmDialog>
-    </Presence>
+    </Presence>}
     </>
   );
 }
