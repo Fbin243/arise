@@ -195,17 +195,34 @@ describe("integrations api", () => {
     expect(byId["telegram"]?.problems[0]).toContain("missing env");
   });
 
+  it.each(["project", "user"])("rejects unknown integration PATCH in %s scope without writing config", async (scope) => {
+    const ctx = await setup();
+    const id = "unknown-module";
+    const query = new URLSearchParams(scope === "project" ? { repo: ctx.rt.id } : {});
+    const path = `/integrations/${id}`;
+    const config = scope === "project" ? join(ctx.repo, ".arise", "config.yaml") : join(ctx.home, "config.yaml");
+    const before = readFileSync(config);
+    const expected = { status: 404, data: { error: `unknown integration ${id}` } };
+    expect(await ctx.call("GET", `${path}?${query}`)).toEqual(expected);
+    query.set("scope", scope);
+    const patched = await ctx.call("PATCH", `${path}?${query}`, { enabled: false });
+    expect({ response: patched, config: readFileSync(config) }).toEqual({ response: expected, config: before });
+  });
+
+  it("returns the reloaded integration after disabling it in project scope", async () => {
+    const ctx = await setup();
+    const off = await ctx.call("PATCH", `/integrations/code?scope=project&repo=${ctx.rt.id}`, { enabled: false });
+    expect(off).toMatchObject({ status: 200, data: { ok: true, integration: { id: "code", enabled: false, status: "disabled" } } });
+  });
+
   it("toggles an integration and rejects bad config", async () => {
     const ctx = await setup();
     const off = await ctx.call("PATCH", "/integrations/github?scope=user", { enabled: false });
     expect(off.status).toBe(200);
     expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("enabled: false");
-    const after = await ctx.call("GET", "/integrations/github");
-    expect(after.data).toMatchObject({ status: "disabled", enabled: false });
-    const reloadProblems = (off.data["reloadProblems"] as string[]).join("\n");
-    expect(reloadProblems).toContain('module "github" is disabled');
-    const bad = await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "wild" } } });
-    expect(bad.status).toBe(422);
+    expect((await ctx.call("GET", "/integrations/github")).data).toMatchObject({ status: "disabled", enabled: false });
+    expect((off.data["reloadProblems"] as string[]).join("\n")).toContain('module "github" is disabled');
+    expect((await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "wild" } } })).status).toBe(422);
     const ok = await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "direct" } } });
     expect(ok.status).toBe(200);
     expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
