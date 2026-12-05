@@ -39,7 +39,7 @@ export { comparisonOf, isGitWorkdir, listChanges, type Comparison } from "./git/
 export { UnsafePathError, requireFile, resolveInside } from "./git/workdir-paths.js";
 export { listEntries, readContent, readPatch } from "./git/workdir-read.js";
 export { type HunkRevert, type RestorePath, affectedPaths, restoreFiles, revertHunks, splitByPresence } from "./git/workdir-restore.js";
-export { createSnapshot, dropSnapshot, listSnapshots, undoSnapshot } from "./git/workdir-snapshot.js";
+export { createSnapshot, dropSnapshot, listSnapshots, SnapshotCheckoutError, undoSnapshot } from "./git/workdir-snapshot.js";
 export type {
   ChangeKind,
   ChangeState,

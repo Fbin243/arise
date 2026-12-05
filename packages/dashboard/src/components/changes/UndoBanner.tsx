@@ -42,6 +42,7 @@ export function UndoBanner({ questId, restored, onDismiss }: Props) {
       <button type="button" className="icon-action text-muted" onClick={onDismiss}>
         <ActionLabel icon="close" label="Dismiss" />
       </button>
+      {undo.data?.kind === "conflict" && <p className={`${errorText} w-full`}>{undo.data.message}</p>}
       {undo.isError && <p className={`${errorText} w-full`}>{problemsOf(undo.error).join("\n")}</p>}
     </div>
   );

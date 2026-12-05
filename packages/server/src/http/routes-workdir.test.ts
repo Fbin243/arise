@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import { createGitRepo } from "@arise/builtins";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { setup } from "../app/test-support.js";
 
 type Ctx = ReturnType<typeof setup>;
@@ -148,6 +150,77 @@ describe("workdir routes", () => {
     expect((await post(ctx, `/api/quests/${id}/workdir/undo`, { snapshot: "../../HEAD" })).status).toBe(400);
   });
 
+  it("rejects undo in another worktree and restores the original worktree on retry", async () => {
+    const root = mkdtempSync(join(tmpdir(), "arise-undo-"));
+    const ctx = setup({}, undefined, {}, { repo: createGitRepo(root) });
+    const a = join(root, basename(ctx.repo), "a");
+    const b = join(root, basename(ctx.repo), "b");
+    const baseline = "original\n";
+    const draftA = "draft A\n";
+    const draftB = Buffer.from("different draft B\r\n");
+    try {
+      sh(ctx.repo, ["init", "-q", "-b", "main"]);
+      writeFileSync(join(ctx.repo, "a.txt"), baseline);
+      sh(ctx.repo, ["add", "a.txt"]);
+      sh(ctx.repo, ["commit", "-qm", "base"]);
+      sh(ctx.repo, ["worktree", "add", "-q", "-b", "checkout-a", a]);
+      sh(ctx.repo, ["worktree", "add", "-q", "-b", "checkout-b", b]);
+      const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
+      ctx.engine.life.switchWorkdir(id, a, "checkout-a");
+      const quest = `/api/quests/${id}`;
+      const workdir = `${quest}/workdir`;
+      writeFileSync(join(a, "a.txt"), draftA);
+      const revert = await post(ctx, `${workdir}/revert`, { files: [{ path: "a.txt" }], to: "head" });
+      expect(revert.status).toBe(200);
+      const { snapshot } = await json<{ snapshot: string }>(revert);
+      const listed = await json(await ctx.app.request(`${workdir}/snapshots`));
+
+      expect((await post(ctx, `${quest}/worktree`, { target: b })).status).toBe(200);
+      writeFileSync(join(b, "a.txt"), draftB);
+      const undo = { snapshot, notify: true };
+      const eventsBeforeUndo = ctx.engine.store.questEvents.list(id);
+      const mismatch = await post(ctx, `${workdir}/undo`, undo);
+      expect(mismatch.status).toBe(409);
+      expect(await json(mismatch)).toEqual({ conflict: true, error: expect.stringMatching(/Switch back.*retry Undo/) });
+      expect(readFileSync(join(a, "a.txt"), "utf8")).toBe(baseline);
+      expect(readFileSync(join(b, "a.txt"))).toEqual(draftB);
+      expect(await json(await ctx.app.request(`${workdir}/snapshots`))).toEqual(listed);
+      expect(ctx.engine.store.questEvents.list(id)).toEqual(eventsBeforeUndo);
+
+      expect((await post(ctx, `${quest}/worktree`, { target: a, confirm: true })).status).toBe(200);
+      expect((await post(ctx, `${workdir}/undo`, undo)).status).toBe(200);
+      expect(readFileSync(join(a, "a.txt"), "utf8")).toBe(draftA);
+      expect(readFileSync(join(b, "a.txt"))).toEqual(draftB);
+      expect(await json(await ctx.app.request(`${workdir}/snapshots`))).toEqual({ snapshots: [] });
+      expect(ctx.engine.store.questEvents.list(id).filter((event) => event.kind === "workdir.undo")).toHaveLength(1);
+    } finally {
+      ctx.engine.close();
+      rmSync(ctx.dir, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps legacy snapshots listed and directs the user to manual recovery", async () => {
+    const ctx = setup();
+    const { id, wd } = gitQuest(ctx);
+    const snapshot = "01700000000000-12345678";
+    const ref = `refs/arise/snapshots/${id}/${snapshot}`;
+    const commit = sh(wd, ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", '["a.txt"]']).trim();
+    sh(wd, ["update-ref", ref, commit]);
+    const workdir = `/api/quests/${id}/workdir`;
+    const listing = { snapshots: [{ id: snapshot, at: 1_700_000_000_000, paths: ["a.txt"] }] };
+    expect(await json(await ctx.app.request(`${workdir}/snapshots`))).toEqual(listing);
+    const undo = await post(ctx, `${workdir}/undo`, { snapshot });
+    expect(undo.status).toBe(409);
+    expect(await json(undo)).toEqual({
+      conflict: true,
+      error: expect.stringContaining(`Recover its contents manually from Git ref ${ref}`),
+    });
+    expect(await json(await ctx.app.request(`${workdir}/snapshots`))).toEqual(listing);
+    expect(sh(wd, ["rev-parse", ref]).trim()).toBe(commit);
+    expect(readFileSync(join(wd, "a.txt"), "utf8")).toBe("one\nTWO\nthree\n");
+  });
+
   it("restores single hunks and reports stale ids", async () => {
     const ctx = setup();
     const { id, wd } = gitQuest(ctx);
@@ -177,7 +250,15 @@ describe("workdir routes", () => {
     });
     expect(stale.status).toBe(409);
     expect(await json(stale)).toMatchObject({ stale: true, missing: [hunk] });
-    expect((await json<{ snapshots: unknown[] }>(await ctx.app.request(`/api/quests/${id}/workdir/snapshots`))).snapshots).toHaveLength(1);
+    const { snapshot } = await json<{ snapshot: string }>(ok);
+    expect(await json(await ctx.app.request(`/api/quests/${id}/workdir/snapshots`))).toEqual({
+      snapshots: [{ id: snapshot, at: expect.any(Number), paths: ["a.txt"] }],
+    });
+    sh(wd, ["switch", "-q", "-c", "other"]);
+    expect((await post(ctx, `/api/quests/${id}/workdir/undo`, { snapshot })).status).toBe(409);
+    sh(wd, ["switch", "-q", "quest"]);
+    expect((await post(ctx, `/api/quests/${id}/workdir/undo`, { snapshot })).status).toBe(200);
+    expect(readFileSync(join(wd, "a.txt"), "utf8")).toBe("one\nTWO\nthree\n");
   });
 
   it("notifies the agent when asked", async () => {

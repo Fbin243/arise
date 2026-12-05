@@ -7,6 +7,7 @@ import {
   type RevertTarget,
   restoreFiles,
   revertHunks,
+  SnapshotCheckoutError,
   type SnapshotInfo,
   splitByPresence,
   undoSnapshot,
@@ -110,12 +111,28 @@ export async function revertWorkdir(engine: QuestService, questId: string, req: 
   return outcome;
 }
 
-export type UndoOutcome = { kind: "done"; snapshot: SnapshotInfo } | { kind: "busy" };
+export type UndoOutcome = { kind: "done"; snapshot: SnapshotInfo } | { kind: "busy" } | { kind: "conflict"; message: string };
+
+function undoConflict(error: SnapshotCheckoutError, questId: string, id: string): UndoOutcome {
+  if (error.reason === "unknown-origin") {
+    return {
+      kind: "conflict",
+      message: `The original checkout for this restore point cannot be verified. Recover its contents manually from Git ref refs/arise/snapshots/${questId}/${id}.`,
+    };
+  }
+  return { kind: "conflict", message: "Switch back to the original worktree and branch (or detached commit), then retry Undo." };
+}
 
 export async function undoWorkdir(engine: QuestService, questId: string, id: string, notify: boolean): Promise<UndoOutcome> {
   const w = await gitWorkdir(engine, questId);
   if (questBusy(engine, questId)) return { kind: "busy" };
-  const snapshot = await undoSnapshot(w.dir, questId, id);
+  let snapshot: SnapshotInfo | null;
+  try {
+    snapshot = await undoSnapshot(w.dir, questId, id);
+  } catch (error) {
+    if (error instanceof SnapshotCheckoutError) return undoConflict(error, questId, id);
+    throw error;
+  }
   if (snapshot === null) throw new HttpError(404, "snapshot not found");
   const summary = `undid a restore of ${snapshot.paths.join(", ")}`;
   engine.life.event(questId, "workdir.undo", `${summary} (snapshot ${id})`);
