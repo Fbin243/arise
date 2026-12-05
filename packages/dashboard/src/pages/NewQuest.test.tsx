@@ -75,6 +75,58 @@ async function render(project: string | null = null) {
   };
 }
 
+test("blank prompts explain what to fix and a corrected prompt submits unchanged", async () => {
+  const view = await render();
+  const text = "  Réparer la quête — 東京 🧭  ";
+  const expectRequired = () => {
+    const message = view.host.querySelector<HTMLElement>('[role="alert"]');
+    expect(message?.textContent).toBe("A quest description is required");
+    expect(message?.checkVisibility()).toBe(true);
+    expect(view.prompt.nextElementSibling).toBe(message);
+    expect(view.prompt.getAttribute("aria-invalid")).toBe("true");
+    expect(message?.id).toBeTruthy();
+    expect(view.prompt.getAttribute("aria-describedby")).toBe(message?.id ?? null);
+    expect(document.activeElement).toBe(view.prompt);
+    expect(view.requests).toHaveLength(0);
+  };
+  try {
+    view.submit.focus();
+    await view.clickSubmit();
+    expectRequired();
+    const description = view.prompt.getAttribute("aria-describedby");
+
+    await view.edit(" \t ");
+    expectRequired();
+    await view.edit(text);
+    expect(view.host.querySelector('[role="alert"]')?.textContent).toBe("");
+    await view.edit(" \t ");
+    view.submit.focus();
+    await view.clickSubmit();
+    expectRequired();
+    expect(view.prompt.getAttribute("aria-describedby")).toBe(description);
+
+    await view.edit(text);
+    expect(view.host.querySelector('[role="alert"]')?.textContent).toBe("");
+    expect(view.prompt.getAttribute("aria-invalid")).toBeNull();
+    expect(view.prompt.getAttribute("aria-describedby")).toBeNull();
+
+    await view.clickSubmit();
+    expect(view.requests).toEqual([{ text, source: "http" }]);
+    expect(view.submit.textContent).toBe("Issuing…");
+    expect(view.submit.disabled).toBe(true);
+    const status = view.host.querySelector<HTMLElement>('[role="status"]');
+    expect(status?.textContent).toBe("");
+    await view.finishFirst();
+    expect(status?.textContent).toBe("Quest submitted");
+    expect(status?.checkVisibility()).toBe(true);
+    expect(view.submit.textContent).toBe("Issue quest");
+    expect(view.submit.disabled).toBe(false);
+    expect(view.prompt.value).toBe("");
+  } finally {
+    await view.close();
+  }
+});
+
 test("a draft edited while issuing survives success until it is explicitly submitted", async () => {
   const view = await render();
   const originalPrompt = "First quest";
