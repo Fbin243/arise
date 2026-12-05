@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.23] - 2026-12-05
+
+### Changed
+
+- chore(quest): fix main CI (#251)
+- #226 [CLI] Facts --replace deletes facts without a file (#245)
+
 ## [1.4.21] - 2026-12-05
 
 ### Changed
