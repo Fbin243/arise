@@ -1,0 +1,4 @@
+- `bun test` (controls, resume, facts, reserved keys, store, daemon recovery): 64 passed in `targeted-tests.txt`; five regressions reproduced before the fix in `before-regressions.txt`.
+- `bun run check:fast` (267 smoke tests) and `bun run forbidden-paths` passed: `check-fast.txt`, `forbidden-paths.txt`.
+- Isolated preview: `curl` merge and replace returned 500 and leaked `fresh` before; both returned 400 naming `pause`, with unchanged facts and no audit event, after. `arise facts` confirmed the same persistence fix: `before-api-cli.txt`, `after-api-cli.txt`.
+- Chrome preview, 1440×900 and 390×844: reopened editor shows `fresh` persisted before and absent after rejection. Screenshots: `{before,after}-{1440x900,390x844}-facts-after-rejected-edit.png`.
