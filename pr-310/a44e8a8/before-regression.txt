@@ -1,0 +1,99 @@
+$ bun test packages/server/src/http/server.test.ts -t 'rejects missing repository path'
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/server.test.ts:
+71 |         status: response.status,
+72 |         body: await response.json(),
+73 |         listed: await (await app.request("/api/repos")).json(),
+74 |         stored: engine.store.repos.all(),
+75 |         notifications,
+76 |       }).toEqual({ status: 400, body: { error: `Repository path does not exist: ${path}` }, listed, stored, notifications: [] });
+              ^
+error: expect(received).toEqual(expected)
+
+@@ -2,3 +2,4 @@
+    "body": {
+-     "error": "Repository path does not exist: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Sc1j1W/missing-checkout",
++     "id": "d3958c31-1c64-4bc9-bd4f-663f177aed61",
++     "name": "missing-checkout",
+    },
+@@ -6,2 +7,7 @@
+      {
++       "id": "d3958c31-1c64-4bc9-bd4f-663f177aed61",
++       "name": "missing-checkout",
++       "path": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Sc1j1W/missing-checkout",
++     },
++     {
+        "id": "38282da6-b84b-4f0f-b2fe-93bcdaaf1de2",
+@@ -11,5 +17,12 @@
+    ],
+-   "notifications": [],
+-   "status": 400,
++   "notifications": [
++     "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Sc1j1W/missing-checkout",
++   ],
++   "status": 200,
+    "stored": [
++     {
++       "id": "d3958c31-1c64-4bc9-bd4f-663f177aed61",
++       "name": "missing-checkout",
++       "path": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-Sc1j1W/missing-checkout",
++     },
+      {
+
+- Expected  - 3
++ Received  + 16
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988/packages/server/src/http/server.test.ts:76:10)
+(fail) api > rejects missing repository path missing-checkout before registration [63.51ms]
+71 |         status: response.status,
+72 |         body: await response.json(),
+73 |         listed: await (await app.request("/api/repos")).json(),
+74 |         stored: engine.store.repos.all(),
+75 |         notifications,
+76 |       }).toEqual({ status: 400, body: { error: `Repository path does not exist: ${path}` }, listed, stored, notifications: [] });
+              ^
+error: expect(received).toEqual(expected)
+
+@@ -2,3 +2,4 @@
+    "body": {
+-     "error": "Repository path does not exist: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-2k4ZWP/home/config.yaml/checkout",
++     "id": "9d6eaf15-a941-404d-9345-6454998a4bbd",
++     "name": "checkout",
+    },
+@@ -6,2 +7,7 @@
+      {
++       "id": "9d6eaf15-a941-404d-9345-6454998a4bbd",
++       "name": "checkout",
++       "path": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-2k4ZWP/home/config.yaml/checkout",
++     },
++     {
+        "id": "539809a6-2790-46cd-86bd-86d2ebcf9cb5",
+@@ -11,5 +17,12 @@
+    ],
+-   "notifications": [],
+-   "status": 400,
++   "notifications": [
++     "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-2k4ZWP/home/config.yaml/checkout",
++   ],
++   "status": 200,
+    "stored": [
++     {
++       "id": "9d6eaf15-a941-404d-9345-6454998a4bbd",
++       "name": "checkout",
++       "path": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-2k4ZWP/home/config.yaml/checkout",
++     },
+      {
+
+- Expected  - 3
++ Received  + 16
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_reject-missing-repos-ffc67988/packages/server/src/http/server.test.ts:76:10)
+(fail) api > rejects missing repository path home/config.yaml/checkout before registration [28.37ms]
+
+ 0 pass
+ 55 filtered out
+ 2 fail
+ 4 expect() calls
+Ran 2 tests across 1 file. [2.33s]
+Exit code: 1

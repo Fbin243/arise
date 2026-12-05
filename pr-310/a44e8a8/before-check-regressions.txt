@@ -1,0 +1,8 @@
+$ bun test --parallel=4 --timeout 60000 packages/dashboard/src/upgrade-ui.test.ts packages/server/src/http/integration-packs.test.ts tests/agent-cli-parity.test.ts
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 35 pass
+ 0 fail
+ 346 expect() calls
+Ran 35 tests across 3 files. [5.99s]
+Exit code: 0
