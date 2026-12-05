@@ -1,0 +1,82 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py start
+{"dir": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/968af91702", "home": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/968af91702/home", "port": 7952, "worktree": "/Users/lap15223/.arise/worktrees/arise/arise_confirm-pack-removal-7fcd2220", "log": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/968af91702/daemon.log", "pid": 89915, "url": "http://127.0.0.1:7952"}
+exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli pack add /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-340-packs.TGVXwE/alpha
+sample/alpha@0.1.0 (new)
+  source:      /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-340-packs.TGVXwE/alpha
+  content:     sha256:bc890c1ad9526311a188769e4c2eced204815398a753159f2f856a28963a9752
+  provides:    pipelines hello; actions alpha.hello
+  permissions: network none; workspace none; repo no
+  secrets:     none
+  environment: none
+  binaries:    bash
+  requires:    none
+  scripts (1):
+    scripts/hello.sh  bash, executable, used by actions/alpha.hello.yaml
+
+Pack scripts and commands run as processes with your own user permissions. arise does not sandbox them; the permissions below are what the pack declares, not a limit that arise enforces.
+
+installed sample/alpha@0.1.0
+warning: base: agent router needs a model: set model in config.yaml
+warning: base: agent ci-fixer needs a model: set model in config.yaml
+warning: base: agent implementer needs a model: set model in config.yaml
+warning: base: agent planner needs a model: set model in config.yaml
+warning: base: agent researcher needs a model: set model in config.yaml
+warning: base: agent reviewer needs a model: set model in config.yaml
+warning: workspace: agent router needs a model: set model in config.yaml
+warning: workspace: agent ci-fixer needs a model: set model in config.yaml
+warning: workspace: agent implementer needs a model: set model in config.yaml
+warning: workspace: agent planner needs a model: set model in config.yaml
+warning: workspace: agent researcher needs a model: set model in config.yaml
+warning: workspace: agent reviewer needs a model: set model in config.yaml
+exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli pack add /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-340-packs.TGVXwE/beta
+sample/beta@0.1.0 (new)
+  source:      /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-340-packs.TGVXwE/beta
+  content:     sha256:37bff9e4fd27e114f9f4317a9b6078181a476a5df6f847f8320e140c7812f79c
+  provides:    pipelines hello; actions beta.hello
+  permissions: network none; workspace none; repo no
+  secrets:     none
+  environment: none
+  binaries:    bash
+  requires:    none
+  scripts (1):
+    scripts/hello.sh  bash, executable, used by actions/beta.hello.yaml
+
+Pack scripts and commands run as processes with your own user permissions. arise does not sandbox them; the permissions below are what the pack declares, not a limit that arise enforces.
+
+installed sample/beta@0.1.0
+warning: base: agent router needs a model: set model in config.yaml
+warning: base: agent ci-fixer needs a model: set model in config.yaml
+warning: base: agent implementer needs a model: set model in config.yaml
+warning: base: agent planner needs a model: set model in config.yaml
+warning: base: agent researcher needs a model: set model in config.yaml
+warning: base: agent reviewer needs a model: set model in config.yaml
+warning: workspace: agent router needs a model: set model in config.yaml
+warning: workspace: agent ci-fixer needs a model: set model in config.yaml
+warning: workspace: agent implementer needs a model: set model in config.yaml
+warning: workspace: agent planner needs a model: set model in config.yaml
+warning: workspace: agent researcher needs a model: set model in config.yaml
+warning: workspace: agent reviewer needs a model: set model in config.yaml
+exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[redacted login URL]
+exit 0
+After Enter, then Escape on the dialog, before explicit confirmation:
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET '/api/packs/sample/alpha?scope=user'
+{"id":"sample/alpha","version":"0.1.0","tier":"user","origin":"pack:sample/alpha@0.1.0","enabled":true,"status":"active","problems":[],"warnings":[],"description":"Describe what this pack does.","arise":">=1.0 <2","permissions":{"network":[],"workspace":"none","repo":false,"secrets":[]},"requires":{"packs":{},"sources":{},"integrations":[],"env":[],"bins":["bash"]},"configSchema":null,"config":{},"provides":{"agents":[],"pipelines":["hello"],"triggers":[],"cron":[],"actions":["alpha.hello"],"watchers":[],"webhooks":[],"channels":[],"guardrails":[],"skills":[],"mcps":[],"events":[]},"source":"/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-340-packs.TGVXwE/alpha","commit":null,"hash":"sha256:bc890c1ad9526311a188769e4c2eced204815398a753159f2f856a28963a9752","explicit":true,"dependencies":{}}
+exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET '/api/packs/sample/beta?scope=user'
+{"id":"sample/beta","version":"0.1.0","tier":"user","origin":"pack:sample/beta@0.1.0","enabled":true,"status":"active","problems":[],"warnings":[],"description":"Describe what this pack does.","arise":">=1.0 <2","permissions":{"network":[],"workspace":"none","repo":false,"secrets":[]},"requires":{"packs":{},"sources":{},"integrations":[],"env":[],"bins":["bash"]},"configSchema":null,"config":{},"provides":{"agents":[],"pipelines":["hello"],"triggers":[],"cron":[],"actions":["beta.hello"],"watchers":[],"webhooks":[],"channels":[],"guardrails":[],"skills":[],"mcps":[],"events":[]},"source":"/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-340-packs.TGVXwE/beta","commit":null,"hash":"sha256:37bff9e4fd27e114f9f4317a9b6078181a476a5df6f847f8320e140c7812f79c","explicit":true,"dependencies":{}}
+exit 0
+After Enter, Tab, Enter on Remove pack (390x844):
+Chrome network: DELETE http://127.0.0.1:7952/api/packs/sample/alpha?scope=user [200] (one request; none before confirm)
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET '/api/packs/sample/alpha?scope=user'
+{"error":"unknown pack sample/alpha"}
+exit 1
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET '/api/packs/sample/beta?scope=user'
+{"id":"sample/beta","version":"0.1.0","tier":"user","origin":"pack:sample/beta@0.1.0","enabled":true,"status":"active","problems":[],"warnings":[],"description":"Describe what this pack does.","arise":">=1.0 <2","permissions":{"network":[],"workspace":"none","repo":false,"secrets":[]},"requires":{"packs":{},"sources":{},"integrations":[],"env":[],"bins":["bash"]},"configSchema":null,"config":{},"provides":{"agents":[],"pipelines":["hello"],"triggers":[],"cron":[],"actions":["beta.hello"],"watchers":[],"webhooks":[],"channels":[],"guardrails":[],"skills":[],"mcps":[],"events":[]},"source":"/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-340-packs.TGVXwE/beta","commit":null,"hash":"sha256:37bff9e4fd27e114f9f4317a9b6078181a476a5df6f847f8320e140c7812f79c","explicit":true,"dependencies":{}}
+exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+exit 0

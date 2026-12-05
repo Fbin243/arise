@@ -1,0 +1,14 @@
+$ gh run list --repo Fbin243/arise --branch arise/confirm-pack-removal-7fcd2220 --limit 5
+completed	failure	#340 [Dashboard] Remove uninstalls a pack without confirmation	ci	arise/confirm-pack-removal-7fcd2220	pull_request	47562020612	8m2s	2026-12-05T19:51:47Z
+Exit: 0
+$ gh run view 47562020612 --repo Fbin243/arise --log-failed
+check	Run bun run test:coverage	2026-12-05T19:57:33.4933650Z (fail) step timeout > enforces the quest time limit while a step is running [75.80ms]
+check	Run bun run test:coverage	2026-12-05T19:58:22.7392960Z (fail) read guard lets write agents through and rolls back a read-only agent that edits files [60000.00ms]
+check	Run bun run test:coverage	2026-12-05T19:58:22.7393390Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T19:59:37.7132450Z (fail) read guard lets write agents through and rolls back a read-only agent that edits files [60000.00ms]
+check	Run bun run test:coverage	2026-12-05T19:59:37.7138510Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T19:59:37.7138870Z (fail) step timeout > enforces the quest time limit while a step is running [75.80ms]
+check	Run bun run test:coverage	2026-12-05T19:59:37.7139190Z  4176 pass
+check	Run bun run test:coverage	2026-12-05T19:59:37.7139310Z  34 skip
+check	Run bun run test:coverage	2026-12-05T19:59:37.7139440Z  2 fail
+Exit: 0
