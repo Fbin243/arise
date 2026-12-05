@@ -1,0 +1,13 @@
+$ bun test --coverage --coverage-reporter=lcov --coverage-dir .arise-evidence/.coverage packages/cli/src/recovery-commands.test.ts packages/server/src/app/recovery.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 22 pass
+ 0 fail
+ 84 expect() calls
+Ran 22 tests across 2 files. [2.21s]
+test exit: 0
+$ awk '/^SF:/{selected = $0 ~ /packages\/cli\/src\/recovery-commands\.ts$/} selected && /^DA:(82|83|84|92),/{print}' .arise-evidence/.coverage/lcov.info
+DA:82,0
+DA:83,0
+DA:84,0
+DA:92,0

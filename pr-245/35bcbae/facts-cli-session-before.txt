@@ -1,0 +1,50 @@
+$ bash .arise-evidence/facts-cli-session.sh
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/cli/src/main.ts facts 1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59 --replace --set qa.edit=3
+Persisted before: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+exit: 0
+stdout: "qa.edit, -other, -qa.unrelated\n"
+stderr: ""
+HTTP requests: ["GET /api/quest-identities/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59","PUT /api/quests/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59/facts"]
+Persisted after: {"qa.edit":3}
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/cli/src/main.ts facts 1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59 --replace
+Persisted before: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+exit: 0
+stdout: "{\n  \"other\": \"preserved\",\n  \"qa.edit\": 2,\n  \"qa.unrelated\": {\n    \"keep\": true\n  }\n}\n"
+stderr: ""
+HTTP requests: ["GET /api/quest-identities/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59","GET /api/quests/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59"]
+Persisted after: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/cli/src/main.ts facts 1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59 --replace --file=
+Persisted before: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+exit: 0
+stdout: "{\n  \"other\": \"preserved\",\n  \"qa.edit\": 2,\n  \"qa.unrelated\": {\n    \"keep\": true\n  }\n}\n"
+stderr: ""
+HTTP requests: ["GET /api/quest-identities/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59","GET /api/quests/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59"]
+Persisted after: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/cli/src/main.ts facts 1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59 --set qa.edit=3
+Persisted before: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+exit: 0
+stdout: "qa.edit\n"
+stderr: ""
+HTTP requests: ["GET /api/quest-identities/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59","PUT /api/quests/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59/facts"]
+Persisted after: {"other":"preserved","qa.edit":3,"qa.unrelated":{"keep":true}}
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/cli/src/main.ts facts 1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59 --replace --file /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-tEZIdU/facts.json
+Persisted before: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+exit: 0
+stdout: "+qa.replacement, -other, -qa.edit, -qa.unrelated\n"
+stderr: ""
+HTTP requests: ["GET /api/quest-identities/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59","PUT /api/quests/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59/facts"]
+Persisted after: {"qa.replacement":4}
+
+$ /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/cli/src/main.ts facts 1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59 --replace --file /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-srv-tEZIdU/facts.json --set qa.replacement=5
+Persisted before: {"other":"preserved","qa.edit":2,"qa.unrelated":{"keep":true}}
+exit: 0
+stdout: "+qa.replacement, -other, -qa.edit, -qa.unrelated\n"
+stderr: ""
+HTTP requests: ["GET /api/quest-identities/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59","PUT /api/quests/1f6fdc41-bbcd-46f4-8148-4c27bb8d5a59/facts"]
+Persisted after: {"qa.replacement":5}
+session exit: 0

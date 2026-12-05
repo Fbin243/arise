@@ -1,0 +1,60 @@
+$ bun test packages/server/src/app/recovery.test.ts --test-name-pattern "facts CLI"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/app/recovery.test.ts:
+ 98 |     ["--replace --file=", ["--replace", "--file="]],
+ 99 |   ] as const)("rejects %s before contacting the daemon", async (_label, flags) => {
+100 |     const s = await questWithFacts();
+101 |     const before = s.engine.store.facts.all(s.id);
+102 |     const { code, stderr, requests } = await runFactsCli(s, [...flags]);
+103 |     expect(s.engine.store.facts.all(s.id)).toEqual(before);
+                                                 ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "other": "preserved",
+-   "qa.edit": 2,
+-   "qa.unrelated": {
+-     "keep": true,
+-   },
++   "qa.edit": 3,
+  }
+
+- Expected  - 5
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/server/src/app/recovery.test.ts:103:44)
+(fail) facts CLI > rejects --replace --set qa.edit=3 before contacting the daemon [339.00ms]
+ 99 |   ] as const)("rejects %s before contacting the daemon", async (_label, flags) => {
+100 |     const s = await questWithFacts();
+101 |     const before = s.engine.store.facts.all(s.id);
+102 |     const { code, stderr, requests } = await runFactsCli(s, [...flags]);
+103 |     expect(s.engine.store.facts.all(s.id)).toEqual(before);
+104 |     expect(code).not.toBe(0);
+                           ^
+error: expect(received).not.toBe(expected)
+
+Expected: not 0
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/server/src/app/recovery.test.ts:104:22)
+(fail) facts CLI > rejects --replace before contacting the daemon [238.72ms]
+ 99 |   ] as const)("rejects %s before contacting the daemon", async (_label, flags) => {
+100 |     const s = await questWithFacts();
+101 |     const before = s.engine.store.facts.all(s.id);
+102 |     const { code, stderr, requests } = await runFactsCli(s, [...flags]);
+103 |     expect(s.engine.store.facts.all(s.id)).toEqual(before);
+104 |     expect(code).not.toBe(0);
+                           ^
+error: expect(received).not.toBe(expected)
+
+Expected: not 0
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_facts-replace-needs-file-20dc0bac/packages/server/src/app/recovery.test.ts:104:22)
+(fail) facts CLI > rejects --replace --file= before contacting the daemon [214.15ms]
+
+ 1 pass
+ 13 filtered out
+ 3 fail
+ 11 expect() calls
+Ran 4 tests across 1 file. [1.52s]
+exit: 1

@@ -1,0 +1,15 @@
+$ bun test --coverage --coverage-reporter=lcov --coverage-dir .arise-evidence/.coverage packages/cli/src/recovery-commands.test.ts packages/server/src/app/recovery.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 24 pass
+ 0 fail
+ 89 expect() calls
+Ran 24 tests across 2 files. [3.05s]
+test exit: 0
+$ awk '/^SF:/{selected = $0 ~ /packages\/cli\/src\/recovery-commands\.ts$/} selected && /^DA:(82|83|84|92),/{print; count++; split($0, fields, ","); if (fields[2] > 0) hit++} END {printf "Covered changed lines: %d/%d\n", hit, count; exit !(count == 4 && hit == 4)}' .arise-evidence/.coverage/lcov.info
+DA:82,2
+DA:83,2
+DA:84,2
+DA:92,1
+Covered changed lines: 4/4
+coverage assertion exit: 0
