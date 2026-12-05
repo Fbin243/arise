@@ -1,0 +1,8 @@
+$ bun test --isolate --timeout 60000 --coverage --coverage-reporter=lcov --coverage-dir .arise-evidence/coverage-subprocess ./packages/server/src/upgrade/backup.test.ts ./tests/agent-binary.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 22 pass
+ 0 fail
+ 224 expect() calls
+Ran 22 tests across 2 files. [27.69s]
+exit: 0
