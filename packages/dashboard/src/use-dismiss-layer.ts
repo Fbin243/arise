@@ -4,6 +4,7 @@ import { registerDismissLayer } from "./dismissal";
 interface Options {
   trigger?: RefObject<HTMLElement | null>;
   preserveNavigation?: boolean;
+  onTab?: (event: KeyboardEvent, element: HTMLElement) => void;
 }
 
 export function useDismissLayer(
@@ -17,6 +18,6 @@ export function useDismissLayer(
   useEffect(() => {
     if (!open) return;
     return registerDismissLayer({ element: () => element.current, trigger: () => options?.trigger?.current ?? null,
-      close: () => close.current(), preserveNavigation: options?.preserveNavigation ?? false });
-  }, [open, element, options?.trigger, options?.preserveNavigation]);
+      close: () => close.current(), preserveNavigation: options?.preserveNavigation ?? false, onTab: options?.onTab });
+  }, [open, element, options?.trigger, options?.preserveNavigation, options?.onTab]);
 }

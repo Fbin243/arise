@@ -25,12 +25,22 @@ function stateOf(known: boolean, stopped: boolean): string {
   return stopped ? "Halted" : "Online";
 }
 
+function tabWithinDoctor(event: KeyboardEvent, panel: HTMLElement): void {
+  const controls = [...panel.querySelectorAll<HTMLElement>("button:not([disabled]), [data-scroll-focus]")]
+    .filter((control) => control.tagName === "BUTTON" || control.scrollHeight > control.clientHeight);
+  const current = controls.findIndex((control) => control === panel.ownerDocument.activeElement);
+  const next = event.shiftKey ? current - 1 : current + 1;
+  const target = next < 0 ? controls.at(-1) : controls[next] ?? controls[0];
+  event.preventDefault();
+  target?.focus();
+}
+
 export function HealthIndicator({ stopped, known }: { stopped: boolean; known: boolean }) {
   const [open, setOpen] = useState(false);
   const presence = usePresence(open);
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLElement>(null);
-  useDismissLayer(open, popup, () => setOpen(false), { trigger, preserveNavigation: true });
+  useDismissLayer(open, popup, () => setOpen(false), { trigger, preserveNavigation: true, onTab: tabWithinDoctor });
   useEffect(() => {
     if (open) popup.current?.focus({ preventScroll: true });
   }, [open]);
@@ -72,7 +82,7 @@ export function HealthIndicator({ stopped, known }: { stopped: boolean; known: b
                 trigger.current?.focus({ preventScroll: true });
               }}>Close</button>
           </div>
-          {doctor.error && <MessageDetails message={doctor.error.message} />}
+          {doctor.error && <MessageDetails message={doctor.error.message} managedScrollFocus />}
           <Reveal loading={doctor.isPending} fallback={<p role="status" className="text-xs text-muted">Checking system health…</p>}>
           {doctor.data && <DoctorChecks doctor={doctor.data} />}
           {doctor.data && <p className="mt-2 font-mono text-2xs text-dim">checked {formatTime(doctor.data.at)}</p>}
