@@ -50,6 +50,32 @@ test("submits escaped submit as request text after pipeline flags", async () => 
   }
 });
 
+test("forwards a standalone planning flag and still validates structured execution mode", async () => {
+  const exitCode = process.exitCode;
+  const log = spyOn(console, "log").mockImplementation(() => undefined);
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
+  const start = spyOn(AriseApi.prototype, "start").mockResolvedValue({
+    id: "fixture-quest",
+    pipeline: "demo",
+    route: { by: "static", rule: "demo" },
+  });
+  try {
+    await runCli(["quest", "hello", "--repo", "fixture-repo", "--grill"]);
+    expect(start).toHaveBeenCalledWith("fixture-repo", "hello", { facts: { "plan.mode": "grill" } });
+    expect(log).toHaveBeenCalledWith("quest fixture-quest accepted");
+
+    await runCli(["quest", "hello", "--repo", "fixture-repo", "--direct", "--mode", "invalid"]);
+    expect(error).toHaveBeenCalledWith("Invalid mode");
+    expect(process.exitCode).toBe(1);
+    expect(start).toHaveBeenCalledTimes(1);
+  } finally {
+    process.exitCode = exitCode ?? 0;
+    start.mockRestore();
+    error.mockRestore();
+    log.mockRestore();
+  }
+});
+
 test("dispatches stop only when a quest ID or --all is supplied", async () => {
   const exitCode = process.exitCode;
   const log = spyOn(console, "log").mockImplementation(() => undefined);

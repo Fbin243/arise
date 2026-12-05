@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ScriptRunArgs } from "@arise/sdk/ports";
 import { setup } from "./test-support.js";
 
@@ -12,6 +13,40 @@ function config(routes: string, extra = ""): Record<string, string> {
 
 function names(s: ReturnType<typeof setup>): string[] {
   return s.engine.store.events.bus(["request.received", "quest.routed", "request.rejected"], 0).map((e) => e.name);
+}
+
+async function runQuestCli(s: ReturnType<typeof setup>, flags: readonly string[]): Promise<string> {
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: s.rawApp.fetch });
+  try {
+    const cli = fileURLToPath(new URL("../../../cli/src/main.ts", import.meta.url));
+    const child = Bun.spawn({
+      cmd: [process.execPath, cli, "quest", "hello", ...flags],
+      cwd: s.dir,
+      env: {
+        HOME: s.dir,
+        ARISE_HOME: s.home,
+        ARISE_API_URL: server.url.origin,
+        ARISE_API_TOKEN: "test-api-token",
+        ARISE_TUNNEL: "none",
+      },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 5_000,
+    });
+    const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
+    return stdout.trim();
+  } finally {
+    await server.stop(true);
+  }
+}
+
+async function questFacts(s: ReturnType<typeof setup>, id: string): Promise<unknown> {
+  const response = await s.app.request(`/api/quests/${id}`);
+  expect(response.status).toBe(200);
+  const detail = (await response.json()) as { facts: unknown };
+  return detail.facts;
 }
 
 describe("request ingress", () => {
@@ -194,6 +229,51 @@ describe("request ingress over http", () => {
       body: JSON.stringify({ prompt: "x", pipeline: "chat" }),
     });
     expect(legacy.status).toBe(404);
+  });
+});
+
+describe("quest CLI planning flags", () => {
+  it("preserves --direct with --mode interactive", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const { id } = JSON.parse(await runQuestCli(s, ["--direct", "--mode", "interactive"])) as { id: string };
+    expect(await questFacts(s, id)).toMatchObject({ "plan.mode": "direct" });
+  });
+
+  it("preserves --grill with --key and replays the original quest", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const flags = ["--grill", "--key", "planning-replay"];
+    const first = JSON.parse(await runQuestCli(s, flags)) as { id: string };
+    expect(JSON.parse(await runQuestCli(s, flags))).toMatchObject({ id: first.id });
+    expect(s.engine.store.quests.all()).toHaveLength(1);
+    expect(await questFacts(s, first.id)).toMatchObject({ "plan.mode": "grill" });
+  }, 15_000);
+
+  it.each([
+    ["--direct", ["--direct"], "direct"],
+    ["--grill", ["--grill"], "grill"],
+  ] as const)("preserves standalone %s", async (_label, flags, mode) => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const output = await runQuestCli(s, flags);
+    const id = /^quest (\S+) accepted$/.exec(output)?.[1];
+    if (id === undefined) throw new Error(`Unexpected quest output: ${output}`);
+    expect(await questFacts(s, id)).toMatchObject({ "plan.mode": mode });
+  });
+
+  it.each([
+    [
+      "an explicit flag",
+      { flags: ["--direct", "--mode", "autonomous"], inputMode: "grill", planMode: "direct", executionMode: "autonomous" },
+    ],
+    ["both flags", { flags: ["--grill", "--direct"], inputMode: "direct", planMode: "grill", executionMode: "interactive" }],
+    ["no planning flags", { flags: [], inputMode: "grill", planMode: "grill", executionMode: "interactive" }],
+  ] as const)("preserves unrelated facts with %s", async (_label, { flags, inputMode, planMode, executionMode }) => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const file = join(s.dir, "facts.json");
+    writeFileSync(file, JSON.stringify({ "plan.mode": inputMode, "qa.context": { keep: true } }));
+    const { id } = JSON.parse(await runQuestCli(s, ["--facts", file, ...flags])) as { id: string };
+    expect(await questFacts(s, id)).toMatchObject({ "plan.mode": planMode, "qa.context": { keep: true } });
+    const [request] = s.engine.store.events.bus(["request.received"], 0);
+    expect(request?.payload).toMatchObject({ mode: executionMode });
   });
 });
 
