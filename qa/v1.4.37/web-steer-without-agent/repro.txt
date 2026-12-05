@@ -1,0 +1,10 @@
+Arise v1.4.37, macOS arm64 QA lab; seeded script-only pipeline with approval and no agent.
+Dashboard: open /#/quests/1ae07fff-a204-4b87-b8a7-9392692b7fdd.
+The steps are report (script), review (approval, waiting), done (facts.set, pending).
+Under Logs, type a synthetic message in “Steer the agent” and click Send.
+Trial 1: POST /api/quests/1ae07fff-a204-4b87-b8a7-9392692b7fdd/message => HTTP 200 {"ok":true}; draft cleared; approval still waiting; no visible feedback.
+Trial 2: same request, HTTP 200 {"ok":true}; draft cleared; approval still waiting; no visible feedback.
+$ bin/lab-api POST /api/quests/1ae07fff-a204-4b87-b8a7-9392692b7fdd/message -d '{"text":"QA synthetic"}' -w '\nHTTP %{http_code}\n'
+{"ok":true}
+HTTP 200
+Exit 0. In this case the built-in approval cannot act on the message. The server can emit a fallback event; that does not deliver the text to an agent in this pipeline.
