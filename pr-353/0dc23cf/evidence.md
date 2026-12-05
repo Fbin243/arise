@@ -1,0 +1,4 @@
+- `bun test` (HTTP regression, before fix): reproduced HTTP 200 and an unintended switch; `before-http.txt`.
+- `bun test` (daemon HTTP and planner): 85 passed, including the running-step HTTP 409 and clean-idle HTTP 200; `after-http-planner.txt`.
+- `bun test` (CLI subprocess): 46 passed, including exit 1, the running-step warning, and the `--yes` hint; `after-cli.txt`.
+- `bun run check:fast` and `bun run forbidden-paths` passed (263 smoke tests); `check-fast.txt`, `forbidden-paths.txt`.
