@@ -1,0 +1,3 @@
+- `bun test packages/server/src/app/watch.test.ts` — before: 15 passed, both invalid TTL cases returned 200 instead of 400; after: all 17 passed. Logs: `watch-resume-before.txt`, `watch-resume-after.txt`.
+- `bun run check:fast` — passed, including 263 smoke tests. Log: `check-fast.txt`.
+- `bun run forbidden-paths` — passed. Log: `forbidden-paths.txt`.

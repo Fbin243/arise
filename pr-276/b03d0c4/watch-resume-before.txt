@@ -1,0 +1,39 @@
+$ bun test packages/server/src/app/watch.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/app/watch.test.ts:
+128 |   it.each([-1, 0])("rejects a resume TTL of %i without changing the expired watch", async (ttlMin) => {
+129 |     const s = harness(() => "");
+130 |     const before = await expiredWatch(s);
+131 |     const resumed = await s.api("POST", `/watches/${before.id}/resume`, { ttlMin });
+132 |     const stored = s.engine.automation.watches.records.must(before.id);
+133 |     expect(resumed.status).toBe(400);
+                                 ^
+error: expect(received).toBe(expected)
+
+Expected: 400
+Received: 200
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_watch-resume-ttl-fix-6aaa8a24/packages/server/src/app/watch.test.ts:133:28)
+(fail) watch API > rejects a resume TTL of -1 without changing the expired watch [21.15ms]
+128 |   it.each([-1, 0])("rejects a resume TTL of %i without changing the expired watch", async (ttlMin) => {
+129 |     const s = harness(() => "");
+130 |     const before = await expiredWatch(s);
+131 |     const resumed = await s.api("POST", `/watches/${before.id}/resume`, { ttlMin });
+132 |     const stored = s.engine.automation.watches.records.must(before.id);
+133 |     expect(resumed.status).toBe(400);
+                                 ^
+error: expect(received).toBe(expected)
+
+Expected: 400
+Received: 200
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_watch-resume-ttl-fix-6aaa8a24/packages/server/src/app/watch.test.ts:133:28)
+(fail) watch API > rejects a resume TTL of 0 without changing the expired watch [23.59ms]
+
+ 15 pass
+ 2 fail
+ 76 expect() calls
+Ran 17 tests across 1 file. [650.00ms]
+
+Exit code: 1
