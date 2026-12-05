@@ -1,0 +1,24 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/stop
+{"ok":true}
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/resume
+{"ok":true}
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/health/doctor
+{"status":"warn","at":1796464930234,"checks":[{"id":"daemon","label":"Daemon","status":"ok","detail":"up 0 min"},{"id":"database","label":"Database","status":"ok","detail":"integrity ok"},{"id":"disk","label":"Disk","status":"ok","detail":"114.6 GB free"},{"id":"runtime","label":"Agent runtime","status":"ok","detail":"reachable"},{"id":"stuck","label":"Stuck quests","status":"ok","detail":"none"},{"id":"waiting","label":"Quests waiting for you","status":"ok","detail":"none"},{"id":"watchers","label":"Watchers","status":"ok","detail":"all healthy"},{"id":"registry","label":"Registries","status":"warn","detail":"6 problems:\nagent router needs a model: set model in config.yaml\nagent ci-fixer needs a model: set model in config.yaml\nagent implementer needs a model: set model in config.yaml\nagent planner needs a model: set model in config.yaml\nagent researcher needs a model: set model in config.yaml\nagent reviewer needs a model: set model in config.yaml"},{"id":"stop","label":"Global stop","status":"ok","detail":"not engaged"}]}
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[one-time login URL redacted]
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+Exit code: 0
+
+Doctor-first reconnect, Chrome isolated previews at 1440×900 and 1024×700:
+Used the preview's /api/health/doctor response as the fixture. Forced /api/status to return 503, took Chromium offline, reconnected, and held the status response until the fresh Doctor report was rendered. Held any second Doctor request indefinitely.
+Before releasing status, both revisions: {"header":"System Unavailable","fresh":true,"requests":1}
+990defb9 after releasing status: {"online":true,"header":"System Online","stale":true,"requests":2}
+8b3a0765 after releasing status: {"online":true,"header":"System Online · Checks needing attention: 1","stale":false,"requests":1}
