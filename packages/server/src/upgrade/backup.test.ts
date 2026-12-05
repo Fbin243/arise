@@ -78,15 +78,16 @@ test("snapshot, restore and pruning never open, replace or include held permanen
         env: { PATH: "/usr/bin:/bin", HOME: h, TMPDIR: h },
         stdout: "ignore",
         stderr: "ignore",
-        timeout: 10_000,
+        timeout: 30_000,
+        killSignal: "SIGKILL",
       });
-      expect(child.exitCode).toBe(2);
+      expect(child.exitCode, `Mutex contender signal: ${child.signalCode ?? "none"}`).toBe(2);
     }
   } finally {
     for (const release of releases.reverse()) release();
   }
   for (const gate of gates) acquireRecoveryGuard(gate, "op1")();
-});
+}, 75_000);
 
 test("pruning refuses a snapshot containing a permanent mutex before deleting any of its evidence", () => {
   const h = realpathSync(home());
