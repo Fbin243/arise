@@ -1,0 +1,4 @@
+- `bun test` (Cron, registry DOM, router): 35 passed; the new Cron test failed on `origin/main` because no anchor rendered. `cron-before.txt`, `cron-after.txt`.
+- `bun run check:fast`: 263 passed. `bun run build` and `bun run forbidden-paths` passed. `check-fast.txt`, `build.txt`, `forbidden-paths.txt`.
+- `arise-branch-preview.py api` + Chrome: two same-title watches; each linked to its own quest in the same tab. `preview-before.txt`, `preview-after.txt`.
+- Chrome at 1440×900 and 390×844: `before-{1440x900,390x844}-cron-watch-bindings.png`, `after-{1440x900,390x844}-cron-watch-bindings.png`, `after-1440x900-cron-watch-focus.png`, `after-{1440x900,390x844}-cron-linked-quest.png`.
