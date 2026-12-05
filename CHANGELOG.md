@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.37] - 2026-12-05
+
+### Changed
+
+- #210 [CLI] Quest request options silently drop planning flags (#278)
+- fix(server): recover verified stale startup guards (#288)
+- fix(cli): validate registry get scope (#287)
+- #211 [CLI] Quest treats prompts after -- as subcommands (#279)
+
 ## [1.4.33] - 2026-12-05
 
 ### Changed
