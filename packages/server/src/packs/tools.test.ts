@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { makeFakePorts } from "@arise/core";
 import { stringify } from "yaml";
@@ -25,25 +26,46 @@ function service() {
   return { f, engine };
 }
 
+const supportTriageScenarios = ["high-priority.yaml", "routine-ticket.yaml"] as const;
+
 describe("the sample packs pass their own scenarios", () => {
-  test.each(["data-report", "research", "support-triage"])(
+  test.each(["data-report", "research"])(
     "%s validates and tests clean",
     async (name) => {
-      const { engine } = service();
-      const path = join(ROOT, name);
-      const validation = validatePackPath(engine, { path });
-      expect(validation.problems).toEqual([]);
-      const report = await runPackTests(engine, { path }, scenarioApi);
-      expect(report.problems).toEqual([]);
-      expect(report.results.flatMap((r) => r.failures)).toEqual([]);
-      expect(report.results.length).toBeGreaterThan(0);
-      if (name === "support-triage") {
-        expect(report.results.map((result) => [result.name, result.ok])).toEqual([
-          ["high-priority.yaml", true],
-          ["routine-ticket.yaml", true],
-        ]);
+      const { f, engine } = service();
+      try {
+        const path = join(ROOT, name);
+        expect(validatePackPath(engine, { path }).problems).toEqual([]);
+        const report = await runPackTests(engine, { path }, scenarioApi);
+        expect(report.problems).toEqual([]);
+        expect(report.results.flatMap((r) => r.failures)).toEqual([]);
+        expect(report.results.length).toBeGreaterThan(0);
+      } finally {
+        engine.close();
+        rmSync(f.root, { recursive: true, force: true });
       }
-      engine.close();
+    },
+    60_000,
+  );
+
+  test.each(supportTriageScenarios)(
+    "support-triage validates and passes %s",
+    async (name) => {
+      const { f, engine } = service();
+      try {
+        const source = join(ROOT, "support-triage");
+        const path = join(f.root, "support-triage");
+        const excluded = new Set(
+          supportTriageScenarios.filter((scenario) => scenario !== name).map((scenario) => join(source, "tests", scenario)),
+        );
+        cpSync(source, path, { recursive: true, filter: (file) => !excluded.has(file) });
+        expect(validatePackPath(engine, { path }).problems).toEqual([]);
+        const report = await runPackTests(engine, { path }, scenarioApi);
+        expect(report).toMatchObject({ ok: true, problems: [], results: [{ name, ok: true, failures: [] }] });
+      } finally {
+        engine.close();
+        rmSync(f.root, { recursive: true, force: true });
+      }
     },
     60_000,
   );

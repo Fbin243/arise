@@ -49,6 +49,7 @@ test("an injected file resolver accepts qualified ids and preserves the definiti
   const fake = makeFakePorts();
   const seen: string[] = [];
   const calls: string[][] = [];
+  let timedOut = false;
   const engine = new QuestExecutor({
     store,
     life,
@@ -58,6 +59,7 @@ test("an injected file resolver accepts qualified ids and preserves the definiti
       script: {
         async run(args) {
           seen.push(args.path);
+          if (timedOut) return { exitCode: null, stdout: "", stderr: "private script output", timedOut: true, truncated: false };
           return { exitCode: 0, stdout: '{"decision":"allow"}', stderr: "", timedOut: false, truncated: false };
         },
       },
@@ -76,6 +78,9 @@ test("an injected file resolver accepts qualified ids and preserves the definiti
     expect(await applyGuardrails({ d, questId, stepId: "a", point: "beforeStep", input })).toEqual({ input, retry: undefined });
     expect(calls).toEqual([[questId, "owner/name:ok"]]);
     expect(seen).toEqual([join(root, "scripts/ok.py")]);
+    timedOut = true;
+    const failure = "guardrail owner/name:ok: timed out after 300s";
+    await expect(applyGuardrails({ d, questId, stepId: "a", point: "beforeStep", input })).rejects.toEqual(new ConfigError(failure));
     d.config = parseConfig("guardrails: [owner/name:missing]\n");
     await expect(applyGuardrails({ d, questId, stepId: "a", point: "beforeStep", input })).rejects.toThrow(
       "unknown guardrail owner/name:missing",

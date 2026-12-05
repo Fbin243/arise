@@ -73,6 +73,9 @@ async function decisionOf(a: GuardrailRun, id: string, active: { path: string; d
     },
     { point: a.point, input, quest: { id: questId }, step: { id: a.stepId } },
   );
+  if (result.kind === "failed" && result.timedOut === true) {
+    throw new ConfigError(`guardrail ${id}: timed out after ${active.def.timeoutSec}s`);
+  }
   if (result.kind !== "json") throw new ConfigError(`guardrail ${id}: expected a decision object`);
   return GuardrailDecisionSchema.parse(result.value);
 }
