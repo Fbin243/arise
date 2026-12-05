@@ -235,6 +235,40 @@ describe("cron service", () => {
     expect(h.svc.nextRunAt(job())).toBe(T0 + 3_600_000);
   });
 
+  it("ignores a stale scheduled fire when the job no longer has a schedule", async () => {
+    const scheduled = job({ scheduleText: "in 10s" });
+    const manual = job({ scheduleText: undefined });
+    const h = harness([manual]);
+    expect(h.svc.arm(scheduled)).toBe(T0 + 10_000);
+    const fired = h.svc.fire(manual, T0 + 10_001);
+    await h.svc.idle();
+    expect(fired).toBeUndefined();
+    expect(h.svc.runs("j")).toEqual([]);
+    expect(h.ran).toEqual([]);
+  });
+
+  it("re-arms the same schedule after removal and preserves state and runs", async () => {
+    const scheduled = job({ scheduleText: "in 10s" });
+    const manual = job({ scheduleText: undefined });
+    const h = harness([manual]);
+    expect(h.svc.arm(scheduled)).toBe(T0 + 10_000);
+    const previous = await h.svc.trigger(scheduled, "manual").done;
+    h.svc.setScriptState("j", { cursor: "saved" });
+    const running = h.svc.fire(scheduled, T0 + 10_000);
+    if (running === undefined) throw new Error("expected the scheduled run to start");
+    expect(h.store.cron.state("j")?.done).toBe(1);
+
+    expect(h.svc.arm(manual, T0 + 11_000)).toBeNull();
+    expect(h.store.cron.state("j")).toMatchObject({ schedule: null, next_run_at: null, last_run_at: T0, done: 0 });
+    expect(h.svc.scriptState("j")).toEqual({ cursor: "saved" });
+    expect(h.svc.runs("j")).toEqual([expect.objectContaining({ id: running.runId, trigger: "scheduled", status: "running" }), previous]);
+    expect(await running.done).toMatchObject({ status: "success" });
+    expect(h.svc.arm(scheduled, T0 + 12_000)).toBe(T0 + 22_000);
+    expect(h.svc.nextRunAt(scheduled)).toBe(T0 + 22_000);
+    expect(h.store.cron.state("j")?.last_run_at).toBe(T0);
+    expect(h.svc.scriptState("j")).toEqual({ cursor: "saved" });
+  });
+
   it("start arms the next run without firing", () => {
     const h = harness([job()]);
     h.svc.start();

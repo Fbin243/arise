@@ -5,13 +5,18 @@ import type { QuestService } from "./quest-service.js";
 import { findWatcher } from "./watch-defs.js";
 import { createWatchExecutor } from "./watch-exec.js";
 
+function cronDedupeKey(job: JobSpec): string {
+  return `cron:${job.key}`;
+}
+
 export function cronOptions(engine: QuestService): CronOptions {
   return {
     list: () => cronJobs(engine.config),
     dispatch: createCronDispatch(engine),
-    scheduleNext: (job: JobSpec, runAt: number) => {
-      engine.worker.enqueue({ kind: JOB_CRON, payload: { key: job.key }, runAt, dedupeKey: `cron:${job.key}` });
+    scheduleNext: (job, runAt) => {
+      engine.worker.enqueue({ kind: JOB_CRON, payload: { key: job.key }, runAt, dedupeKey: cronDedupeKey(job) });
     },
+    cancelNext: (job) => engine.store.jobs.removeByDedupe(cronDedupeKey(job)),
   };
 }
 
