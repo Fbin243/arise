@@ -53,6 +53,8 @@ export function setup(
     telemetry?: Telemetry;
     onRegistriesReload?: ServiceOptions["onRegistriesReload"];
     staticHandler?: HttpDeps["staticHandler"];
+    evidenceFetch?: HttpDeps["evidenceFetch"];
+    log?: HttpDeps["log"];
   } = {},
 ) {
   const { telemetry, onRegistriesReload, staticHandler } = hooks;
@@ -94,6 +96,8 @@ export function setup(
     allowedOrigins: defaultOrigins(7777),
     stopFile: join(dir, "STOP"),
     staticHandler,
+    evidenceFetch: hooks.evidenceFetch,
+    log: hooks.log,
     ...(transcript === undefined ? {} : { transcript }),
   });
   const app = new Hono()

@@ -268,7 +268,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
         <div className="border border-line bg-bg px-4 py-3">
-          <Markdown text={data.prompt} />
+          <Markdown text={data.prompt} imageQuestId={data.id} />
         </div>
       </Collapsible>
       <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} />

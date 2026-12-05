@@ -30,6 +30,7 @@ import { opsRoutes } from "./routes-ops.js";
 import { packRoutes } from "./routes-packs.js";
 import { questViewRoutes } from "./routes-quest-views.js";
 import { questRoutes } from "./routes-quests.js";
+import { questEvidenceRoutes } from "./routes-quest-evidence.js";
 import { recoveryRoutes } from "./routes-recovery.js";
 import { registryRoutes } from "./routes-registry.js";
 import { guardrailRoutes } from "./routes-guardrails.js";
@@ -62,6 +63,7 @@ export interface HttpDeps {
   upgrade?: UpgradeService | undefined;
   upgradeCoordinator?: UpgradeCoordinator | undefined;
   upgradeControl?: UpgradeBootControl | undefined;
+  evidenceFetch?: Parameters<typeof questEvidenceRoutes>[1];
 }
 
 const unavailable = () => Promise.reject(new Error("not available in pack tests"));
@@ -154,6 +156,7 @@ export function createApi(d: HttpDeps) {
       }),
     )
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
+    .route("/", questEvidenceRoutes(d.engine, d.evidenceFetch))
     .route("/", questPageRoutes(d.engine))
     .route(
       "/",

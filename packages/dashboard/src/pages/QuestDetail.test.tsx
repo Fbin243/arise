@@ -47,6 +47,31 @@ const planApproval: QuestDetail = {
   plan: { state: "approval", text: "Review the **backup procedure**.", pendingQuestions: null, questions: [], questionRounds: 0, revisionRounds: 1 },
 };
 
+test("quest evidence failures survive refreshes and reset when the image source changes", async () => {
+  const source = "https://github.com/demo/evidence/blob/arise-evidence/proof.png?raw=true";
+  const data = { ...quest, prompt: `![Evidence](${source})\n\n![Unsafe](data:image/png;base64,AAAA)` };
+  const view = await decisionView(data, () => Promise.resolve(Response.json({})));
+  try {
+    const image = () => view.host.querySelector('img[alt="Evidence"]');
+    expect(image()?.getAttribute("src")).toBe(source);
+    await act(async () => image()?.dispatchEvent(new Event("error")));
+    expect(image()?.getAttribute("src")).toBe(`/api/quests/q/evidence-image?${new URLSearchParams({ source })}`);
+    await act(async () => image()?.dispatchEvent(new Event("error")));
+    await view.update({ ...data, updatedAt: 10 });
+    expect(image()).toBeNull();
+    const statuses = [...view.host.querySelectorAll('[role="status"]')];
+    expect(statuses.find((node) => node.textContent?.includes("Image unavailable: Evidence"))?.querySelector("a")?.href).toBe(source);
+    expect(statuses.find((node) => node.textContent?.includes("Image unavailable: Unsafe"))?.querySelector("a")).toBeNull();
+    await view.update({ ...data, prompt: "![Evidence](/public.png)" });
+    expect(image()?.getAttribute("src")).toBe("/public.png");
+    await act(async () => image()?.dispatchEvent(new Event("error")));
+    expect(image()).toBeNull();
+    expect(view.host.querySelector('a[href="http://quest.test/public.png"]')?.textContent).toBe("Open original image");
+  } finally {
+    await view.close();
+  }
+});
+
 for (const [label, path, body] of [
   ["Approve", "/api/quests/q/decide", { choice: "approve" }],
   ["Reject", "/api/quests/q/stop", { reason: "rejected by human" }],
