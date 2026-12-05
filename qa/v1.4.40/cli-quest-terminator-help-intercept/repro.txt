@@ -1,0 +1,60 @@
+Arise v1.4.40; run from lab root. Terminal color sequences stripped.
+$ bin/arise-lab quest --pipeline lab-ok --json -- --help
+exit=0
+stdout: (empty)
+stderr: (empty)
+$ bin/arise-lab quest --pipeline lab-ok --json -- --help
+exit=0
+stdout: (empty)
+stderr: (empty)
+$ bin/arise-lab quest --pipeline lab-ok -- -h
+exit=0
+stdout: Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits
+stderr: (empty)
+$ bin/arise-lab quest --pipeline lab-ok -- -h
+exit=0
+stdout: Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits
+stderr: (empty)
+$ bin/arise-lab quest --pipeline lab-ok --json -- --qa-literal
+exit=0
+stdout: {"data":{"id":"b196bf5f-d517-4219-b1cc-1e3f1a8fac54","pipeline":"lab-ok","route":{"by":"explicit","rule":"lab-ok"}}}
+stderr: (empty)
+$ bin/lab-api GET /api/quests/b196bf5f-d517-4219-b1cc-1e3f1a8fac54  # prompted fields only
+exit=0
+{"pipeline": "lab-ok", "prompt": "--qa-literal", "status": "done"}
