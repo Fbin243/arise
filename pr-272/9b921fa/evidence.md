@@ -1,0 +1,4 @@
+- `bun test` (NewQuest and QuestsPage): the new regression failed on the original composer; 5 passed after the fix. See `before-composer-regression.txt` and `local-checks.txt`.
+- `bun run check:fast`: 263 passed; `bun run forbidden-paths`: passed. See `local-checks.txt`.
+- Chrome at 1440×900, 1024×700, and 390×844: blank submission now shows the error directly below the focused field. See `before-*-empty-submit.png`, `after-*-empty-submit.png`, and `chrome-quest-composer.txt`.
+- Chrome + isolated preview API: whitespace Enter sends no POST; Unicode Enter returns 201 and confirms success on a filtered board. See `before-390x844-filtered-submission.png`, `after-390x844-filtered-submission.png`, and `before-preview-api.txt` / `after-preview-api.txt`.

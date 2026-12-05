@@ -1,0 +1,20 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT '/api/pipelines/composer-fixture?scope=user' '{"raw": "description: Quest composer fixture\nsteps:\n  - id: marker\n    uses: wait\n    with:\n      triggers:\n        - when: custom.reviewed\n          then: { uses: wait.resolve, with: { outcome: success } }\n"}'
+{"ok":true,"id":"composer-fixture","scope":"user","paths":["/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/a6b5a9494d/home/pipelines/composer-fixture.yaml"],"reloadProblems":["base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml"],"entry":{"id":"composer-fixture","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/a6b5a9494d/home/pipelines/composer-fixture.yaml","value":{"id":"composer-fixture","description":"Quest composer fixture","guardrails":[],"deliver":[],"steps":[{"id":"marker","uses":"wait","with":{"triggers":[{"when":"custom.reviewed","then":{"uses":"wait.resolve","with":{"outcome":"success"}}}]},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/a6b5a9494d/home/pipelines/composer-fixture.yaml":"description: Quest composer fixture\nsteps:\n  - id: marker\n    uses: wait\n    with:\n      triggers:\n        - when: custom.reviewed\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\nid: composer-fixture\n"},"doc":{"description":"Quest composer fixture","steps":[{"id":"marker","uses":"wait","with":{"triggers":[{"when":"custom.reviewed","then":{"uses":"wait.resolve","with":{"outcome":"success"}}}]}}],"id":"composer-fixture"}}}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "Fixture to enable board search", "source": "http", "pipeline": "composer-fixture"}'
+{"id":"f5824f3f-0ef9-47fb-9b62-a871b5304a83","pipeline":"composer-fixture","route":{"by":"explicit","rule":"composer-fixture"}}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests
+[{"id":"e4285e2e-0371-44ce-ae15-1ac53c80f707","repoId":null,"title":"Réparer la quête — 東京 🧭","branch":null,"worktree":null,"slug":null,"stage":"marker","activity":"idle","status":"waiting","lane":"waiting","needsHumanReason":null,"pause":null,"progress":[{"id":"marker","status":"wait"}],"fixLoops":0,"costUsd":0,"facts":{"route":{"by":"explicit","rule":"composer-fixture","request":"36158284-a364-4447-9199-dba56a61c572"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796449863143,"startedAt":1796449863157,"updatedAt":1796449863160},{"id":"f5824f3f-0ef9-47fb-9b62-a871b5304a83","repoId":null,"title":"Fixture to enable board search","branch":null,"worktree":null,"slug":null,"stage":"marker","activity":"idle","status":"waiting","lane":"waiting","needsHumanReason":null,"pause":null,"progress":[{"id":"marker","status":"wait"}],"fixLoops":0,"costUsd":0,"facts":{"route":{"by":"explicit","rule":"composer-fixture","request":"60638af0-62b1-429a-a879-08541651452e"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796449786594,"startedAt":1796449786599,"updatedAt":1796449786601}]
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+
+Exit code: 0
+

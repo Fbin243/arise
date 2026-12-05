@@ -1,0 +1,26 @@
+$ bun test packages/dashboard/src/pages/NewQuest.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/NewQuest.test.tsx:
+78 | test("blank prompts explain what to fix and a corrected prompt submits unchanged", async () => {
+79 |   const view = await render();
+80 |   const text = "  Réparer la quête — 東京 🧭  ";
+81 |   const expectRequired = () => {
+82 |     const message = view.host.querySelector<HTMLElement>('[role="alert"]');
+83 |     expect(message?.textContent).toBe("A quest description is required");
+                                      ^
+error: expect(received).toBe(expected)
+
+Expected: "A quest description is required"
+Received: undefined
+
+      at expectRequired (/Users/lap15223/.arise/worktrees/arise/arise_empty-quest-feedback-b99dd644/packages/dashboard/src/pages/NewQuest.test.tsx:83:34)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_empty-quest-feedback-b99dd644/packages/dashboard/src/pages/NewQuest.test.tsx:95:5)
+(fail) blank prompts explain what to fix and a corrected prompt submits unchanged [56.61ms]
+
+ 3 pass
+ 1 fail
+ 17 expect() calls
+Ran 4 tests across 1 file. [1068.00ms]
+
+Exit code: 1
