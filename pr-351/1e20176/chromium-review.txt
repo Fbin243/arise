@@ -1,0 +1,27 @@
+$ bun x playwright test browser/quest-detail.spec.ts browser/quest-events.spec.ts browser/health-checks.spec.ts browser/command-palette.spec.ts --browser=chromium --output=reports/browser
+
+Running 19 tests using 4 workers
+
+  ✓   3 [chromium] › browser/quest-detail.spec.ts:46:1 › a missing quest shows not found without retrying (483ms)
+  ✓   2 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (no-preference) (608ms)
+  ✓   4 [chromium] › browser/health-checks.spec.ts:93:3 › mobile health checks › Quests exposes diagnostics to Tab and Enter and restores focus on Escape (637ms)
+  ✓   5 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (no-preference) (246ms)
+  ✓   7 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (no-preference) (196ms)
+  ✓   1 [chromium] › browser/quest-events.spec.ts:138:3 › awaiting_approval: opening Events keeps overflow inside its tables (1.1s)
+  ✓   6 [chromium] › browser/health-checks.spec.ts:108:3 › mobile health checks › Config opens diagnostics by touch and supports Close and outside dismissal (488ms)
+  ✓   8 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (reduce) (257ms)
+  ✓  10 [chromium] › browser/health-checks.spec.ts:127:1 › desktop uses the same diagnostics and can re-check them (302ms)
+  ✓  11 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (reduce) (227ms)
+  ✓  12 [chromium] › browser/health-checks.spec.ts:145:5 › Doctor keyboard focus at 1440×900 › wraps Tab in both directions and returns focus on Escape (214ms)
+  ✓  13 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (reduce) (206ms)
+  ✓   9 [chromium] › browser/quest-events.spec.ts:138:3 › done: opening Events keeps overflow inside its tables (781ms)
+  ✓  15 [chromium] › browser/command-palette.spec.ts:68:1 › shortcut dismissal and native cancellation restore the previously focused element (229ms)
+  ✓  17 [chromium] › browser/command-palette.spec.ts:87:1 › the launcher can reopen the palette during its exit transition (216ms)
+  ✓  14 [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1440×900 › includes an overflowing diagnostic in the Tab loop and lets End scroll it (607ms)
+  ✓  16 [chromium] › browser/quest-events.spec.ts:173:1 › an open Events history leaves vertical scrolling in the quest workspace (370ms)
+  ✓  18 [chromium] › browser/health-checks.spec.ts:145:5 › Doctor keyboard focus at 1024×700 › wraps Tab in both directions and returns focus on Escape (299ms)
+  ✓  19 [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1024×700 › includes an overflowing diagnostic in the Tab loop and lets End scroll it (563ms)
+
+  19 passed (4.0s)
+
+Exit: 0

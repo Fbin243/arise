@@ -1,0 +1,41 @@
+$ bun x playwright test browser/quest-detail.spec.ts --browser=chromium --output=reports/browser
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › browser/quest-detail.spec.ts:62:1 › a missing quest shows not found without retrying (615ms)
+  ✘  2 [chromium] › browser/quest-detail.spec.ts:91:1 › the quest workspace fills the desktop viewport and stacks below 1100px (378ms)
+
+
+  1) [chromium] › browser/quest-detail.spec.ts:91:1 › the quest workspace fills the desktop viewport and stacks below 1100px 
+
+    Error: 1280×720
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+        "client": 720,
+    -   "scroll": 720,
+    +   "scroll": 858,
+      }
+
+      102 |     await page.setViewportSize({ width, height });
+      103 |     await expect(workspace).toHaveCSS("flex-direction", "row");
+    > 104 |     expect(await documentHeight(page), `${width}×${height}`).toEqual({ scroll: height, client: height });
+          |                                                              ^
+      105 |     await expect(workspace).toBeInViewport({ ratio: 1 });
+      106 |     await expect(page.locator("[data-page-header]")).toBeInViewport({ ratio: 1 });
+      107 |     await expect(page.getByRole("heading", { name: workspaceQuest.title })).toBeInViewport({ ratio: 1 });
+        at /Users/lap15223/.arise/worktrees/arise/arise_fix-quest-page-scroll-79b09634/packages/dashboard/browser/quest-detail.spec.ts:104:62
+
+    Error Context: reports/browser/browser-quest-detail-the-q-3fdab-ort-and-stacks-below-1100px-chromium/error-context.md
+
+    Error Context: reports/browser/browser-quest-detail-the-q-3fdab-ort-and-stacks-below-1100px-chromium/error-context.md
+
+  1 failed
+    [chromium] › browser/quest-detail.spec.ts:91:1 › the quest workspace fills the desktop viewport and stacks below 1100px 
+  1 passed (2.1s)
+
+Exit: 1

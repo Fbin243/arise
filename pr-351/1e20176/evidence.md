@@ -1,0 +1,4 @@
+- Local checks passed: `check-fast.txt`, `forbidden-paths.txt`, `knip.txt`, `dashboard-tests.txt`.
+- `browser-daemon-tests.txt`: built dashboard, real worktree/file, both desktop viewports and separators, 1100/1099px boundary, 900px scroll, and Kanban. `chromium-review.txt`: 19 dashboard Chromium tests passed.
+- `layout-measurements.txt` and `daemon-review.txt`: review rerun on isolated loopback preview. Desktop document heights stayed 900px and 720px while the quest pane scrolled; at 900px the stacked document scrolled 831.5px.
+- Draft [PR #351](https://github.com/Fbin243/arise/pull/351) closes #178 and publishes the measurements and screenshots. Its [full CI run](https://github.com/Fbin243/arise/actions/runs/47552159030) targets `e32b3e6e`.
