@@ -1,0 +1,13 @@
+$ bun test packages/cli/src/json-cli.test.ts packages/cli/src/recovery-commands.test.ts packages/cli/src/script-command.test.ts packages/cli/src/watch-command.test.ts packages/server/src/app/recovery.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/script-command.test.ts:
+silent: nothing would be delivered
+silent: nothing would be delivered
+
+ 78 pass
+ 0 fail
+ 278 expect() calls
+Ran 78 tests across 5 files. [13.59s]
+
+Exit code: 0

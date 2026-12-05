@@ -1,0 +1,112 @@
+$ bun test packages/cli/src/json-cli.test.ts --test-name-pattern 'facts applies repeatable'
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/json-cli.test.ts:
+221 |   const before = calls.length;
+222 |   const result = await run(["facts", factsQuestId, ...flags]);
+223 |   expect({
+224 |     ...result,
+225 |     requests: calls.slice(before).filter((call) => call.method !== "GET"),
+226 |   }).toEqual({
+           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+      {
+-       "body": "{"facts":{"alpha":2,"beta":true},"replace":false}",
++       "body": "{"facts":{"beta":true},"replace":false}",
+        "method": "PUT",
+@@ -11,3 +11,3 @@
+    "stdout": 
+- "+alpha, +beta
++ "+beta
+  "
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/json-cli.test.ts:226:6)
+(fail) facts applies repeatable --set (space-separated) in one edit request [160.29ms]
+221 |   const before = calls.length;
+222 |   const result = await run(["facts", factsQuestId, ...flags]);
+223 |   expect({
+224 |     ...result,
+225 |     requests: calls.slice(before).filter((call) => call.method !== "GET"),
+226 |   }).toEqual({
+           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+      {
+-       "body": "{"facts":{"version":2,"label":"ready"},"replace":false}",
++       "body": "{"facts":{"label":"ready"},"replace":false}",
+        "method": "PUT",
+@@ -11,3 +11,3 @@
+    "stdout": 
+- "version, +label
++ "+label
+  "
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/json-cli.test.ts:226:6)
+(fail) facts applies repeatable --set (equals) in one edit request [34.13ms]
+221 |   const before = calls.length;
+222 |   const result = await run(["facts", factsQuestId, ...flags]);
+223 |   expect({
+224 |     ...result,
+225 |     requests: calls.slice(before).filter((call) => call.method !== "GET"),
+226 |   }).toEqual({
+           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+      {
+-       "body": "{"facts":{"obsolete":null,"enabled":true},"replace":false}",
++       "body": "{"facts":{"enabled":true},"replace":false}",
+        "method": "PUT",
+@@ -11,3 +11,3 @@
+    "stdout": 
+- "-obsolete, +enabled
++ "+enabled
+  "
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/json-cli.test.ts:226:6)
+(fail) facts applies repeatable --set (mixed) in one edit request [31.70ms]
+221 |   const before = calls.length;
+222 |   const result = await run(["facts", factsQuestId, ...flags]);
+223 |   expect({
+224 |     ...result,
+225 |     requests: calls.slice(before).filter((call) => call.method !== "GET"),
+226 |   }).toEqual({
+           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+      {
+-       "body": "{"facts":{"version":3,"enabled":true},"replace":false}",
++       "body": "{"facts":{"enabled":true},"replace":false}",
+        "method": "PUT",
+@@ -11,3 +11,3 @@
+    "stdout": 
+- "version, +enabled
++ "+enabled
+  "
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-repeatable-facts-set-65720ed7/packages/cli/src/json-cli.test.ts:226:6)
+(fail) facts applies repeatable --set (mixed with a repeated key) in one edit request [29.71ms]
+
+ 0 pass
+ 29 filtered out
+ 4 fail
+ 4 expect() calls
+Ran 4 tests across 1 file. [303.00ms]
+
+Exit code: 1
