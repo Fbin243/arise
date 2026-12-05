@@ -1,0 +1,46 @@
+Arise v1.4.33, macOS arm64, isolated lab
+
+$ bin/lab-api GET '/api/sessions?limit=garbage' -i
+exit: 0
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Content-Type: application/json
+Date: Sat, 05 Dec 2026 09:00:35 GMT
+Content-Length: 2
+
+[]
+
+$ bin/lab-api GET '/api/sessions?limit=garbage' -i
+exit: 0
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Content-Type: application/json
+Date: Sat, 05 Dec 2026 09:00:35 GMT
+Content-Length: 2
+
+[]
+
+$ bin/lab-api GET '/api/sessions?limit=1.5' -i
+exit: 0
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Content-Type: application/json
+Date: Sat, 05 Dec 2026 09:00:35 GMT
+Content-Length: 2
+
+[]
+
+$ bin/lab-api GET '/api/sessions?limit=1' -i
+exit: 0
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Content-Type: application/json
+Date: Sat, 05 Dec 2026 09:00:35 GMT
+Content-Length: 2
+
+[]
+
+$ bin/arise-lab sessions --limit garbage
+exit: 0
+[]
+
