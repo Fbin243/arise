@@ -1,0 +1,12 @@
+Arise v1.4.26, SYSTEM theme, local lab dashboard
+Quest: 15855c3d-6fa4-4174-8d96-8ea4191fd5ba (fixture repo)
+Initial URL fragment: #/quests/15855c3d-6fa4-4174-8d96-8ea4191fd5ba/files?path=README.md
+New URL fragment: #/quests/15855c3d-6fa4-4174-8d96-8ea4191fd5ba/files?path=src%2Fmath.ts
+
+Change only the path query within the hash, without reloading.
+390x844, attempt 1: URL requested src/math.ts; preview title remained README.md.
+390x844, attempt 2: URL requested src/math.ts; preview title remained README.md.
+1024x700: URL requested src/math.ts; preview title remained README.md.
+1440x900: URL requested src/math.ts; preview title remained README.md.
+Comparison at 1440x900: navigate to the board, then open the same src/math.ts link.
+The preview title is now src/math.ts, confirming the target exists and is reachable.
