@@ -26,7 +26,8 @@ function stateOf(known: boolean, stopped: boolean): string {
 }
 
 function tabWithinDoctor(event: KeyboardEvent, panel: HTMLElement): void {
-  const controls = [...panel.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
+  const controls = [...panel.querySelectorAll<HTMLElement>("button:not([disabled]), [data-scroll-focus]")]
+    .filter((control) => control.tagName === "BUTTON" || control.scrollHeight > control.clientHeight);
   const current = controls.findIndex((control) => control === panel.ownerDocument.activeElement);
   const next = event.shiftKey ? current - 1 : current + 1;
   const target = next < 0 ? controls.at(-1) : controls[next] ?? controls[0];
@@ -81,7 +82,7 @@ export function HealthIndicator({ stopped, known }: { stopped: boolean; known: b
                 trigger.current?.focus({ preventScroll: true });
               }}>Close</button>
           </div>
-          {doctor.error && <MessageDetails message={doctor.error.message} />}
+          {doctor.error && <MessageDetails message={doctor.error.message} managedScrollFocus />}
           <Reveal loading={doctor.isPending} fallback={<p role="status" className="text-xs text-muted">Checking system health…</p>}>
           {doctor.data && <DoctorChecks doctor={doctor.data} />}
           {doctor.data && <p className="mt-2 font-mono text-2xs text-dim">checked {formatTime(doctor.data.at)}</p>}

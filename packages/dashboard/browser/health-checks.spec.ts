@@ -25,7 +25,7 @@ test.afterAll(async () => {
 });
 test.use({ reducedMotion: "reduce" });
 
-async function openPage(page: Page, area: "quests" | "config") {
+async function openPage(page: Page, area: "quests" | "config", report = doctor) {
   const replies = new Map<string, unknown>([
     ["/api/status", { stop: false }],
     ["/api/quests", []],
@@ -33,7 +33,7 @@ async function openPage(page: Page, area: "quests" | "config") {
     ["/api/providers", []],
     ["/api/version", identityFixture()],
     ["/api/upgrade/preferences", { automaticChecks: false }],
-    ["/api/health/doctor", doctor],
+    ["/api/health/doctor", report],
     ["/api/config", { path: "/user/config.yaml", raw: "", problems: [], exists: false }],
   ]);
   await page.route("**/api/**", async (route) => {
@@ -163,6 +163,42 @@ for (const viewport of [desktop, compactDesktop]) {
       await expect(recheck).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+
+    test("includes an overflowing diagnostic in the Tab loop and lets End scroll it", async ({ page }) => {
+      const detail = Array.from({ length: 80 }, (_, index) => `Registry problem ${index + 1}`).join("\n");
+      const header = await openPage(page, "quests", {
+        ...doctor,
+        checks: doctor.checks.map((check) => check.id === "registry" ? { ...check, detail } : check),
+      });
+      const trigger = healthButton(header);
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Health checks" });
+      await expect(dialog).toBeFocused();
+      const diagnostic = dialog.getByText(/Registry problem 80/);
+      const recheck = dialog.getByRole("button", { name: "Re-check" });
+      const close = dialog.getByRole("button", { name: "Close Doctor" });
+      await expect(diagnostic).toBeVisible();
+      expect(await diagnostic.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+
+      await page.keyboard.press("Tab");
+      await expect(recheck).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(diagnostic).toBeFocused();
+      await page.keyboard.press("End");
+      await expect.poll(() => diagnostic.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
+
+      await page.keyboard.press("Tab");
+      await expect(recheck).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(diagnostic).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
     });
   });
