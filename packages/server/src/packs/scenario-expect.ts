@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { QuestService } from "../app/quest-service.js";
 import { isRecord } from "./entries.js";
-import type { QuestExpect, RequestExpect, Scenario } from "./scenario.js";
+import type { QuestExpect, RequestExpect, Scenario, StateExpect } from "./scenario.js";
 
 export interface Recorded {
   method: string;
@@ -106,10 +106,16 @@ function promptFailures(agent: string, rule: NonNullable<Scenario["expect"]["pro
   return out;
 }
 
-function questsFailures(e: Expectation, wanted: QuestExpect[]): string[] {
-  const count = e.engine.store.quests.ids().length;
+function questsFailures(engine: QuestService, wanted: QuestExpect[]): string[] {
+  const count = engine.store.quests.ids().length;
   const out = count === wanted.length ? [] : [`${String(count)} quests were created, expected ${String(wanted.length)}`];
-  wanted.forEach((expected, index) => out.push(...questFailures(e.engine, expected, index)));
+  wanted.forEach((expected, index) => out.push(...questFailures(engine, expected, index)));
+  return out;
+}
+
+export function checkState(engine: QuestService, services: ReadonlyMap<string, Recorded[]>, wanted: StateExpect): string[] {
+  const out = wanted.quests === undefined ? [] : questsFailures(engine, wanted.quests);
+  for (const [name, list] of Object.entries(wanted.requests ?? {})) out.push(...requestFailures(list, services.get(name) ?? [], name));
   return out;
 }
 
@@ -120,8 +126,7 @@ export function check(e: Expectation): string[] {
   if (wanted.problems !== undefined && known !== wanted.problems) {
     out.push(`expected ${String(wanted.problems)} load problems, found ${String(known)}`);
   }
-  if (wanted.quests !== undefined) out.push(...questsFailures(e, wanted.quests));
-  for (const [name, list] of Object.entries(wanted.requests ?? {})) out.push(...requestFailures(list, e.services.get(name) ?? [], name));
+  out.push(...checkState(e.engine, e.services, wanted));
   for (const [agent, rule] of Object.entries(wanted.prompts ?? {})) out.push(...promptFailures(agent, rule, e.prompts.get(agent) ?? []));
   return out;
 }

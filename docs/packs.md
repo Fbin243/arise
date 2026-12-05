@@ -140,6 +140,28 @@ Manifest reference:
 
 The [four example packs](../examples/packs/README.md) contain five scenarios covering starts, webhook signatures, watcher polls, cron, approvals, outputs and fake services. In support-triage, triager references the exported mask-pii guardrail by full id: its beforeAgent script masks the prompt without changing ticket facts or adding a masking action/step.
 
+Use a `checkpoint` in `run` to check settled state before the next action. A mismatch stops that scenario and reports the checkpoint's one-based position in `run`.
+
+```yaml
+run:
+  - start: { pipeline: review }
+  - checkpoint:
+      quests:
+        - pipeline: review
+          completed: false
+          steps: { approval: needs_human }
+      requests:
+        slack:
+          - method: POST
+            path: /chat.postMessage
+  - decide: { quest: 1, choice: approve }
+expect:
+  quests:
+    - { pipeline: review, completed: true }
+```
+
+A checkpoint must specify `quests`, `requests`, or both. Use `quests: []` to assert that no quests exist, or an empty request list for a service to assert that it received no requests. Each service's request list matches in order and gives the exact count from the start of the scenario, including requests seen at earlier checkpoints. Top-level `expect` still runs after the last entry; prompt and load-problem checks belong there.
+
 ### Publish
 
 Before publication, put the pack in a Git repository, review and commit its files, and validate/test the intended version. Even a dry run requires committed pack contents. From that checkout, check publication without creating a tag:

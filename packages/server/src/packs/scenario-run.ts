@@ -12,7 +12,7 @@ import { addWatch } from "../app/watch-ops.js";
 import { handleHook } from "../app/webhook-router.js";
 import { readProcessEnv } from "../boot/env.js";
 import { type FakeRuntime, type Service, expand, fakeRuntime, startService } from "./scenario-fake.js";
-import { type Expectation, check } from "./scenario-expect.js";
+import { check, checkState } from "./scenario-expect.js";
 import type { Scenario, ScenarioAction } from "./scenario.js";
 
 export interface ScenarioResult {
@@ -165,7 +165,12 @@ function boot({ scenario, ctx, dir, env, stops }: BootInput): Boot {
   return { engine, fake };
 }
 
-async function execute(scenario: Scenario, ctx: RunContext, dir: string, stops: Array<() => void>): Promise<string[]> {
+async function execute(
+  { name, scenario }: { name: string; scenario: Scenario },
+  ctx: RunContext,
+  dir: string,
+  stops: Array<() => void>,
+): Promise<string[]> {
   const home = join(dir, "home");
   mkdirSync(home, { recursive: true });
   const services = new Map(Object.entries(scenario.services).map(([key, spec]) => [key, startService(spec)] as const));
@@ -175,14 +180,19 @@ async function execute(scenario: Scenario, ctx: RunContext, dir: string, stops: 
   writeFileSync(join(home, "config.yaml"), stringify({ configVersion: 1, model: "test/scenario", ...packs }));
   const given = Object.fromEntries(Object.entries(scenario.env).map(([key, value]) => [key, expand(value, services)]));
   const { engine, fake } = boot({ scenario, ctx, dir, env: createEnv({ ...readProcessEnv(), ...given }), stops });
+  const requests = new Map([...services].map(([key, service]) => [key, service.requests]));
   await engine.recover();
-  for (const action of scenario.run) {
+  for (const [index, action] of scenario.run.entries()) {
+    if ("checkpoint" in action) {
+      if (index === 0) await settle(engine);
+      const failures = checkState(engine, requests, action.checkpoint);
+      if (failures.length > 0) return failures.map((failure) => `${name}: checkpoint at action ${String(index + 1)}: ${failure}`);
+      continue;
+    }
     await perform({ engine, services }, action);
     await settle(engine);
   }
-  const requests = new Map([...services].map(([key, service]) => [key, service.requests]));
-  const expectation: Expectation = { scenario, engine, services: requests, prompts: fake.prompts };
-  return check(expectation);
+  return check({ scenario, engine, services: requests, prompts: fake.prompts });
 }
 
 export async function runScenario(name: string, scenario: Scenario, ctx: RunContext): Promise<ScenarioResult> {
@@ -191,7 +201,7 @@ export async function runScenario(name: string, scenario: Scenario, ctx: RunCont
   const stops: Array<() => void> = [];
   let failures: string[] = [];
   try {
-    failures = await execute(scenario, ctx, dir, stops);
+    failures = await execute({ name, scenario }, ctx, dir, stops);
   } catch (error) {
     failures = [error instanceof Error ? error.message : String(error)];
   } finally {
