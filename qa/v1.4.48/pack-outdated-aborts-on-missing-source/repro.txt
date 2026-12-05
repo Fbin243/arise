@@ -1,0 +1,106 @@
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-a; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-a/arise-pack.yaml
+id: qa/outdated-ok-a
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack outdated-ok-a
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a/arise-pack.yaml
+id: qa/outdated-lost-a
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack outdated-lost-a
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-a"}'
+exit: 0
+HTTP 200 {"token": "<review-7>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/outdated-ok-a", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-7>", "confirm": "<review-7>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/outdated-ok-a@1.0.0"], "reloadProblemsCount": 30}
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a"}'
+exit: 0
+HTTP 200 {"token": "<review-8>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/outdated-lost-a", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-8>", "confirm": "<review-8>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/outdated-lost-a@1.0.0"], "reloadProblemsCount": 30}
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-a; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-a/arise-pack.yaml
+id: qa/outdated-ok-a
+version: 1.1.0
+arise: ">=1.0 <2"
+description: QA local pack outdated-ok-a
+$ bin/lab-api GET /api/packs/outdated --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"items": [{"id": "qa/outdated-lost-a", "scope": "user", "current": "1.0.0", "latest": null, "newer": false}, {"id": "qa/outdated-ok-a", "scope": "user", "current": "1.0.0", "latest": "1.1.0", "newer": true}]}
+$ mv /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a-moved
+$ bin/lab-api GET /api/packs/outdated --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 422 {"error": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a is not a directory"}
+$ mv /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a-moved /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-a
+$ bin/lab-api GET /api/packs/outdated --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"items": [{"id": "qa/outdated-lost-a", "scope": "user", "current": "1.0.0", "latest": null, "newer": false}, {"id": "qa/outdated-ok-a", "scope": "user", "current": "1.0.0", "latest": "1.1.0", "newer": true}]}
+$ bin/lab-api DELETE /api/packs/qa/outdated-ok-a --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/outdated-ok-a"]}
+$ bin/lab-api DELETE /api/packs/qa/outdated-lost-a --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/outdated-lost-a"]}
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-b; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-b/arise-pack.yaml
+id: qa/outdated-ok-b
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack outdated-ok-b
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b/arise-pack.yaml
+id: qa/outdated-lost-b
+version: 1.0.0
+arise: ">=1.0 <2"
+description: QA local pack outdated-lost-b
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-b"}'
+exit: 0
+HTTP 200 {"token": "<review-9>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/outdated-ok-b", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-9>", "confirm": "<review-9>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/outdated-ok-b@1.0.0"], "reloadProblemsCount": 30}
+$ bin/lab-api POST /api/packs/inspect --max-time 12 -w '
+HTTP %{http_code}' -d '{"source": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b"}'
+exit: 0
+HTTP 200 {"token": "<review-10>", "scope": "user", "intent": "add", "problems": [], "packs": [{"id": "qa/outdated-lost-b", "version": "1.0.0", "status": "new", "previous": null}]}
+$ bin/lab-api POST /api/packs/install --max-time 12 -w '
+HTTP %{http_code}' -d '{"token": "<review-10>", "confirm": "<review-10>"}'
+exit: 0
+HTTP 200 {"installed": ["qa/outdated-lost-b@1.0.0"], "reloadProblemsCount": 30}
+$ mkdir -p /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-b; write /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-ok-b/arise-pack.yaml
+id: qa/outdated-ok-b
+version: 1.1.0
+arise: ">=1.0 <2"
+description: QA local pack outdated-ok-b
+$ bin/lab-api GET /api/packs/outdated --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"items": [{"id": "qa/outdated-lost-b", "scope": "user", "current": "1.0.0", "latest": null, "newer": false}, {"id": "qa/outdated-ok-b", "scope": "user", "current": "1.0.0", "latest": "1.1.0", "newer": true}]}
+$ mv /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b-moved
+$ bin/lab-api GET /api/packs/outdated --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 422 {"error": "/Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b is not a directory"}
+$ mv /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b-moved /Users/lap15223/.arise-qa/runs/20261206-002105-v1.4.48/data/qa-pack/outdated-lost-b
+$ bin/lab-api GET /api/packs/outdated --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"items": [{"id": "qa/outdated-lost-b", "scope": "user", "current": "1.0.0", "latest": null, "newer": false}, {"id": "qa/outdated-ok-b", "scope": "user", "current": "1.0.0", "latest": "1.1.0", "newer": true}]}
+$ bin/lab-api DELETE /api/packs/qa/outdated-ok-b --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/outdated-ok-b"]}
+$ bin/lab-api DELETE /api/packs/qa/outdated-lost-b --max-time 12 -w '
+HTTP %{http_code}'
+exit: 0
+HTTP 200 {"removed": ["qa/outdated-lost-b"]}
