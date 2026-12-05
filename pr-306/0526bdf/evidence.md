@@ -1,0 +1,4 @@
+- `bun test` (before fixes): both API typos returned HTTP 200 HTML; a delayed mock catalog reproduced the CI failure. `api-routing-before.txt`, `upgrade-ui-before.txt`
+- `bun test` (upgrade UI, routing, static handler, auth): 90 passed; 10 upgrade UI repetitions added 250 passes. `upgrade-ui-after.txt`
+- `bun run check:fast`: lint, format, typecheck, and 263 smoke tests passed. `check-fast.txt`
+- `bun run forbidden-paths`: passed. `forbidden-paths.txt`
