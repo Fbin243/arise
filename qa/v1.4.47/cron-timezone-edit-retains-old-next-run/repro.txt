@@ -1,0 +1,103 @@
+$ bin/lab-api PUT /api/cron/qa-cron-tz-a\?scope=user -w \\nHTTP\ %\{http_code\}\\n --data \{\"value\":\{\"then\":\{\"uses\":\"event.emit\"\,\"with\":\{\"event\":\"custom.qa.tz\"\}\}\,\"schedule\":\"daily\ at\ 09:00\"\,\"timezone\":\"UTC\"\}\}
+{"ok":true,"id":"qa-cron-tz-a","scope":"user","paths":["/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-a.yaml"],"reloadProblems":["base: missing env: GITHUB_TOKEN","base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","base: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: missing env: GITHUB_TOKEN","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml","workspace: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)"],"entry":{"id":"qa-cron-tz-a","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-a.yaml","value":{"id":"qa-cron-tz-a","description":"","schedule":"daily at 09:00","timezone":"UTC","enabled":true,"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"concurrency":"skip","catchUp":false,"deliver":["local"],"params":[],"instances":[]},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-a.yaml":"then:\n  uses: event.emit\n  with:\n    event: custom.qa.tz\nschedule: daily at 09:00\ntimezone: UTC\nid: qa-cron-tz-a\n"},"doc":{"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"schedule":"daily at 09:00","timezone":"UTC","id":"qa-cron-tz-a"}}}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron | jq --arg id qa-cron-tz-a .items\[\]\ \|\ select\(.id==\$id\)\ \|\ \{id\,timezone\,enabled\,schedule\,nextRunAt\,upcoming\,running\,lastRun:.lastRun.status\,problems\}
+{
+  "id": "qa-cron-tz-a",
+  "timezone": "UTC",
+  "enabled": true,
+  "schedule": "daily at 09:00",
+  "nextRunAt": 1796547600000,
+  "upcoming": [
+    1796547600000,
+    1796634000000,
+    1796720400000
+  ],
+  "running": false,
+  "lastRun": null,
+  "problems": []
+}
+exit=0
+$ bin/lab-api PUT /api/cron/qa-cron-tz-a\?scope=user -w \\nHTTP\ %\{http_code\}\\n --data \{\"value\":\{\"then\":\{\"uses\":\"event.emit\"\,\"with\":\{\"event\":\"custom.qa.tz\"\}\}\,\"schedule\":\"daily\ at\ 09:00\"\,\"timezone\":\"Asia/Tokyo\"\}\}
+{"ok":true,"id":"qa-cron-tz-a","scope":"user","paths":["/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-a.yaml"],"reloadProblems":["base: missing env: GITHUB_TOKEN","base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","base: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: missing env: GITHUB_TOKEN","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml","workspace: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)"],"entry":{"id":"qa-cron-tz-a","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-a.yaml","value":{"id":"qa-cron-tz-a","description":"","schedule":"daily at 09:00","timezone":"Asia/Tokyo","enabled":true,"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"concurrency":"skip","catchUp":false,"deliver":["local"],"params":[],"instances":[]},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-a.yaml":"then:\n  uses: event.emit\n  with:\n    event: custom.qa.tz\nschedule: daily at 09:00\ntimezone: Asia/Tokyo\nid: qa-cron-tz-a\n"},"doc":{"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"schedule":"daily at 09:00","timezone":"Asia/Tokyo","id":"qa-cron-tz-a"}}}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron | jq --arg id qa-cron-tz-a .items\[\]\ \|\ select\(.id==\$id\)\ \|\ \{id\,timezone\,enabled\,schedule\,nextRunAt\,upcoming\,running\,lastRun:.lastRun.status\,problems\}
+{
+  "id": "qa-cron-tz-a",
+  "timezone": "Asia/Tokyo",
+  "enabled": true,
+  "schedule": "daily at 09:00",
+  "nextRunAt": 1796547600000,
+  "upcoming": [
+    1796515200000,
+    1796601600000,
+    1796688000000
+  ],
+  "running": false,
+  "lastRun": null,
+  "problems": []
+}
+exit=0
+$ bin/lab-api PUT /api/cron/qa-cron-tz-b\?scope=user -w \\nHTTP\ %\{http_code\}\\n --data \{\"value\":\{\"then\":\{\"uses\":\"event.emit\"\,\"with\":\{\"event\":\"custom.qa.tz\"\}\}\,\"schedule\":\"daily\ at\ 09:00\"\,\"timezone\":\"UTC\"\}\}
+{"ok":true,"id":"qa-cron-tz-b","scope":"user","paths":["/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-b.yaml"],"reloadProblems":["base: missing env: GITHUB_TOKEN","base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","base: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: missing env: GITHUB_TOKEN","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml","workspace: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)"],"entry":{"id":"qa-cron-tz-b","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-b.yaml","value":{"id":"qa-cron-tz-b","description":"","schedule":"daily at 09:00","timezone":"UTC","enabled":true,"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"concurrency":"skip","catchUp":false,"deliver":["local"],"params":[],"instances":[]},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-b.yaml":"then:\n  uses: event.emit\n  with:\n    event: custom.qa.tz\nschedule: daily at 09:00\ntimezone: UTC\nid: qa-cron-tz-b\n"},"doc":{"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"schedule":"daily at 09:00","timezone":"UTC","id":"qa-cron-tz-b"}}}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron | jq --arg id qa-cron-tz-b .items\[\]\ \|\ select\(.id==\$id\)\ \|\ \{id\,timezone\,enabled\,schedule\,nextRunAt\,upcoming\,running\,lastRun:.lastRun.status\,problems\}
+{
+  "id": "qa-cron-tz-b",
+  "timezone": "UTC",
+  "enabled": true,
+  "schedule": "daily at 09:00",
+  "nextRunAt": 1796547600000,
+  "upcoming": [
+    1796547600000,
+    1796634000000,
+    1796720400000
+  ],
+  "running": false,
+  "lastRun": null,
+  "problems": []
+}
+exit=0
+$ bin/lab-api PUT /api/cron/qa-cron-tz-b\?scope=user -w \\nHTTP\ %\{http_code\}\\n --data \{\"value\":\{\"then\":\{\"uses\":\"event.emit\"\,\"with\":\{\"event\":\"custom.qa.tz\"\}\}\,\"schedule\":\"daily\ at\ 09:00\"\,\"timezone\":\"Asia/Tokyo\"\}\}
+{"ok":true,"id":"qa-cron-tz-b","scope":"user","paths":["/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-b.yaml"],"reloadProblems":["base: missing env: GITHUB_TOKEN","base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","base: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","base: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: missing env: GITHUB_TOKEN","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml","workspace: pipeline code-quest step pr: unknown action \"github.open-pr\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.merged\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.ci.finished\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.review.changes\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown event \"github.pr.conflict\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step ci: unknown watcher \"github.pr-status\": module \"github\" is invalid (missing env: GITHUB_TOKEN)","workspace: pipeline code-quest step merge: unknown action \"github.merge\": module \"github\" is invalid (missing env: GITHUB_TOKEN)"],"entry":{"id":"qa-cron-tz-b","source":"user","origin":null,"enabled":true,"path":"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-b.yaml","value":{"id":"qa-cron-tz-b","description":"","schedule":"daily at 09:00","timezone":"Asia/Tokyo","enabled":true,"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"concurrency":"skip","catchUp":false,"deliver":["local"],"params":[],"instances":[]},"problems":[],"warnings":[],"files":{"/Users/lap15223/.arise-qa/runs/20261205-204437-v1.4.47/home/cron/qa-cron-tz-b.yaml":"then:\n  uses: event.emit\n  with:\n    event: custom.qa.tz\nschedule: daily at 09:00\ntimezone: Asia/Tokyo\nid: qa-cron-tz-b\n"},"doc":{"then":{"uses":"event.emit","with":{"event":"custom.qa.tz"}},"schedule":"daily at 09:00","timezone":"Asia/Tokyo","id":"qa-cron-tz-b"}}}
+HTTP 200
+exit=0
+$ bin/lab-api GET /api/cron | jq --arg id qa-cron-tz-b .items\[\]\ \|\ select\(.id==\$id\)\ \|\ \{id\,timezone\,enabled\,schedule\,nextRunAt\,upcoming\,running\,lastRun:.lastRun.status\,problems\}
+{
+  "id": "qa-cron-tz-b",
+  "timezone": "Asia/Tokyo",
+  "enabled": true,
+  "schedule": "daily at 09:00",
+  "nextRunAt": 1796547600000,
+  "upcoming": [
+    1796515200000,
+    1796601600000,
+    1796688000000
+  ],
+  "running": false,
+  "lastRun": null,
+  "problems": []
+}
+exit=0
+
+Doc contract (source/docs/scripts.md:184): Set an IANA timezone explicitly for predictable scheduling.
+$ bin/lab-api GET /api/cron | jq --arg id qa-cron-tz-a .items\[\]\ \|\ select\(.id==\$id\)\ \|\ \{id\,timezone\,enabled\,schedule\,nextRunAt\,upcoming\,running\,lastRun:.lastRun.status\,problems\}
+{
+  "id": "qa-cron-tz-a",
+  "timezone": "Asia/Tokyo",
+  "enabled": true,
+  "schedule": "daily at 09:00",
+  "nextRunAt": 1796547600000,
+  "upcoming": [
+    1796515200000,
+    1796601600000,
+    1796688000000
+  ],
+  "running": false,
+  "lastRun": null,
+  "problems": []
+}
+exit=0
