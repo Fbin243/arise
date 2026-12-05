@@ -33,6 +33,23 @@ describe("api", () => {
     expect(r.status).toBe(403);
   });
 
+  it.each([
+    ["/api/requests", "{", "Malformed JSON in request body"],
+    ["/api/routes/test", "{", "Malformed JSON in request body"],
+    ["/api/registry/validate", "{", "Malformed JSON in request body"],
+    ["/api/requests", "{}", "text required; source required"],
+    ["/api/routes/test", "{}", "text required; source required"],
+    ["/api/registry/validate", '{"path":123}', "path: Invalid input: expected string, received number"],
+  ])("returns 400 with the correct diagnostic for POST %s with body %s", async (path, body, error) => {
+    const { app } = setup();
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 400, body: { error } });
+  });
+
   it("creates a quest, parks it on the approval step and exposes detail", async () => {
     const { app, rt, engine } = setup();
     const r = await app.request("/api/requests", {
