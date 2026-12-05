@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../../packages/mcp/src/server.js";
 import type { ServerOptions } from "../../packages/mcp/src/tools.js";
-import type { OnboardingFixture } from "./agent-onboarding.js";
+import { type OnboardingFixture, commandOutput } from "./agent-onboarding.js";
 
 export function workflowObject(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Expected a workflow JSON object");
@@ -49,15 +49,6 @@ export async function completedWorkflow(client: Client, id: string) {
   throw new Error("Deterministic skill example exceeded its observation deadline");
 }
 
-export async function workflowCli(fixture: OnboardingFixture, args: string[]) {
-  const child = Bun.spawn([...fixture.command, ...args, "--json"], {
-    cwd: join(fixture.root, "cwd"),
-    env: fixture.env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: 30000,
-  });
-  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  return { stdout, stderr, code };
+export function workflowCli(fixture: OnboardingFixture, args: string[]) {
+  return commandOutput([...fixture.command, ...args, "--json"], join(fixture.root, "cwd"), fixture.env);
 }

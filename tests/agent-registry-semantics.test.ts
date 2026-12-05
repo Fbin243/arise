@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { semanticsFixture } from "./fixtures/agent-semantics.js";
+import { type SemanticsFixture, semanticsFixture } from "./fixtures/agent-semantics.js";
 import { workflowCli } from "./fixtures/agent-workflow.js";
 
 const registries = [
@@ -28,71 +28,72 @@ const registries = [
   },
 ];
 
-test("all nine native registries persist valid documents and roll back invalid replacement through authorized MCP", async () => {
-  const ctx = await semanticsFixture();
-  try {
-    for (const item of registries) {
-      const identity = { kind: item.kind, id: "semantic-fixture", scope: "user" };
-      const document = item.raw === undefined ? { value: item.value } : { raw: item.raw };
-      const saved = await ctx.data("arise_registry_save", { ...identity, ...document });
-      expect(saved).toMatchObject({ ok: true });
-      const before = await ctx.data("arise_registry_get", { kind: item.kind, id: identity.id });
-      const cli = await workflowCli(ctx.fixture, ["registry", "get", item.kind, identity.id]);
-      expect(cli.code).toBe(0);
-      expect(JSON.parse(cli.stdout)).toMatchObject({ data: before });
-      const rejected = { ...identity, value: item.invalid };
-      const response = await ctx.client.callTool({ name: "arise_registry_save", arguments: rejected });
-      expect(response.isError).toBe(true);
-      expect(response.structuredContent).toMatchObject({ error: { httpStatus: 422 } });
-      expect(await ctx.data("arise_registry_get", { kind: item.kind, id: identity.id })).toEqual(before);
-      expect(await ctx.data("arise_registry_set_enabled", { ...identity, enabled: false })).toMatchObject({ ok: true });
-      expect(await ctx.data("arise_registry_delete", identity)).toMatchObject({ ok: true });
-      expect((await ctx.client.callTool({ name: "arise_registry_get", arguments: { kind: item.kind, id: identity.id } })).isError).toBe(
-        true,
-      );
-    }
-  } finally {
-    await ctx.close();
-  }
-}, 60000);
+let ctx: SemanticsFixture;
+beforeAll(async () => {
+  ctx = await semanticsFixture();
+}, 60_000);
+afterAll(async () => {
+  await ctx?.close();
+});
 
-test("all three authored native definitions retain exact nested schemas and reject invalid replacement atomically", async () => {
-  const ctx = await semanticsFixture();
-  const cases = [
-    {
-      kind: "actions",
-      value: {
-        run: "fixture.sh",
-        with: { type: "object", properties: { nested: { type: "array", items: { type: "boolean" } } } },
-        outputs: { type: "object" },
-      },
-      invalid: { protocol: 1, run: "fixture.sh" },
+test.each(registries)(
+  "$kind registry persists valid documents and rolls back invalid replacement through authorized MCP",
+  async (item) => {
+    const identity = { kind: item.kind, id: "semantic-fixture", scope: "user" };
+    const document = item.raw === undefined ? { value: item.value } : { raw: item.raw };
+    const saved = await ctx.data("arise_registry_save", { ...identity, ...document });
+    expect(saved).toMatchObject({ ok: true });
+    const before = await ctx.data("arise_registry_get", { kind: item.kind, id: identity.id });
+    const cli = await workflowCli(ctx.fixture, ["registry", "get", item.kind, identity.id]);
+    expect(cli).toMatchObject({ code: 0 });
+    expect(JSON.parse(cli.stdout)).toMatchObject({ data: before });
+    const rejected = { ...identity, value: item.invalid };
+    const response = await ctx.client.callTool({ name: "arise_registry_save", arguments: rejected });
+    expect(response.isError).toBe(true);
+    expect(response.structuredContent).toMatchObject({ error: { httpStatus: 422 } });
+    expect(await ctx.data("arise_registry_get", { kind: item.kind, id: identity.id })).toEqual(before);
+    expect(await ctx.data("arise_registry_set_enabled", { ...identity, enabled: false })).toMatchObject({ ok: true });
+    expect(await ctx.data("arise_registry_delete", identity)).toMatchObject({ ok: true });
+    expect((await ctx.client.callTool({ name: "arise_registry_get", arguments: { kind: item.kind, id: identity.id } })).isError).toBe(true);
+  },
+  60_000,
+);
+
+const definitions = [
+  {
+    kind: "actions",
+    value: {
+      run: "fixture.sh",
+      with: { type: "object", properties: { nested: { type: "array", items: { type: "boolean" } } } },
+      outputs: { type: "object" },
     },
-    {
-      kind: "events",
-      value: { schema: { type: "object", properties: { values: { type: "array", items: { type: "null" } } } } },
-      invalid: { schema: { type: "impossible" } },
-    },
-    { kind: "watchers", value: { run: "fixture.sh", enabled: false }, invalid: { run: 42 } },
-  ];
-  try {
-    for (const item of cases) {
-      const identity = { scope: "user", kind: item.kind, id: "fixture.semantic" };
-      expect(await ctx.data("arise_definition_save", { ...identity, value: item.value })).toMatchObject({
-        ok: true,
-      });
-      const file = join(ctx.fixture.ariseHome, item.kind, "fixture.semantic.yaml");
-      const before = await readFile(file, "utf8");
-      expect(await ctx.data("arise_definition_get", identity)).toMatchObject({ value: item.value });
-      const cli = await workflowCli(ctx.fixture, ["definition", "get", identity.id, "--kind", item.kind, "--scope", "user"]);
-      expect(cli.code).toBe(0);
-      expect(JSON.parse(cli.stdout)).toMatchObject({ data: { value: item.value } });
-      const invalid = { ...identity, value: item.invalid };
-      expect((await ctx.client.callTool({ name: "arise_definition_save", arguments: invalid })).isError).toBe(true);
-      expect(await readFile(file, "utf8")).toBe(before);
-      expect(await ctx.data("arise_definition_delete", identity)).toMatchObject({ ok: true });
-    }
-  } finally {
-    await ctx.close();
-  }
-}, 30000);
+    invalid: { protocol: 1, run: "fixture.sh" },
+  },
+  {
+    kind: "events",
+    value: { schema: { type: "object", properties: { values: { type: "array", items: { type: "null" } } } } },
+    invalid: { schema: { type: "impossible" } },
+  },
+  { kind: "watchers", value: { run: "fixture.sh", enabled: false }, invalid: { run: 42 } },
+];
+
+test.each(definitions)(
+  "$kind definitions retain exact nested schemas and reject invalid replacement atomically",
+  async (item) => {
+    const identity = { scope: "user", kind: item.kind, id: "fixture.semantic" };
+    expect(await ctx.data("arise_definition_save", { ...identity, value: item.value })).toMatchObject({
+      ok: true,
+    });
+    const file = join(ctx.fixture.ariseHome, item.kind, "fixture.semantic.yaml");
+    const before = await readFile(file, "utf8");
+    expect(await ctx.data("arise_definition_get", identity)).toMatchObject({ value: item.value });
+    const cli = await workflowCli(ctx.fixture, ["definition", "get", identity.id, "--kind", item.kind, "--scope", "user"]);
+    expect(cli).toMatchObject({ code: 0 });
+    expect(JSON.parse(cli.stdout)).toMatchObject({ data: { value: item.value } });
+    const invalid = { ...identity, value: item.invalid };
+    expect((await ctx.client.callTool({ name: "arise_definition_save", arguments: invalid })).isError).toBe(true);
+    expect(await readFile(file, "utf8")).toBe(before);
+    expect(await ctx.data("arise_definition_delete", identity)).toMatchObject({ ok: true });
+  },
+  60_000,
+);
