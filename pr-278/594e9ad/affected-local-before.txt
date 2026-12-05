@@ -1,0 +1,9 @@
+$ bun test --ci --isolate --timeout 60000 ./scripts/local-linux-process.test.ts ./tests/agent-binary.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 10 pass
+ 0 fail
+ 161 expect() calls
+Ran 10 tests across 2 files. [16.70s]
+
+Exit code: 0
