@@ -1,0 +1,49 @@
+Review rerun: Chromium (chrome-iso) against the built dashboard on 127.0.0.1:7954.
+Preview used an isolated temporary ARISE_HOME. The daemon seeded an approval-only
+quest in a real Git worktree and served readme.txt. Only the transcript endpoint
+was intercepted: 2,000 text entries and one prompt, with no live agent.
+
+Viewport   State                 Document H/client @Y  Quest H/client @Y  Workspace top–bottom  File/explorer width
+1440×900   Transcript bottom                900/900 @0   1509/666 @843.5           199.24–867.09       — / 219.42
+1440×900   File open, before resize         900/900 @0   1938/666 @1272            199.24–867.09  503.73 / 219.42
+1440×900   File open, after resize          900/900 @0   1938/666 @1272            199.24–867.09  456.00 / 267.00
+1280×720   File open, before resize         720/720 @0   2024/486 @1538            199.24–687.09  443.73 / 219.42
+1280×720   File open, after resize          720/720 @0   2024/486 @1538            199.24–687.09  396.00 / 267.00
+ 900×720   Stacked, document top           1551/720 @0   1625/468 @1157           199.24–1329.52 661.52 / 661.52
+ 900×720   Stacked, document bottom    1551/720 @831.5   1625/468 @1157          −632.26–498.02  661.52 / 661.52
+
+All units are CSS pixels. At both desktop sizes, shell header (0–42.13), Back to
+Kanban (61.32–86.97), the quest header (86.97–152.63), and the workspace bottom
+were in view before and after resizing. Both separators were resized using the
+arrow-key controls. The real file content was visible and the quest pane reached
+its scroll limit with the document at Y=0. At 900px, document scrolling brought
+the stacked file explorer bottom into view at 497.02px.
+
+Raw chrome-iso measurements: 1440-file-before-resize.json, 1440-file-after-resize.json,
+1280-file-before-resize.json, 1280-file-after-resize.json, 900-stacked.json.
+The desktop screenshots show the state after both panes were resized.
+
+Original Chromium comparison against the built dashboard on 127.0.0.1:7952.
+Before: 520cb7de (origin/main, built from the clean worktree before source edits).
+After: 33d7346e. API-seeded approval quest, daemon-created temporary Git worktree, real readme.txt. The browser intercepted only the transcript response, supplying one prompt and 2,000 entries; no agent ran. Login URL redacted.
+
+Document = documentElement scrollHeight/clientHeight and window.scrollY in CSS px.
+Quest = .workspace-quest scrollHeight/clientHeight and scrollTop in CSS px. A fractional scrollTop can differ by less than 1px from the integer height difference.
+Header and workspace bounds are viewport-relative. Pane widths and bounds are rounded.
+
+Build   Viewport     State                    Document       Quest                Workspace   File / explorer widths
+before  1440x900     Transcript and file open  1637/900 @0    1938/692 @0           ends 894    —
+before  1280x720     Transcript and file open  1723/720 @0    2024/512 @0           ends 714    —
+after   1440x900     Transcript bottom          900/900 @0    1509/666 @843.5       199–867     — / 219
+after   1440x900     File opened, at bottom     900/900 @0    1938/666 @1272        199–867     504 / 219
+after   1440x900     Both panes resized         900/900 @0    1938/666 @1272        199–867     456 / 267
+after   1280x720     Transcript bottom          720/720 @0    1541/486 @1055.5      199–687     — / 267
+after   1280x720     File opened, at bottom     720/720 @0    2109/486 @1623        199–687     456 / 267
+after   1280x720     Both panes resized         720/720 @0    2109/486 @1623        199–687     504 / 220
+after   1100x720     Row, vertical separators   720/720 @0    2195/486 @1017        199–687     369 / 220
+after   1099x720     Column, horizontal bars   1551/720 @0    1527/468 @1017        199–1330    861 / 861
+after    900x720     Column, document top      1603/720 @0    1677/468 @1069.5      199–1330    662 / 662
+after    900x720     Column, document bottom   1603/720 @883.5 1677/468 @1069.5    −684–446     662 / 662
+
+At both desktop sizes, the shell header (0–42), Back to Kanban button (61–87), and quest header (87–153) stayed visible before and after opening readme.txt, scrolling the quest pane, and resizing both separators with their arrow-key controls. The branch screenshots show the real file in File mode and the transcript scrolled into view.
+At 1100px, selecting the project showed the scope banner and moved the workspace top from 199 to 227. Constraining the shell header's width in DevTools to force wrapping grew the header from 42 to 77px and moved the workspace top from 227 to 262; the bottom stayed at 687 and the document stayed 720/720 @0. The temporary width constraint was removed. Back to Kanban removed the workspace marker and restored main to display:block, with the seeded quest visible on the board.
