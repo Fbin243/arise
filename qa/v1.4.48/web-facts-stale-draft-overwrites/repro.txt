@@ -1,0 +1,55 @@
+Arise v1.4.48: focus Facts editor with items=13 and edit to 14 before the following update.
++zsh:1> bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w '\nHTTP %{http_code}\n' --data '{"facts":{"qa.parallel.1024":"second writer"}}'
+{"ok":true,"changed":["+qa.parallel.1024"]}
+HTTP 200
++zsh:1> printf 'exit=%d\n' 0
+exit=0
++zsh:1> bin/lab-api GET /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec
++zsh:1> jq '.facts|{items,parallel:.["qa.parallel.1024"]}'
+{
+  "items": 13,
+  "parallel": "second writer"
+}
++zsh:1> printf 'exit=%d\n' 0
+exit=0
+
+Pressed Enter on the Facts Save button.
++zsh:1> bin/lab-api GET /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec
++zsh:1> jq '{facts:(.facts|{items,parallel:has("qa.parallel.1024")}),last:[.events[]|select(.kind=="facts_edit")][-1].detail}'
+{
+  "facts": {
+    "items": 14,
+    "parallel": false
+  },
+  "last": "items, -qa.atomic.21, -qa.atomic.22, -qa.num.a, -qa.num.b, -qa.parallel.1024"
+}
++zsh:1> printf 'exit=%d\n' 0
+exit=0
+
+390x844 repeat: changed items to 15 with Facts editor open before this update.
++zsh:1> bin/lab-api PUT /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec/facts -w '\nHTTP %{http_code}\n' --data '{"facts":{"qa.parallel.mobile":"third writer"}}'
+{"ok":true,"changed":["+qa.parallel.mobile"]}
+HTTP 200
++zsh:1> printf 'exit=%d\n' 0
+exit=0
++zsh:1> bin/lab-api GET /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec
++zsh:1> jq '.facts|{items,parallel:.["qa.parallel.mobile"]}'
+{
+  "items": 14,
+  "parallel": "third writer"
+}
++zsh:1> printf 'exit=%d\n' 0
+exit=0
+
+Pressed Enter on Facts Save.
++zsh:1> bin/lab-api GET /api/quests/6b23c563-9522-4496-af75-8b721b5b7aec
++zsh:1> jq '{facts:(.facts|{items,parallel:has("qa.parallel.mobile")}),last:[.events[]|select(.kind=="facts_edit")][-1].detail}'
+{
+  "facts": {
+    "items": 15,
+    "parallel": false
+  },
+  "last": "items, -qa.parallel.mobile"
+}
++zsh:1> printf 'exit=%d\n' 0
+exit=0
