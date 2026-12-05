@@ -99,9 +99,14 @@ test("Usage remains open across sidebar navigation and route changes, displays O
   await act(async () => { window.location.hash = "#/logs"; });
   await draw();
   expect(document.querySelector('[aria-label="Provider usage status"]')).not.toBeNull();
+  const mainFocused = new Promise<void>((resolve) => {
+    required("#main").addEventListener("focus", () => resolve(), { once: true });
+  });
   await key("g");
   await key("s");
   await draw();
+  await act(async () => { await mainFocused; });
+  expect(document.activeElement?.id).toBe("main");
   expect(required("#main").textContent).toContain("#/skills");
   expect(document.querySelector('[aria-label="Provider usage status"]')).not.toBeNull();
   await key("Escape");
@@ -117,27 +122,34 @@ test("Usage remains open across sidebar navigation and route changes, displays O
   expect(document.querySelector('[aria-label="Provider usage status"]')).toBeNull();
 });
 
-test("Doctor stays open through navigation and closes by Close, outside click, Escape or Ctrl+C", async () => {
+test("Doctor receives focus on open, stays open through navigation and supports dismissal", async () => {
   const draw = await render();
-  await click('[aria-label="System Online"]');
+  const trigger = 'button[aria-label="Health checks"]';
+  const dialog = '[role="dialog"][aria-label="Health checks"]';
+  await click(trigger);
+  expect(document.activeElement?.matches(dialog)).toBe(true);
   const link = required<HTMLAnchorElement>('nav a[href="#/skills"]');
+  await act(async () => link.focus());
   await pointer(link);
   await act(async () => link.click());
   await draw();
   expect(required("#main").textContent).toContain("#/skills");
-  expect(document.querySelector('[aria-label="Health checks"]')).not.toBeNull();
+  expect(document.querySelector(dialog)).not.toBeNull();
   await act(async () => { window.location.hash = "#/settings"; });
   await draw();
-  expect(document.querySelector('[aria-label="Health checks"]')).not.toBeNull();
+  expect(document.querySelector(dialog)).not.toBeNull();
   await click('[aria-label="Close Doctor"]');
-  expect(document.querySelector('[aria-label="Health checks"]')).toBeNull();
-  await click('[aria-label="System Online"]');
+  expect(document.querySelector(dialog)).toBeNull();
+  expect(document.activeElement?.matches(trigger)).toBe(true);
+  await click(trigger);
   await pointer(required("#main"));
-  expect(document.querySelector('[aria-label="Health checks"]')).toBeNull();
+  expect(document.querySelector(dialog)).toBeNull();
   for (const [value, ctrl] of [["Escape", false], ["c", true]] as const) {
-    await click('[aria-label="System Online"]');
+    await click(trigger);
+    expect(document.activeElement?.matches(dialog)).toBe(true);
     await key(value, ctrl);
-    expect(document.querySelector('[aria-label="Health checks"]')).toBeNull();
+    expect(document.querySelector(dialog)).toBeNull();
+    expect(document.activeElement?.matches(trigger)).toBe(true);
   }
 });
 
