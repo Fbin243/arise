@@ -1,0 +1,4 @@
+- Dashboard: 884 tests passed on rerun. Before the fix, cold navigation and both dismissal regressions failed. The initial full run had one transient Guardrails editor failure. See `*-review-dashboard-tests*.txt`.
+- `bun run check:fast` (267 smoke tests), `bun run build`, and `bun run forbidden-paths` passed. See `review-check-fast.txt`, `review-build.txt`, `review-forbidden-paths.txt`, `review-commit-checks.txt`.
+- Isolated Chrome previews: after dismissal and HTTP 503, the desktop screenshot shows the new alert; at 390×844 Chrome confirmed it below the fold. Both retries reached Terminated. See `*-review-*-stop-dismissed.png` and `review-browser-results.txt`.
+- The original Done and Stop flow screenshots remain in `before-*-done-detail.png`, `after-*-done-detail.png`, and `after-*-stop-{pending,error,success}.png`.
