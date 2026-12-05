@@ -1,7 +1,15 @@
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { bytesToMb, checkSmokeBudgets, type Metrics, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
+import {
+  bytesToMb,
+  checkSmokeBudgets,
+  type Metrics,
+  overrideBudgets,
+  parseMacFootprintBytes,
+  parseRssKb,
+  readBudgets,
+} from "./binary-metrics.ts";
 import { hostTarget, outfileFor } from "./binary-targets.ts";
 import { readSmokeVersion, stopSmokeProcess } from "./smoke-process.ts";
 
@@ -10,6 +18,7 @@ const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const BARE_PATH = "/usr/bin:/bin";
 const idleMs = Number(flag("idle") ?? 3) * 1000;
+const memoryMetric = process.platform === "darwin" ? "physical footprint" : "rss";
 
 function inherited(env: Record<string, string | undefined>): Record<string, string> {
   return Object.fromEntries(
@@ -56,9 +65,16 @@ async function authed(at: number, token: string, route: string): Promise<string>
   return res.text();
 }
 
-function rssMb(pid: number): number {
-  const res = Bun.spawnSync(["ps", "-o", "rss=", "-p", String(pid)]);
-  return parseRssKb(res.stdout.toString()) / 1024;
+function idleMemoryMb(pid: number): number {
+  const id = String(pid);
+  const command =
+    process.platform === "darwin"
+      ? ["/usr/bin/footprint", "--noCategories", "--format", "bytes", "--pid", id]
+      : ["ps", "-o", "rss=", "-p", id];
+  const res = Bun.spawnSync(command);
+  if (res.exitCode !== 0) fail(`cannot measure ${memoryMetric} for daemon ${id}: ${res.stderr.toString().trim()}`);
+  const output = res.stdout.toString();
+  return process.platform === "darwin" ? bytesToMb(parseMacFootprintBytes(output)) : parseRssKb(output) / 1024;
 }
 
 if (!args.includes("--no-build")) {
@@ -83,7 +99,7 @@ async function measureDaemon(port: number, home: string, daemon: Bun.Subprocess,
   if (!(await authed(port, token, "/api/pipelines")).includes('"code-quest"')) fail("registry has no code-quest pipeline");
   if (!(await authed(port, token, "/api/webhooks")).includes('"github"')) fail("registry has no github webhook");
   await Bun.sleep(idleMs);
-  return { startupMs, rssMb: rssMb(daemon.pid), binaryMb: bytesToMb(statSync(binary).size) };
+  return { startupMs, rssMb: idleMemoryMb(daemon.pid), binaryMb: bytesToMb(statSync(binary).size) };
 }
 
 async function sampleSmoke(sample: number): Promise<Metrics> {
@@ -127,7 +143,7 @@ async function sampleSmoke(sample: number): Promise<Metrics> {
 
 function reportSample(metrics: Metrics): void {
   console.log(
-    `binary ${metrics.binaryMb.toFixed(1)} MB, startup ${metrics.startupMs.toFixed(0)} ms, rss ${metrics.rssMb.toFixed(1)} MB after ${String(idleMs / 1000)}s idle`,
+    `binary ${metrics.binaryMb.toFixed(1)} MB, startup ${metrics.startupMs.toFixed(0)} ms, ${memoryMetric} ${metrics.rssMb.toFixed(1)} MB after ${String(idleMs / 1000)}s idle`,
   );
 }
 

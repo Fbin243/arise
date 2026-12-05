@@ -1,5 +1,13 @@
 import { describe, expect, it, mock } from "bun:test";
-import { bytesToMb, checkBudgets, checkSmokeBudgets, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
+import {
+  bytesToMb,
+  checkBudgets,
+  checkSmokeBudgets,
+  overrideBudgets,
+  parseMacFootprintBytes,
+  parseRssKb,
+  readBudgets,
+} from "./binary-metrics.ts";
 
 const budgets = { startupMs: 2000, rssMb: 250, binaryMb: 120 };
 
@@ -13,7 +21,7 @@ describe("binary metrics", () => {
     const problems = checkBudgets({ startupMs: 2500, rssMb: 300, binaryMb: 121 }, budgets);
     expect(problems).toEqual([
       "startup 2500.0ms exceeds the budget of 2000ms",
-      "rss 300.0MB exceeds the budget of 250MB",
+      "idle memory 300.0MB exceeds the budget of 250MB",
       "binary size 121.0MB exceeds the budget of 120MB",
     ]);
   });
@@ -22,6 +30,20 @@ describe("binary metrics", () => {
     expect(parseRssKb(" 153600\n")).toBe(153600);
     expect(() => parseRssKb("")).toThrow("cannot parse rss");
     expect(bytesToMb(2 * 1024 * 1024)).toBe(2);
+  });
+
+  it("uses the current macOS physical footprint rather than the peak or region summary", () => {
+    const output = [
+      "arise [16915]: 64-bit    Footprint: 122340336 B (16384 bytes per page)",
+      "Auxiliary data:",
+      "    phys_footprint_peak: 149210096 B",
+      "    phys_footprint: 122373104 B",
+    ].join("\n");
+    const footprintMb = bytesToMb(parseMacFootprintBytes(output));
+    expect(footprintMb).toBeCloseTo(116.7, 1);
+    expect(checkBudgets({ startupMs: 100, rssMb: footprintMb, binaryMb: 98.7 }, budgets)).toEqual([]);
+    expect(() => parseMacFootprintBytes("    phys_footprint_peak: 149210096 B")).toThrow("cannot parse");
+    expect(() => parseMacFootprintBytes("    phys_footprint: 122.4 MB")).toThrow("cannot parse");
   });
 
   it("overrides single budgets", () => {
@@ -71,7 +93,7 @@ describe("startup budget confirmation", () => {
     const measure = mock(async () => ({ ...slow, rssMb: 300, binaryMb: 121 }));
     expect(await checkSmokeBudgets(measure, ciBudgets, true)).toEqual([
       startupProblem,
-      "rss 300.0MB exceeds the budget of 250MB",
+      "idle memory 300.0MB exceeds the budget of 250MB",
       "binary size 121.0MB exceeds the budget of 120MB",
     ]);
     expect(measure).toHaveBeenCalledTimes(1);
@@ -79,7 +101,7 @@ describe("startup budget confirmation", () => {
 
   it("stops confirmation if a later sample exceeds the memory budget", async () => {
     const measure = mock(async () => ({ ...normal, rssMb: 300 })).mockResolvedValueOnce(slow);
-    expect(await checkSmokeBudgets(measure, ciBudgets, true)).toEqual(["rss 300.0MB exceeds the budget of 250MB"]);
+    expect(await checkSmokeBudgets(measure, ciBudgets, true)).toEqual(["idle memory 300.0MB exceeds the budget of 250MB"]);
     expect(measure).toHaveBeenCalledTimes(2);
   });
 

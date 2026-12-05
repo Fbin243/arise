@@ -22,10 +22,16 @@ export function parseRssKb(output: string): number {
   return value;
 }
 
+export function parseMacFootprintBytes(output: string): number {
+  const bytes = Number(/^\s*phys_footprint:\s+(\d+) B$/m.exec(output)?.[1]);
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new Error("cannot parse macOS physical footprint in bytes");
+  return bytes;
+}
+
 export function checkBudgets(metrics: Metrics, budgets: Budgets): string[] {
   const rows: [string, number, number, string][] = [
     ["startup", metrics.startupMs, budgets.startupMs, "ms"],
-    ["rss", metrics.rssMb, budgets.rssMb, "MB"],
+    ["idle memory", metrics.rssMb, budgets.rssMb, "MB"],
     ["binary size", metrics.binaryMb, budgets.binaryMb, "MB"],
   ];
   return rows.flatMap(([name, value, limit, unit]) =>
