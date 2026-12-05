@@ -1,0 +1,28 @@
+Arise v1.4.26, isolated lab daemon on 127.0.0.1:7850
+
+Run 1
+$ bin/lab-api GET '/api/analytics?from=2026-12-04&to=2026-12-01' -w ' HTTP %{http_code}\n'
+{"from":1796342400000,"to":1796083200000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}} HTTP 200
+exit=0
+$ bin/lab-api GET '/api/analytics?from=2026-02-31&to=2026-03-05' -w ' HTTP %{http_code}\n'
+{"from":1772496000000,"to":1772668800000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}} HTTP 200
+exit=0
+$ bin/arise-lab analytics --from=2026-12-04 --to=2026-12-01 --json
+{"data":{"from":1796342400000,"to":1796083200000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}}}
+exit=0
+$ bin/lab-api GET '/api/analytics?from=2026-12-01&to=2026-12-04' -w ' HTTP %{http_code}\n'
+{"from":1796083200000,"to":1796342400000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}} HTTP 200
+exit=0
+Run 2
+$ bin/lab-api GET '/api/analytics?from=2026-12-04&to=2026-12-01' -w ' HTTP %{http_code}\n'
+{"from":1796342400000,"to":1796083200000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}} HTTP 200
+exit=0
+$ bin/lab-api GET '/api/analytics?from=2026-02-31&to=2026-03-05' -w ' HTTP %{http_code}\n'
+{"from":1772496000000,"to":1772668800000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}} HTTP 200
+exit=0
+$ bin/arise-lab analytics --from=2026-12-04 --to=2026-12-01 --json
+{"data":{"from":1796342400000,"to":1796083200000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}}}
+exit=0
+$ bin/lab-api GET '/api/analytics?from=2026-12-01&to=2026-12-04' -w ' HTTP %{http_code}\n'
+{"from":1796083200000,"to":1796342400000,"groupBy":"day","rows":[],"total":{"usd":0,"tokens":0,"runs":0}} HTTP 200
+exit=0
