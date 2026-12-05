@@ -1,0 +1,15 @@
+$ bun --eval 'import { setup } from "./packages/server/src/app/test-support.ts";
+const { app } = setup();
+for (const [path, control] of [["/api/requests", "{}"], ["/api/routes/test", "{}"], ["/api/registry/validate", '\''{"path":123}'\'']]) {
+  for (const body of ["{", control]) {
+    const response = await app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body });
+    console.log(`POST ${path} ${body} -> ${response.status} ${await response.text()}`);
+  }
+}'
+POST /api/requests { -> 400 {"error":"Malformed JSON in request body"}
+POST /api/requests {} -> 400 {"error":"text required; source required"}
+POST /api/routes/test { -> 400 {"error":"Malformed JSON in request body"}
+POST /api/routes/test {} -> 400 {"error":"text required; source required"}
+POST /api/registry/validate { -> 400 {"error":"Malformed JSON in request body"}
+POST /api/registry/validate {"path":123} -> 400 {"error":"path: Invalid input: expected string, received number"}
+Exit code: 0
