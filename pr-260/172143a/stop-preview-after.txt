@@ -1,0 +1,45 @@
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli stop
+Use arise stop <id> to stop one quest or arise stop --all to stop everything.
+exit: 1
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli stop --json
+{"error":{"code":"INVALID_ARGUMENT","message":"Use arise stop <id> to stop one quest or arise stop --all to stop everything."}}
+exit: 1
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT /api/pipelines/stop-evidence\?scope=user \{\"value\":\{\"description\":\"Wait\ for\ an\ isolated\ stop\ check\",\"steps\":\[\{\"id\":\"wait-for-stop\",\"uses\":\"wait\",\"with\":\{\"triggers\":\[\{\"when\":\"custom.stop-evidence\",\"then\":\{\"uses\":\"wait.resolve\",\"with\":\{\"outcome\":\"success\"\}\}\}\]\}\}\]\}\}
+{"ok":true,"id":"stop-evidence","scope":"user","paths":["/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/a282831fe4/home/pipelines/stop-evidence.yaml"],"reloadProblems":["base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml"],"entry":{"id":"stop-evidence","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/a282831fe4/home/pipelines/stop-evidence.yaml","value":{"id":"stop-evidence","description":"Wait for an isolated stop check","guardrails":[],"deliver":[],"steps":[{"id":"wait-for-stop","uses":"wait","with":{"triggers":[{"when":"custom.stop-evidence","then":{"uses":"wait.resolve","with":{"outcome":"success"}}}]},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/a282831fe4/home/pipelines/stop-evidence.yaml":"description: Wait for an isolated stop check\nsteps:\n  - id: wait-for-stop\n    uses: wait\n    with:\n      triggers:\n        - when: custom.stop-evidence\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\nid: stop-evidence\n"},"doc":{"description":"Wait for an isolated stop check","steps":[{"id":"wait-for-stop","uses":"wait","with":{"triggers":[{"when":"custom.stop-evidence","then":{"uses":"wait.resolve","with":{"outcome":"success"}}}]}}],"id":"stop-evidence"}}}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text":"Stop evidence quest","source":"cli","pipeline":"stop-evidence"}'
+{"id":"0ee3ec4c-3e4e-4afb-a168-ba61cbb8d13b","pipeline":"stop-evidence","route":{"by":"explicit","rule":"stop-evidence"}}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli stop 0ee3ec4c --reason fixture\ reason
+ok
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/0ee3ec4c-3e4e-4afb-a168-ba61cbb8d13b
+{"id":"0ee3ec4c-3e4e-4afb-a168-ba61cbb8d13b","repoId":null,"title":"Stop evidence quest","branch":null,"worktree":null,"slug":null,"stage":"failed","activity":"exited","status":"terminated","lane":"done","needsHumanReason":null,"pause":null,"progress":[{"id":"wait-for-stop","status":"halted"}],"fixLoops":0,"costUsd":0,"facts":{"route":{"by":"explicit","rule":"stop-evidence","request":"5ddf0f6e-c1e6-4903-a44e-3973c2ade683"},"route.with":{}},"labels":{},"plan":null,"createdAt":1796444982187,"startedAt":1796444982189,"updatedAt":1796444982369,"sessions":[],"prompt":"Stop evidence quest","sessionId":null,"pipeline":"stop-evidence","route":{"by":"explicit","rule":"stop-evidence"},"events":[{"id":"01494e00-a510-4b2d-b3b7-04019c451c7a","kind":"queued","detail":"Stop evidence quest","ts":1796444982187},{"id":"8b69b742-5dff-40dc-bcf3-c00c957bbae1","kind":"stage","detail":"wait-for-stop","ts":1796444982189},{"id":"531ae23f-7334-4643-a31b-2dc16160adf0","kind":"stage","detail":"wait-for-stop","ts":1796444982191},{"id":"6c42e3ef-c375-4cd6-be50-668a05c66200","kind":"workspace.range","detail":"{\"stepId\":\"wait-for-stop\",\"runId\":\"477a1279-7053-41eb-b9df-9b1cec577408\",\"before\":null,\"after\":null}","ts":1796444982194},{"id":"de7ccc84-6822-4f30-9bb1-0d5f29145d43","kind":"terminated","detail":"fixture reason","ts":1796444982369}],"costs":[],"steps":[{"id":"wait-for-stop","kind":"wait","stage":"wait-for-stop","bot":null,"needs":[],"on":{},"status":"halted","attempts":1,"detail":"fixture reason","outputFile":null,"updatedAt":1796444982369,"enteredAt":1796444982191,"loops":{"fail":0,"revise":0,"timeout":0},"retries":0,"resumes":0,"timeoutMin":90,"maxWaitMin":null}]}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli stop --all
+ok
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":true}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/resume
+{"ok":true}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli stop missing-quest --all
+ok
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":true}
+exit: 0

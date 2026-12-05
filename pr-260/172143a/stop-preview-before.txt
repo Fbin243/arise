@@ -1,0 +1,18 @@
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli stop
+ok
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":true}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/resume
+{"ok":true}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli stop --json
+{"data":{"ok":true}}
+exit: 0
+% python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":true}
+exit: 0

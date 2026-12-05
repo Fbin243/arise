@@ -1,0 +1,13 @@
+% NO_COLOR=1 bun test --ci --coverage --coverage-reporter=lcov --coverage-dir /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-246-coverage-before.OZazul ./packages/cli/src/main.test.ts ./packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 20 pass
+ 0 fail
+ 90 expect() calls
+Ran 20 tests across 2 files. [1497.00ms]
+exit: 0
+% awk '/^SF:/{main=$0 ~ /packages\/cli\/src\/main\.ts$/} main && /^DA:(212|213|215),/' /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-246-coverage-before.OZazul/lcov.info
+DA:212,0
+DA:213,0
+DA:215,0
+exit: 0

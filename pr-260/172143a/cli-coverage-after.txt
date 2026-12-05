@@ -1,0 +1,13 @@
+% NO_COLOR=1 bun test --ci --parallel=4 --coverage --coverage-reporter=lcov --coverage-dir /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-246-coverage-after.SHFxwV ./packages/cli/src/main.test.ts ./packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 21 pass
+ 0 fail
+ 100 expect() calls
+Ran 21 tests across 2 files. [2.06s]
+exit: 0
+% awk -F, '/^SF:/{main=$0 ~ /packages\/cli\/src\/main\.ts$/} main && /^DA:(212|213|215),/ {print; if ($2 > 0) covered++} END {exit covered != 3}' /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-246-coverage-after.SHFxwV/lcov.info
+DA:212,3
+DA:213,1
+DA:215,2
+exit: 0
