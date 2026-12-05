@@ -1,0 +1,23 @@
+Open #/config and then #/keys; repeat. Keys says Stored in ~/.arise/.env at all three viewports.
+$ bin/arise-lab --json key set ARISE_QA_SYNTHETIC_1437 --stdin (stdin: synthetic fixture)
+{"data":{"ok":true,"name":"ARISE_QA_SYNTHETIC_1437","created":true}}
+exit=0
+$ grep -q "^ARISE_QA_SYNTHETIC_1437=" home/.env
+exit=0 (key found in the lab daemon home, value omitted)
+$ bin/arise-lab --json key delete ARISE_QA_SYNTHETIC_1437
+{"data":{"ok":true,"name":"ARISE_QA_SYNTHETIC_1437"}}
+exit=0
+$ bin/arise-lab --json key set ARISE_QA_SYNTHETIC_1437 --stdin (stdin: synthetic fixture)
+{"data":{"ok":true,"name":"ARISE_QA_SYNTHETIC_1437","created":true}}
+exit=0
+$ grep -q "^ARISE_QA_SYNTHETIC_1437=" home/.env
+exit=0 (key found in the lab daemon home, value omitted)
+$ bin/arise-lab --json key delete ARISE_QA_SYNTHETIC_1437
+{"data":{"ok":true,"name":"ARISE_QA_SYNTHETIC_1437"}}
+exit=0
+$ sed -n "262,265p" source/docs/setup.md
+The home is `~/.arise/`, overridden with `ARISE_HOME`. It contains:
+
+- `config.yaml`: settings and pack declarations.
+- `.env`: secrets; process variables take precedence. Keep mode `0600`.
+exit=0
