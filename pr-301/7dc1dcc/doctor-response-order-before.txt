@@ -1,0 +1,40 @@
+Dashboard build before the review fix (990defb9)
+$ bun x playwright test browser/health-checks.spec.ts --browser=chromium --grep 'when it arrives before status recovers' --output=reports/browser
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › browser/health-checks.spec.ts:219:1 › reconnect uses the fresh Doctor response when it arrives before status recovers (11.5s)
+
+
+  1) [chromium] › browser/health-checks.spec.ts:219:1 › reconnect uses the fresh Doctor response when it arrives before status recovers 
+
+    Error: expect(locator).toBeHidden() failed
+
+    Locator:  getByRole('dialog', { name: 'Health checks' }).getByText(/^Last successful check · Stale/)
+    Expected: hidden
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeHidden" getByRole('dialog', { name: 'Health checks' }).getByText(/^Last successful check · Stale/) with timeout 5000ms
+      - waiting for getByRole('dialog', { name: 'Health checks' }).getByText(/^Last successful check · Stale/)
+        14 × locator resolved to <p class="mb-2 font-mono text-2xs text-warn">Last successful check · Stale · checked 8:00:00 PM</p>
+           - unexpected value "visible"
+
+
+      245 |     statusReply.resolve();
+      246 |     await expect(trigger).toHaveAccessibleDescription("System Online");
+    > 247 |     await expect(stale).toBeHidden();
+          |                         ^
+      248 |     await expect(trigger).toHaveAttribute("data-tone", "success");
+      249 |     await expect(dialog.getByRole("button", { name: "Re-check" })).toBeEnabled();
+      250 |     expect(doctorRequests).toBe(1);
+        at /Users/lap15223/.arise/worktrees/arise/arise_doctor-stale-daemon-ff9e5b38/packages/dashboard/browser/health-checks.spec.ts:247:25
+
+    Error Context: reports/browser/browser-health-checks-reco-e9050-ives-before-status-recovers-chromium/error-context.md
+
+    Error Context: reports/browser/browser-health-checks-reco-e9050-ives-before-status-recovers-chromium/error-context.md
+
+  1 failed
+    [chromium] › browser/health-checks.spec.ts:219:1 › reconnect uses the fresh Doctor response when it arrives before status recovers 
+Exit code: 1

@@ -1,0 +1,131 @@
+origin/main d8f9fae8 dashboard build; regression spec from the branch
+$ bun x playwright test browser/health-checks.spec.ts --browser=chromium --grep 'browser disconnect|status polling|a failed Doctor request'
+
+Running 4 tests using 1 worker
+
+  ✘  1 [chromium] › browser/health-checks.spec.ts:167:3 › browser disconnect and automatic recovery at 1440×900 (5.9s)
+  ✘  2 [chromium] › browser/health-checks.spec.ts:167:3 › browser disconnect and automatic recovery at 1024×700 (5.5s)
+  ✘  3 [chromium] › browser/health-checks.spec.ts:209:1 › a failed Doctor request stales the report even when status is healthy (5.2s)
+  ✘  4 [chromium] › browser/health-checks.spec.ts:219:1 › status polling recovers from daemon failures without a browser reconnect (10.2s)
+
+
+  1) [chromium] › browser/health-checks.spec.ts:167:3 › browser disconnect and automatic recovery at 1440×900 
+
+    Error: expect(locator).toHaveAccessibleDescription(expected) failed
+
+    Locator:  getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+    Expected: "System Offline"
+    Received: "System Online"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAccessibleDescription" getByRole('banner').getByRole('button', { name: 'Health checks', exact: true }) with timeout 5000ms
+      - waiting for getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+        14 × locator resolved to <button type="button" data-icon-button="" data-tone="success" aria-expanded="true" aria-haspopup="dialog" aria-label="Health checks" aria-description="System Online" title="Health checks · System Online" class="icon-action text-muted enabled:hover:text-accent data-[tone=primary]:text-accent data-[tone=success]:text-ok data-[tone=success]:enabled:hover:text-ok data-[tone=warning]:text-warn data-[tone=warning]:enabled:hover:text-warn data-[tone=danger]:text-bad data-[tone=danger]:enabled:hover:text-bad …>…</button>
+           - unexpected value "System Online"
+
+
+      181 |     try {
+      182 |       await context.setOffline(true);
+    > 183 |       await expect(trigger).toHaveAccessibleDescription("System Offline");
+          |                             ^
+      184 |       await expect(trigger).not.toHaveAttribute("data-tone", "success");
+      185 |       await dialog.getByRole("button", { name: "Re-check" }).click();
+      186 |       await expect(dialog.getByRole("status")).toHaveText("Could not re-check: the browser is offline");
+        at /Users/lap15223/.arise/worktrees/arise/doctor-221-before/packages/dashboard/browser/health-checks.spec.ts:183:29
+
+    Error Context: test-results/browser-health-checks-brow-d5086-omatic-recovery-at-1440×900-chromium/error-context.md
+
+    Error Context: test-results/browser-health-checks-brow-d5086-omatic-recovery-at-1440×900-chromium/error-context.md
+
+  2) [chromium] › browser/health-checks.spec.ts:167:3 › browser disconnect and automatic recovery at 1024×700 
+
+    Error: expect(locator).toHaveAccessibleDescription(expected) failed
+
+    Locator:  getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+    Expected: "System Offline"
+    Received: "System Online"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAccessibleDescription" getByRole('banner').getByRole('button', { name: 'Health checks', exact: true }) with timeout 5000ms
+      - waiting for getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+        14 × locator resolved to <button type="button" data-icon-button="" data-tone="success" aria-expanded="true" aria-haspopup="dialog" aria-label="Health checks" aria-description="System Online" title="Health checks · System Online" class="icon-action text-muted enabled:hover:text-accent data-[tone=primary]:text-accent data-[tone=success]:text-ok data-[tone=success]:enabled:hover:text-ok data-[tone=warning]:text-warn data-[tone=warning]:enabled:hover:text-warn data-[tone=danger]:text-bad data-[tone=danger]:enabled:hover:text-bad …>…</button>
+           - unexpected value "System Online"
+
+
+      181 |     try {
+      182 |       await context.setOffline(true);
+    > 183 |       await expect(trigger).toHaveAccessibleDescription("System Offline");
+          |                             ^
+      184 |       await expect(trigger).not.toHaveAttribute("data-tone", "success");
+      185 |       await dialog.getByRole("button", { name: "Re-check" }).click();
+      186 |       await expect(dialog.getByRole("status")).toHaveText("Could not re-check: the browser is offline");
+        at /Users/lap15223/.arise/worktrees/arise/doctor-221-before/packages/dashboard/browser/health-checks.spec.ts:183:29
+
+    Error Context: test-results/browser-health-checks-brow-66fd6-omatic-recovery-at-1024×700-chromium/error-context.md
+
+    Error Context: test-results/browser-health-checks-brow-66fd6-omatic-recovery-at-1024×700-chromium/error-context.md
+
+  3) [chromium] › browser/health-checks.spec.ts:209:1 › a failed Doctor request stales the report even when status is healthy 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('dialog', { name: 'Health checks' }).getByRole('status')
+    Expected substring: "Doctor is unavailable"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('dialog', { name: 'Health checks' }).getByRole('status') with timeout 5000ms
+      - waiting for getByRole('dialog', { name: 'Health checks' }).getByRole('status')
+
+
+      211 |   await page.route("**/api/health/doctor", (route) => route.fulfill({ status: 503, json: { error: "Doctor is unavailable" } }));
+      212 |   await dialog.getByRole("button", { name: "Re-check" }).click();
+    > 213 |   await expect(dialog.getByRole("status")).toContainText("Doctor is unavailable");
+          |                                            ^
+      214 |   await expect(trigger).toHaveAccessibleDescription("System Online");
+      215 |   await expect(trigger).toHaveAttribute("data-tone", "neutral");
+      216 |   await expect(dialog.getByText(/^Last successful check · Stale/)).toBeVisible();
+        at /Users/lap15223/.arise/worktrees/arise/doctor-221-before/packages/dashboard/browser/health-checks.spec.ts:213:44
+
+    Error Context: test-results/browser-health-checks-a-fa-2a282-even-when-status-is-healthy-chromium/error-context.md
+
+    Error Context: test-results/browser-health-checks-a-fa-2a282-even-when-status-is-healthy-chromium/error-context.md
+
+  4) [chromium] › browser/health-checks.spec.ts:219:1 › status polling recovers from daemon failures without a browser reconnect 
+
+    Error: expect(locator).toHaveAccessibleDescription(expected) failed
+
+    Locator:  getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+    Expected: "System Unavailable"
+    Received: "System Online"
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "toHaveAccessibleDescription" getByRole('banner').getByRole('button', { name: 'Health checks', exact: true }) with timeout 10000ms
+      - waiting for getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+        24 × locator resolved to <button type="button" data-icon-button="" data-tone="success" aria-expanded="true" aria-haspopup="dialog" aria-label="Health checks" aria-description="System Online" title="Health checks · System Online" class="icon-action text-muted enabled:hover:text-accent data-[tone=primary]:text-accent data-[tone=success]:text-ok data-[tone=success]:enabled:hover:text-ok data-[tone=warning]:text-warn data-[tone=warning]:enabled:hover:text-warn data-[tone=danger]:text-bad data-[tone=danger]:enabled:hover:text-bad …>…</button>
+           - unexpected value "System Online"
+
+
+      230 |   });
+      231 |   try {
+    > 232 |     await expect(trigger).toHaveAccessibleDescription("System Unavailable", { timeout: 10_000 });
+          |                           ^
+      233 |     expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+      234 |     const stale = dialog.getByText(/^Last successful check · Stale/);
+      235 |     await expect(stale).toBeVisible();
+        at /Users/lap15223/.arise/worktrees/arise/doctor-221-before/packages/dashboard/browser/health-checks.spec.ts:232:27
+
+    Error Context: test-results/browser-health-checks-stat-23f48-without-a-browser-reconnect-chromium/error-context.md
+
+    Error Context: test-results/browser-health-checks-stat-23f48-without-a-browser-reconnect-chromium/error-context.md
+
+  4 failed
+    [chromium] › browser/health-checks.spec.ts:167:3 › browser disconnect and automatic recovery at 1440×900 
+    [chromium] › browser/health-checks.spec.ts:167:3 › browser disconnect and automatic recovery at 1024×700 
+    [chromium] › browser/health-checks.spec.ts:209:1 › a failed Doctor request stales the report even when status is healthy 
+    [chromium] › browser/health-checks.spec.ts:219:1 › status polling recovers from daemon failures without a browser reconnect 
+Exit code: 1
