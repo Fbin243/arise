@@ -28,16 +28,22 @@ export function useDoctor(health: HealthStatus) {
     queryKey: ["doctor"], queryFn: api.doctor, refetchInterval: 30_000, refetchOnReconnect: "always", retry: false,
   });
   const [offlineRecheck, setOfflineRecheck] = useState<{ checkedAt: number; failedAt: number } | null>(null);
+  const [statusFailure, setStatusFailure] = useState<{ statusCheckedAt: number; reportCheckedAt: number } | null>(null);
+  if (health.failed && statusFailure?.statusCheckedAt !== health.checkedAt) {
+    setStatusFailure({ statusCheckedAt: health.checkedAt, reportCheckedAt: doctor.dataUpdatedAt });
+  }
   const statusStale = useLastUnavailableCheck(!online || health.failed, health.checkedAt);
-  const reportStale = useLastUnavailableCheck(!online || health.failed || doctor.isError, doctor.dataUpdatedAt);
+  const reportStaleSinceOffline = useLastUnavailableCheck(!online, doctor.dataUpdatedAt);
+  const reportStale = reportStaleSinceOffline || health.failed || doctor.isError ||
+    statusFailure?.reportCheckedAt === doctor.dataUpdatedAt;
   const daemonFailed = useRef(false);
   const { refetch } = doctor;
   useEffect(() => {
     if (health.failed) daemonFailed.current = true;
     if (statusStale || !daemonFailed.current) return;
     daemonFailed.current = false;
-    void refetch({ cancelRefetch: false });
-  }, [health.failed, statusStale, refetch]);
+    if (reportStale) void refetch({ cancelRefetch: false });
+  }, [health.failed, statusStale, reportStale, refetch]);
 
   const recheck = () => {
     if (isOnline()) {

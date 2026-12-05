@@ -146,6 +146,37 @@ test("daemon status recovery refreshes a retained Doctor report while the browse
   expect(popup?.querySelector('[role="status"]')?.textContent).toBe("");
 });
 
+test("a reconnect report becomes current after the failed status check recovers", async () => {
+  let calls = 0;
+  setHttpClient(createApiClient("http://layout.test", async () => {
+    calls++;
+    return Response.json({ at: calls, status: "ok", checks: [] });
+  }));
+  const failed = { stopped: false, checkedAt: 1, failed: true };
+  const { container, client, update } = await render(<HealthIndicator health={failed} />);
+  await act(async () => { await Bun.sleep(10); });
+  const trigger = container.querySelector("button");
+  await act(async () => trigger?.click());
+  const popup = document.querySelector("section[role=dialog]");
+  try {
+    await act(async () => onlineManager.setOnline(false));
+    expect(trigger?.getAttribute("aria-description")).toBe("System Offline");
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await client.refetchQueries({ queryKey: ["doctor"] }, { cancelRefetch: false });
+      await Bun.sleep(10);
+    });
+    expect(calls).toBe(2);
+    expect(popup?.textContent).toContain("Last successful check · Stale");
+    await update(<HealthIndicator health={{ ...failed, checkedAt: 2, failed: false }} />);
+    expect(trigger?.dataset.tone).toBe("success");
+    expect(popup?.textContent).not.toContain("Last successful check · Stale");
+    expect(calls).toBe(2);
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
+});
+
 test("kanban lanes size to available space and toggles keep stable geometry", () => {
   const html = renderToStaticMarkup(<Board quests={[]} open={null} onOpen={() => undefined} />);
   expect(html).toContain("@container min-w-0");

@@ -282,6 +282,44 @@ test("a failed Doctor request stales the report even when status is healthy", as
   await expect(dialog.getByText(/^Last successful check · Stale/)).toBeVisible();
 });
 
+test("reconnect uses the fresh Doctor response when it arrives before status recovers", async ({ page, context }) => {
+  const { trigger, dialog } = await openHealthyDoctor(page);
+  const statusReply = Promise.withResolvers<void>();
+  const extraDoctorReply = Promise.withResolvers<void>();
+  let statusDown = true;
+  let doctorRequests = 0;
+  await page.route("**/api/status", async (route) => {
+    if (statusDown) return route.fulfill({ status: 503 });
+    await statusReply.promise;
+    return route.fulfill({ json: { stop: false } });
+  });
+  await page.route("**/api/health/doctor", async (route) => {
+    doctorRequests++;
+    if (doctorRequests > 1) await extraDoctorReply.promise;
+    return route.fulfill({ json: recovered });
+  });
+  try {
+    await expect(trigger).toHaveAccessibleDescription("System Unavailable", { timeout: 10_000 });
+    await context.setOffline(true);
+    await expect(trigger).toHaveAccessibleDescription("System Offline");
+    statusDown = false;
+    await context.setOffline(false);
+    const stale = dialog.getByText(/^Last successful check · Stale/);
+    await expect(dialog.getByText("Fresh daemon check")).toBeVisible();
+    await expect(stale).toBeVisible();
+    await expect(trigger).toHaveAccessibleDescription("System Unavailable");
+    statusReply.resolve();
+    await expect(trigger).toHaveAccessibleDescription("System Online");
+    await expect(stale).toBeHidden();
+    await expect(trigger).toHaveAttribute("data-tone", "success");
+    await expect(dialog.getByRole("button", { name: "Re-check" })).toBeEnabled();
+    expect(doctorRequests).toBe(1);
+  } finally {
+    statusReply.resolve();
+    extraDoctorReply.resolve();
+  }
+});
+
 test("status polling recovers from daemon failures without a browser reconnect", async ({ page }) => {
   const { trigger, dialog } = await openHealthyDoctor(page);
   let daemonDown = true;
