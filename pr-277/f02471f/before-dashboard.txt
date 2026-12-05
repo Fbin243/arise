@@ -1,0 +1,31 @@
+$ bun test packages/dashboard/src/performance-boundaries.test.tsx -t "resuming the filtered log tail"
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/performance-boundaries.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+386 |   history.emit("during pause");
+387 |   expect(rows()).toEqual(["snapshot", "before pause"]);
+388 |   await toggle("live");
+389 |   await act(async () => history.replay());
+390 |   await flush();
+391 |   expect(rows()).toEqual(["snapshot", "before pause", "during pause"]);
+                       ^
+error: expect(received).toEqual(expected)
+
+@@ -3,3 +3,2 @@
+    "before pause",
+-   "during pause",
+  ]
+
+- Expected  - 1
++ Received  + 0
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-208-before-91e4c8a7/packages/dashboard/src/performance-boundaries.test.tsx:391:18)
+(fail) resuming the filtered log tail catches up in order across repeated pauses [121.11ms]
+
+ 0 pass
+ 10 filtered out
+ 1 fail
+ 4 expect() calls
+Ran 1 test across 1 file. [1098.00ms]
+exit: 1

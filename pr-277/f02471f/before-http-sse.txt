@@ -1,0 +1,55 @@
+$ bun test packages/server/src/http/routes-logs.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/routes-logs.test.ts:
+17 |   const app = opsRoutes({ engine, log });
+18 |   const snapshot = async (query = "") => {
+19 |     const response = await app.request(`/logs?replay=1${query}`);
+20 |     expect(response.status).toBe(200);
+21 |     const data = (await response.json()) as Snapshot;
+22 |     expect(data.cursor).toEqual(expect.any(String));
+                             ^
+error: expect(received).toEqual(expected)
+
+Expected: Any<String>
+Received: undefined
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-208-before-91e4c8a7/packages/server/src/http/routes-logs.test.ts:22:25)
+      at async <anonymous> (/Users/lap15223/.arise/worktrees/arise-208-before-91e4c8a7/packages/server/src/http/routes-logs.test.ts:71:28)
+(fail) replay starts at a filtered snapshot boundary and hands off to live in file order [63.40ms]
+17 |   const app = opsRoutes({ engine, log });
+18 |   const snapshot = async (query = "") => {
+19 |     const response = await app.request(`/logs?replay=1${query}`);
+20 |     expect(response.status).toBe(200);
+21 |     const data = (await response.json()) as Snapshot;
+22 |     expect(data.cursor).toEqual(expect.any(String));
+                             ^
+error: expect(received).toEqual(expected)
+
+Expected: Any<String>
+Received: undefined
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-208-before-91e4c8a7/packages/server/src/http/routes-logs.test.ts:22:25)
+      at async <anonymous> (/Users/lap15223/.arise/worktrees/arise-208-before-91e4c8a7/packages/server/src/http/routes-logs.test.ts:113:26)
+(fail) rotated files keep their positions and an expired cursor replays the newest retained history [34.64ms]
+17 |   const app = opsRoutes({ engine, log });
+18 |   const snapshot = async (query = "") => {
+19 |     const response = await app.request(`/logs?replay=1${query}`);
+20 |     expect(response.status).toBe(200);
+21 |     const data = (await response.json()) as Snapshot;
+22 |     expect(data.cursor).toEqual(expect.any(String));
+                             ^
+error: expect(received).toEqual(expected)
+
+Expected: Any<String>
+Received: undefined
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-208-before-91e4c8a7/packages/server/src/http/routes-logs.test.ts:22:25)
+      at async <anonymous> (/Users/lap15223/.arise/worktrees/arise-208-before-91e4c8a7/packages/server/src/http/routes-logs.test.ts:144:25)
+(fail) empty snapshots replay at most 1000 newest records and legacy clients receive future logs only [29.74ms]
+
+ 0 pass
+ 3 fail
+ 6 expect() calls
+Ran 3 tests across 1 file. [1168.00ms]
+exit: 1

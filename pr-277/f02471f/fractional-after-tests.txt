@@ -1,0 +1,8 @@
+bun test packages/server/src/http/routes-logs.test.ts packages/server/src/infra/logger.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 6 pass
+ 0 fail
+ 1060 expect() calls
+Ran 6 tests across 2 files. [1.94s]
+exit: 0

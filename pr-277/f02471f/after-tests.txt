@@ -1,0 +1,11 @@
+$ bun test packages/server/src/http/routes-logs.test.ts packages/server/src/http/registry-api.test.ts packages/dashboard/src/performance-boundaries.test.tsx packages/dashboard/src/logs.test.ts packages/dashboard/src/api-calls.test.ts packages/client/src/observation.test.ts packages/cli/src/stream-command.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/performance-boundaries.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 166 pass
+ 0 fail
+ 1465 expect() calls
+Ran 166 tests across 7 files. [11.18s]
+exit: 0

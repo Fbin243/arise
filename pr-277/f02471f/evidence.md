@@ -1,0 +1,4 @@
+- Fractional-tail HTTP regression: `tail=1.5` returned all 1,024 records before the fix and the two newest afterward, matching legacy history. See `fractional-before-tests.txt` and `fractional-after-tests.txt`.
+- All six log HTTP/reader tests and all 263 fast tests passed; see `fractional-check-fast.txt`.
+- `bun run build` and `bun run forbidden-paths` passed; see `fractional-build.txt` and `fractional-forbidden-paths.txt`.
+- This follow-up changes the server only. Prior browser evidence remains in `review-{before,after}-{1440x900,390x844}.png`.
