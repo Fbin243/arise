@@ -66,6 +66,11 @@ function pickPlanMode(grill: boolean | undefined, direct: boolean | undefined): 
   return undefined;
 }
 
+async function readQuestFacts(path: string | undefined, planMode: string | undefined): Promise<Record<string, unknown> | undefined> {
+  const facts = path === undefined ? undefined : await readInput(path);
+  return planMode === undefined ? facts : { ...facts, "plan.mode": planMode };
+}
+
 function parseLabels(text: string | undefined): Record<string, string> {
   const pairs = (text ?? "").split(",").flatMap((part) => {
     const at = part.indexOf("=");
@@ -109,7 +114,7 @@ const quest = defineCommand({
       return;
     }
     const repo = (args.repo as string | undefined) ?? currentRepo();
-    const planMode = pickPlanMode(args.grill, args.direct);
+    const facts = await readQuestFacts(args.facts, pickPlanMode(args.grill, args.direct));
     const pipeline = args.pipeline as string | undefined;
     const labels = parseLabels(args.label);
     if (args.facts !== undefined || args.mode !== undefined || args.key !== undefined) {
@@ -119,7 +124,7 @@ const quest = defineCommand({
         repo,
         pipeline,
         labels,
-        ...(args.facts === undefined ? {} : { facts: await readInput(args.facts) }),
+        ...(facts === undefined ? {} : { facts }),
         ...(args.mode === undefined ? {} : { mode: args.mode }),
         ...(args.key === undefined ? {} : { key: args.key }),
       });
@@ -130,7 +135,7 @@ const quest = defineCommand({
     }
     const { id } = await client.start(repo, args.prompt, {
       ...(pipeline === undefined ? {} : { pipeline }),
-      ...(planMode === undefined ? {} : { facts: { "plan.mode": planMode } }),
+      ...(facts === undefined ? {} : { facts }),
       ...(Object.keys(labels).length === 0 ? {} : { labels }),
     });
     console.log(`quest ${id} accepted`);
