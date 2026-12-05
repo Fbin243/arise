@@ -60,7 +60,6 @@ export function releaseConfig(env: Record<string, string | undefined>, version: 
   return {
     tag,
     version: parsed,
-    mac_runner: JSON.stringify(os),
     cli_matrix: JSON.stringify({ include: cli }),
     desktop_matrix: JSON.stringify({ include }),
     expected_assets: JSON.stringify(assets),
