@@ -110,6 +110,22 @@ test("spawned existing and named read commands produce one native JSON result", 
   expect(JSON.parse(registry.stdout).data.items[0].id).toBe("nightly");
 });
 
+test.each([
+  [["--scope=invalid"], /user.*project/],
+  [["--scope=project"], /requires --repo/],
+  [["--scope=user", "--repo=fixture-repo"], /cannot include --repo/],
+  [["--system"], /--system is not supported/],
+] as const)("registry get rejects %j before requesting the daemon", async (flags, message) => {
+  const before = calls.length;
+  const result = await run(["registry", "get", "pipelines", "nightly", ...flags, "--json"]);
+  expect({ ...result, stdout: JSON.parse(result.stdout), requests: calls.slice(before) }).toEqual({
+    exitCode: 1,
+    stdout: { error: { code: "INVALID_ARGUMENT", message: expect.stringMatching(message) } },
+    stderr: "",
+    requests: [],
+  });
+});
+
 test("bare stop prints both usages without sending a request or turning on STOP", async () => {
   const before = calls.length;
   const result = await run(["stop"]);

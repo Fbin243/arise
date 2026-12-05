@@ -59,7 +59,8 @@ export function registryCommand(client: AriseApi) {
         args: entryArgs,
         async run({ args }) {
           if ("system" in args) throw new CliError("INVALID_ARGUMENT", "--system is not supported by the registry GET contract");
-          print(await unwrap(api[kindOf(args.kind)][":id"].$get({ param: { id: args.id }, query: { repo: args.repo } })));
+          const { repo } = commandScope(args.scope, args.repo, false);
+          print(await unwrap(api[kindOf(args.kind)][":id"].$get({ param: { id: args.id }, query: { repo } })));
         },
       }),
       save: defineCommand({
