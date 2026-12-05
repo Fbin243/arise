@@ -1,0 +1,4 @@
+- `bun run build` and `bun run --filter @arise/dashboard test:browser`: build passed; 19 Chromium tests passed. The two `-g "overflowing diagnostic"` cases failed to focus the detail before the fix (`before-overflow-playwright.txt`, `after-overflow-playwright.txt`).
+- `bun test` for `global-panels.test.ts`, `dismissal.test.tsx` and `diagnostics.test.tsx`: 16 passed (`targeted-bun.txt`).
+- `bun run check:fast` and `bun run forbidden-paths`: 263 smoke tests passed; tracked paths clean (`checks.txt`).
+- `arise-branch-preview.py start` and chrome-iso on dark Quests: after three Tabs and End, the diagnostic went from unfocused at the top to focused at the bottom. Screenshots: `before-1440x900-doctor-overflow.png`, `after-1440x900-doctor-overflow.png`, `before-1024x700-doctor-overflow.png`, `after-1024x700-doctor-overflow.png`.

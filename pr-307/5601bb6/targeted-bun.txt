@@ -1,0 +1,8 @@
+$ bun test packages/dashboard/src/components/global-panels.test.ts packages/dashboard/src/dismissal.test.tsx packages/dashboard/src/components/diagnostics.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 16 pass
+ 0 fail
+ 117 expect() calls
+Ran 16 tests across 3 files. [2.83s]
+Exit code: 0
