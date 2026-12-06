@@ -118,10 +118,16 @@ describe("step timeout", () => {
   it("enforces the quest time limit while a step is running", async () => {
     const t = setup({
       pipelineYaml:
-        "limits:\n  maxMinutes: 0.0005\nsteps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    timeout: 0m\n",
+        "limits:\n  maxMinutes: 1\nsteps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    timeout: 0m\n",
       config: "limits:\n  stepIdleMin: 0\n",
     });
     const aborted = hang(t.runtime, 1);
+    const runAgent = t.runtime.runAgent.bind(t.runtime);
+    t.runtime.runAgent = (args) => {
+      const pending = runAgent(args);
+      t.store.quests.patch(t.questId, { started_at: Date.now() - 120_000 });
+      return pending;
+    };
     await t.dispatcher.idle();
     expect(aborted).toEqual(["sess-1"]);
     expect(t.store.quests.must(t.questId).needs_human_reason).toBe("quest time limit reached");

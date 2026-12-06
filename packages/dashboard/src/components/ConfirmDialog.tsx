@@ -12,11 +12,12 @@ interface Props {
   danger?: boolean;
   disabled?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
+  returnFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, danger = false, disabled = false, initialFocus, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, danger = false, disabled = false, initialFocus, returnFocus, onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const state = usePresenceState();
   useDismissLayer(state === "open", ref, onCancel);
@@ -24,8 +25,11 @@ export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, dang
     const el = ref.current;
     if (el && !el.open) el.showModal();
     initialFocus?.current?.focus();
-    return () => el?.close();
-  }, [initialFocus]);
+    return () => {
+      el?.close();
+      returnFocus?.current?.focus({ preventScroll: true });
+    };
+  }, [initialFocus, returnFocus]);
   const tone = danger ? "border-bad/60 [--frame-color:var(--color-bad)]" : "border-accent/50";
   return (
     <dialog
