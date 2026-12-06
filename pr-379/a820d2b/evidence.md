@@ -1,0 +1,4 @@
+- `bun test scripts/test-phases.test.ts`: reproduced the Git suite running in the parallel phase; `before-git-test-isolation.txt`.
+- `bun test --isolate --ci --timeout 60000 packages/builtins/src/git/repo.test.ts scripts/test-phases.test.ts`: 11 passed; `after-git-test-isolation.txt`.
+- `bun run check:fast` (267 passed) and `bun run forbidden-paths`: passed; `check-fast.txt`, `forbidden-paths.txt`.
+- Latest Logs UI evidence: 2 Chromium regressions passed (`after-latest-row-regression.txt`); 390×844 preview screenshots in `{before,after}-390x844-logs-latest-row.png`.
