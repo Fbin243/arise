@@ -1,0 +1,17 @@
+$ bun test --timeout 60000 ./packages/server/src/http
+bun test v1.4.4 (38afee6c8)
+
+ 224 pass
+ 0 fail
+ 2288 expect() calls
+Ran 224 tests across 30 files. [30.40s]
+Exit code: 0
+$ bun test ./packages/server/src/http/server.test.ts -t "completes an approved quest"
+bun test v1.4.4 (38afee6c8)
+
+ 1 pass
+ 61 filtered out
+ 0 fail
+ 17 expect() calls
+Ran 1 test across 1 file. [312.00ms]
+Exit code: 0

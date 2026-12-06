@@ -1,0 +1,34 @@
+$ bun test ./packages/server/src/http/server.test.ts -t "completes an approved quest"
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/server.test.ts:
+139 |     expect(detail.steps.map((step) => step.attempts)).toEqual([1, 1, 1]);
+140 |     const deliveries = structuredClone(fake.notes);
+141 |     expect(deliveries).toContainEqual(expect.objectContaining({ text: "shipped" }));
+142 | 
+143 |     const replay = await app.request(`/api/quests/${id}/decide`, decision);
+144 |     expect({ status: replay.status, body: await replay.json() }).toEqual({
+                                                                       ^
+error: expect(received).toEqual(expected)
+
+@@ -2,5 +2,5 @@
+    "body": {
+-     "error": "Quest is already complete and no longer awaiting approval.",
++     "error": "nothing is waiting for that",
+    },
+-   "status": 409,
++   "status": 500,
+  }
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-repeat-approval-dd0cb00e/packages/server/src/http/server.test.ts:144:66)
+(fail) api > completes an approved quest and rejects a replay without changing its detail or deliveries [108.88ms]
+
+ 0 pass
+ 61 filtered out
+ 1 fail
+ 13 expect() calls
+Ran 1 test across 1 file. [1047.00ms]
+Exit code: 1

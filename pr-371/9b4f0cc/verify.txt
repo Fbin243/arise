@@ -1,0 +1,55 @@
+$ bun run check:fast   # commit 9b4f0cc6
+exit 0
+(pass) settings validation > drops unknown, invalid and conflicting keymap overrides [0.43ms]
+(pass) settings validation > upgrades legacy shortcut settings to the keymap [0.08ms]
+(pass) settings validation > flags an unsupported version [0.01ms]
+(pass) settings validation > resets removed action ids instead of migrating overrides [0.04ms]
+(pass) settings import and export > imports an exported file [0.05ms]
+(pass) settings import and export > rejects invalid JSON, wrong shapes and unknown content [0.02ms]
+
+packages/dashboard/src/time.test.ts:
+(pass) time formatting > maps formats to hour cycle options [0.04ms]
+(pass) time formatting > renders the 24 hour clock and the 12 hour clock differently [0.31ms]
+(pass) time formatting > includes the year in schedules and the date in date times [0.29ms]
+(pass) time formatting > defaults to the stored time format [0.33ms]
+
+packages/dashboard/src/model-options.test.ts:
+(pass) model options keep provider groups sorted and preserve nested model ids [0.28ms]
+(pass) model families merge visually without rewriting actual runtime references [0.04ms]
+
+packages/dashboard/src/rank.test.ts:
+(pass) rankOf > ranks model tiers [0.10ms]
+(pass) rankOf > returns null for unknown or empty models
+
+ 267 pass
+ 0 fail
+ 1034 expect() calls
+Ran 267 tests across 47 files. [778.00ms]
+
+$ bun test packages/server/src/http/server.test.ts
+exit 0
+(pass) transcript api > returns sessions from the port using the stored session ids [32.09ms]
+(pass) transcript api > omits missing session ids [30.55ms]
+(pass) transcript api > revalidates unchanged transcript bodies and sends a full snapshot when content changes [35.85ms]
+(pass) transcript api > returns 404 for an unknown quest [30.10ms]
+(pass) transcript api > returns 503 when no port is configured [47.09ms]
+(pass) transcript api > returns 502 when the port fails [32.35ms]
+(pass) worktree switching > returns 404 when listing worktrees for an unknown quest [38.20ms]
+(pass) worktree switching > returns 409 when listing worktrees for a quest without a repository [59.23ms]
+(pass) worktree switching > lists worktrees with current and usedBy markers [80.61ms]
+(pass) worktree switching > returns 500 when the repository worktree listing fails [45.30ms]
+(pass) worktree switching > ignores terminated quests when computing usedBy [27.98ms]
+(pass) worktree switching > requires a target [33.59ms]
+(pass) worktree switching > switches an idle clean quest [45.62ms]
+(pass) worktree switching > refuses with 422 for the base branch, used worktrees and the current one [36.26ms]
+(pass) worktree switching > refuses quests that already pushed [30.81ms]
+(pass) worktree switching > asks for confirmation when dirty, then switches on confirm [32.23ms]
+(pass) worktree switching > aborts the agent and parks a running quest as needs human once confirmed [33.44ms]
+(pass) worktree switching > does not abort when a running quest has no session [20.21ms]
+(pass) cdc > broadcasts new changes once [22.94ms]
+(pass) cdc from the transition log > reports step transitions with their quest and resolves quest events [19.94ms]
+
+ 62 pass
+ 0 fail
+ 165 expect() calls
+Ran 62 tests across 1 file. [2.91s]

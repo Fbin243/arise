@@ -1,0 +1,4 @@
+- `bun test ./packages/server/src/http/server.test.ts -t "completes an approved quest"`: reproduced HTTP 500 before the fix; 1 passed after, verifying HTTP 409 and unchanged detail and deliveries. [Before](approval-before.txt) · [After](approval-after.txt)
+- `bun test --timeout 60000 ./packages/server/src/http`: 224 passed. [HTTP suite](approval-after.txt)
+- `bun run check:fast`: passed, including 267 tests. [Fast checks](check-fast.txt)
+- `bun run forbidden-paths`: passed. [Tracked paths check](forbidden-paths.txt)
