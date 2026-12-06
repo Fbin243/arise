@@ -1,0 +1,4 @@
+- CI Mac mutex failures: `ci-47660330429.txt`. 163 related tests and all 7 changed executable core lines covered; 54 native tests passed. `ci-filesystem-regression.txt`, `ci-filesystem-native.txt`.
+- `bun run check:fast` (267 passed), `bun run forbidden-paths`, and the dashboard build passed. Dashboard regressions: 105 passed. `ci-filesystem-local-checks.txt`, `build.txt`, `rebase-dashboard-tests.txt`.
+- Chrome ISO, normal motion, 1440×900 / 1024×768 / 390×844: Board, Sessions, detail return, and Escape passed. `before-browser.txt`, `after-browser.txt`, `{before,after}-preview.txt`.
+- Before/after screenshots: `{before,after}-{1440x900,1024x768,390x844}-sessions-new-quest.png`. Before: Sessions stayed selected with no prompt. After: Board opened with the prompt focused.

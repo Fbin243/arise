@@ -1,0 +1,27 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py start
+{"dir": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12", "home": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12/home", "port": 7954, "worktree": "/Users/lap15223/.arise/worktrees/arise/arise_fix-sessions-new-quest-353627a3", "log": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12/daemon.log", "pid": 88870, "url": "http://127.0.0.1:7954"}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py status
+{"dir": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12", "home": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12/home", "port": 7954, "worktree": "/Users/lap15223/.arise/worktrees/arise/arise_fix-sessions-new-quest-353627a3", "log": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12/daemon.log", "pid": 88870, "running": true}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT '/api/pipelines/composer-evidence?scope=user' '{"raw": "id: composer-evidence\nsteps:\n  - { id: review, uses: approval, with: { message: Review evidence fixture } }\n"}'
+{"ok":true,"id":"composer-evidence","scope":"user","paths":["/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12/home/pipelines/composer-evidence.yaml"],"reloadProblems":["base: agent router needs a model: set model in config.yaml","base: agent ci-fixer needs a model: set model in config.yaml","base: agent implementer needs a model: set model in config.yaml","base: agent planner needs a model: set model in config.yaml","base: agent researcher needs a model: set model in config.yaml","base: agent reviewer needs a model: set model in config.yaml","workspace: agent router needs a model: set model in config.yaml","workspace: agent ci-fixer needs a model: set model in config.yaml","workspace: agent implementer needs a model: set model in config.yaml","workspace: agent planner needs a model: set model in config.yaml","workspace: agent researcher needs a model: set model in config.yaml","workspace: agent reviewer needs a model: set model in config.yaml"],"entry":{"id":"composer-evidence","source":"user","origin":null,"enabled":true,"path":"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12/home/pipelines/composer-evidence.yaml","value":{"id":"composer-evidence","description":"","guardrails":[],"deliver":[],"steps":[{"id":"review","uses":"approval","with":{"message":"Review evidence fixture"},"needs":[],"resume":false,"on":{}}],"onCancel":[],"enabled":true},"problems":[],"warnings":[],"files":{"/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/3e0f1c6d12/home/pipelines/composer-evidence.yaml":"id: composer-evidence\nsteps:\n  - id: review\n    uses: approval\n    with:\n      message: Review evidence fixture\n"},"doc":{"id":"composer-evidence","steps":[{"id":"review","uses":"approval","with":{"message":"Review evidence fixture"}}]}}}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text": "Composer evidence fixture", "source": "http", "pipeline": "composer-evidence"}'
+{"id":"bec12ca9-419c-4b90-a2c0-2ba5afe9574c","pipeline":"composer-evidence","route":{"by":"explicit","rule":"composer-evidence"}}
+
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[redacted login URL]
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+Exit code: 0
