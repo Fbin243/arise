@@ -1,0 +1,235 @@
+$ bun test packages/cli/src/cli-options.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/cli-options.test.ts:
+64 |   [["version", "-x"], "-x"],
+65 | ] as const)("rejects %j without running the command", async (args, option) => {
+66 |   const before = requests.length;
+67 |   const json = await run(...args, "--json");
+68 |   const text = await run(...args);
+69 |   expect({ json, text, requests: requests.slice(before) }).toEqual({
+                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -5,3 +5,3 @@
+      "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --_"}}
++ "{"error":{"code":"CLI_ERROR","message":"true is not iterable"}}
+  "
+@@ -13,3 +13,3 @@
+      "stderr": 
+- "Unknown option: --_
++ "true is not iterable
+  "
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:69:60)
+(fail) rejects ["quest","--_"] without running the command [55.13ms]
+64 |   [["version", "-x"], "-x"],
+65 | ] as const)("rejects %j without running the command", async (args, option) => {
+66 |   const before = requests.length;
+67 |   const json = await run(...args, "--json");
+68 |   const text = await run(...args);
+69 |   expect({ json, text, requests: requests.slice(before) }).toEqual({
+                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -2,6 +2,6 @@
+    "json": {
+-     "exitCode": 1,
++     "exitCode": 0,
+      "stderr": "",
+      "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --unknown-qa-option"}}
++ "{"data":{"help":"\u001b[90mPrint the arise CLI version (arise version v1.5.12)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise version \u001b[39m\n\n"}}
+  "
+@@ -11,8 +11,12 @@
+    "text": {
+-     "exitCode": 1,
+-     "stderr": 
+- "Unknown option: --unknown-qa-option
++     "exitCode": 0,
++     "stderr": "",
++     "stdout": 
++ "[90mPrint the arise CLI version (arise version v1.5.12)[39m
++ 
++ [4m[1mUSAGE[22m[24m [36marise version [39m
++ 
++ 
+  "
+  ,
+-     "stdout": "",
+    },
+
+- Expected  - 6
++ Received  + 10
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:69:60)
+(fail) rejects ["version","--unknown-qa-option","--help"] without running the command [56.82ms]
+64 |   [["version", "-x"], "-x"],
+65 | ] as const)("rejects %j without running the command", async (args, option) => {
+66 |   const before = requests.length;
+67 |   const json = await run(...args, "--json");
+68 |   const text = await run(...args);
+69 |   expect({ json, text, requests: requests.slice(before) }).toEqual({
+                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -2,6 +2,6 @@
+    "json": {
+-     "exitCode": 1,
++     "exitCode": 0,
+      "stderr": "",
+      "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --taill"}}
++ "{"data":{"help":"\u001b[90mRead bounded daemon lo... (1021 bytes truncated) ...01b[39m for more information about a command.\n"}}
+  "
+@@ -11,8 +11,25 @@
+    "text": {
+-     "exitCode": 1,
+-     "stderr": 
+- "Unknown option: --taill
++     "exitCode": 0,
++     "stderr": "",
++     "stdout": 
++ "[90mRead bounded daemon logs or observe bounded NDJSON with --follow (arise logs v1.5.12)[39m
++ 
++ [4m[1mUSAGE[22m[24m [36marise logs [OPTIONS] stream[39m
++ 
++ [4m[1mOPTIONS[22m[24m
++ 
++                    [36m--follow[39m    Observe a bounded live stream [90m(Default: false)[39m      
++         [36m--timeout=<timeout>[39m    Observation deadline in seconds (1..30) [90m(Default: 5)[39m
++   [36m--max-events=<max_events>[39m    Maximum event frames (1..200) [90m(Default: 100)[39m        
++             [36m--level=<level>[39m    Minimum log level                                             
++               [36m--tail=<tail>[39m    Maximum 1–5000 entries [90m(Default: 200)[39m               
++ 
++ [4m[1mCOMMANDS[22m[24m
++ 
++   [36mstream[39m    Observe authenticated daemon logs as bounded NDJSON
++ 
++ Use [36marise logs <command> --help[39m for more information about a command.
++ 
+  "
+  ,
+-     "stdout": "",
+    },
+
+- Expected  - 6
++ Received  + 23
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:69:60)
+(fail) rejects ["logs","--taill=1","-h"] without running the command [56.11ms]
+83 |   [["logs", "--tail=0", "--tail=1", "--json"], "--tail must be 1–5000"],
+84 |   [["logs", "--tail=1", "--tail", "--json"], "Missing value for --tail"],
+85 | ] as const)("logs rejects invalid tail occurrences in %j without sending a request", async (args, message) => {
+86 |   const before = requests.length;
+87 |   const { stdout, stderr, exitCode } = await run(...args);
+88 |   expect({ stdout, stderr, exitCode, requests: requests.slice(before) }).toEqual({
+                                                                              ^
+error: expect(received).toEqual(expected)
+
+@@ -1,7 +1,9 @@
+  {
+-   "exitCode": 1,
+-   "requests": [],
++   "exitCode": 0,
++   "requests": [
++     "GET /api/logs?tail=1",
++   ],
+    "stderr": "",
+    "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Missing value for --tail"}}
++ "{"data":{"entries":[{"text":"latest"}]}}
+  "
+
+- Expected  - 3
++ Received  + 5
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:88:74)
+(fail) logs rejects invalid tail occurrences in ["logs","--tail","--taill=1","--tail=1","--json"] without sending a request [29.85ms]
+83 |   [["logs", "--tail=0", "--tail=1", "--json"], "--tail must be 1–5000"],
+84 |   [["logs", "--tail=1", "--tail", "--json"], "Missing value for --tail"],
+85 | ] as const)("logs rejects invalid tail occurrences in %j without sending a request", async (args, message) => {
+86 |   const before = requests.length;
+87 |   const { stdout, stderr, exitCode } = await run(...args);
+88 |   expect({ stdout, stderr, exitCode, requests: requests.slice(before) }).toEqual({
+                                                                              ^
+error: expect(received).toEqual(expected)
+
+@@ -1,7 +1,9 @@
+  {
+-   "exitCode": 1,
+-   "requests": [],
++   "exitCode": 0,
++   "requests": [
++     "GET /api/logs?tail=1",
++   ],
+    "stderr": "",
+    "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Missing value for --tail"}}
++ "{"data":{"entries":[{"text":"latest"}]}}
+  "
+
+- Expected  - 3
++ Received  + 5
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:88:74)
+(fail) logs rejects invalid tail occurrences in ["--json","logs","--tail","--","--taill=1","--tail=1"] without sending a request [30.45ms]
+83 |   [["logs", "--tail=0", "--tail=1", "--json"], "--tail must be 1–5000"],
+84 |   [["logs", "--tail=1", "--tail", "--json"], "Missing value for --tail"],
+85 | ] as const)("logs rejects invalid tail occurrences in %j without sending a request", async (args, message) => {
+86 |   const before = requests.length;
+87 |   const { stdout, stderr, exitCode } = await run(...args);
+88 |   expect({ stdout, stderr, exitCode, requests: requests.slice(before) }).toEqual({
+                                                                              ^
+error: expect(received).toEqual(expected)
+
+@@ -1,7 +1,9 @@
+  {
+-   "exitCode": 1,
+-   "requests": [],
++   "exitCode": 0,
++   "requests": [
++     "GET /api/logs?tail=1",
++   ],
+    "stderr": "",
+    "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"--tail must be 1–5000"}}
++ "{"data":{"entries":[{"text":"latest"}]}}
+  "
+
+- Expected  - 3
++ Received  + 5
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:88:74)
+(fail) logs rejects invalid tail occurrences in ["logs","--tail=0","--tail=1","--json"] without sending a request [30.14ms]
+83 |   [["logs", "--tail=0", "--tail=1", "--json"], "--tail must be 1–5000"],
+84 |   [["logs", "--tail=1", "--tail", "--json"], "Missing value for --tail"],
+85 | ] as const)("logs rejects invalid tail occurrences in %j without sending a request", async (args, message) => {
+86 |   const before = requests.length;
+87 |   const { stdout, stderr, exitCode } = await run(...args);
+88 |   expect({ stdout, stderr, exitCode, requests: requests.slice(before) }).toEqual({
+                                                                              ^
+error: expect(received).toEqual(expected)
+
+@@ -5,3 +5,3 @@
+    "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Missing value for --tail"}}
++ "{"error":{"code":"INVALID_ARGUMENT","message":"--tail must be 1–5000"}}
+  "
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:88:74)
+(fail) logs rejects invalid tail occurrences in ["logs","--tail=1","--tail","--json"] without sending a request [30.47ms]
+
+ 16 pass
+ 7 fail
+ 38 expect() calls
+Ran 23 tests across 1 file. [1147.00ms]
+
+Exit code: 1

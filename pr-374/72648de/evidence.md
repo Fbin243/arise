@@ -1,0 +1,4 @@
+- `bun test packages/cli/src/cli-options.test.ts` — three cases reproduced before the fix; all 36 pass after. `current-review-before-regression.txt`, `current-review-after-regression.txt`
+- `bun test packages/cli` — 503 passed. `cli-suite.txt`
+- `bun run check:fast` — passed, including 267 smoke tests; `bun run forbidden-paths` — passed. `check-fast.txt`, `forbidden-paths.txt`
+- `bun packages/cli/src/main.ts` — before/after CLI and HTTP transcripts show the metrics typo is rejected without a request and malformed-option values are omitted; valid formats still work. `current-review-before-cli-options.txt`, `current-review-after-cli-options.txt`

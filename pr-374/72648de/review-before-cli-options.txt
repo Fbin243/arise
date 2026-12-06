@@ -1,0 +1,137 @@
+Commands use an isolated temporary home and local HTTP fixture (credentials redacted).
+
+$ bun packages/cli/src/main.ts version --unknown-qa-option --json
+Exit code: 1
+Stdout:
+{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --unknown-qa-option"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts version --unknown-qa-option
+Exit code: 1
+Stdout:
+(empty)
+Stderr:
+Unknown option: --unknown-qa-option
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts logs --taill=1 --json
+Exit code: 1
+Stdout:
+{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --taill"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts logs --taill=1
+Exit code: 1
+Stdout:
+(empty)
+Stderr:
+Unknown option: --taill
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts logs --tail=1 --json
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=1"]
+
+$ bun packages/cli/src/main.ts logs --json
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"first"},{"text":"second"},{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=200"]
+
+$ bun packages/cli/src/main.ts version --json
+Exit code: 0
+Stdout:
+{"data":{"version":"1.5.12","summary":"arise 1.5.12 (api 1, config 1)"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts version --help --json
+Exit code: 0
+Stdout:
+{"data":{"help":"\u001b[90mPrint the arise CLI version (arise version v1.5.12)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise version \u001b[39m\n\n"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts logs -h --json
+Exit code: 0
+Stdout:
+{"data":{"help":"\u001b[90mRead bounded daemon logs or observe bounded NDJSON with --follow (arise logs v1.5.12)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise logs [OPTIONS] stream\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n                   \u001b[36m--follow\u001b[39m    Observe a bounded live stream \u001b[90m(Default: false)\u001b[39m      \n        \u001b[36m--timeout=<timeout>\u001b[39m    Observation deadline in seconds (1..30) \u001b[90m(Default: 5)\u001b[39m\n  \u001b[36m--max-events=<max_events>\u001b[39m    Maximum event frames (1..200) \u001b[90m(Default: 100)\u001b[39m        \n            \u001b[36m--level=<level>\u001b[39m    Minimum log level                                             \n              \u001b[36m--tail=<tail>\u001b[39m    Maximum 1–5000 entries \u001b[90m(Default: 200)\u001b[39m               \n\n\u001b[4m\u001b[1mCOMMANDS\u001b[22m\u001b[24m\n\n  \u001b[36mstream\u001b[39m    Observe authenticated daemon logs as bounded NDJSON\n\nUse \u001b[36marise logs <command> --help\u001b[39m for more information about a command.\n"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts version --unknown-qa-option --help --json
+Exit code: 0
+Stdout:
+{"data":{"help":"\u001b[90mPrint the arise CLI version (arise version v1.5.12)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise version \u001b[39m\n\n"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts logs --taill=1 -h --json
+Exit code: 0
+Stdout:
+{"data":{"help":"\u001b[90mRead bounded daemon logs or observe bounded NDJSON with --follow (arise logs v1.5.12)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise logs [OPTIONS] stream\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n                   \u001b[36m--follow\u001b[39m    Observe a bounded live stream \u001b[90m(Default: false)\u001b[39m      \n        \u001b[36m--timeout=<timeout>\u001b[39m    Observation deadline in seconds (1..30) \u001b[90m(Default: 5)\u001b[39m\n  \u001b[36m--max-events=<max_events>\u001b[39m    Maximum event frames (1..200) \u001b[90m(Default: 100)\u001b[39m        \n            \u001b[36m--level=<level>\u001b[39m    Minimum log level                                             \n              \u001b[36m--tail=<tail>\u001b[39m    Maximum 1–5000 entries \u001b[90m(Default: 200)\u001b[39m               \n\n\u001b[4m\u001b[1mCOMMANDS\u001b[22m\u001b[24m\n\n  \u001b[36mstream\u001b[39m    Observe authenticated daemon logs as bounded NDJSON\n\nUse \u001b[36marise logs <command> --help\u001b[39m for more information about a command.\n"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts logs --tail --taill=1 --tail=1 --json
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=1"]
+
+$ bun packages/cli/src/main.ts --json logs --tail -- --taill=1 --tail=1
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=1"]
+
+$ bun packages/cli/src/main.ts logs --tail=0 --tail=1 --json
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=1"]
+
+$ bun packages/cli/src/main.ts logs --tail=1 --tail --json
+Exit code: 1
+Stdout:
+{"error":{"code":"INVALID_ARGUMENT","message":"--tail must be 1–5000"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts --json logs --tail 2 --tail=1 -- --tail=2
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=1"]
+
+$ bun packages/cli/src/main.ts quest --_ --json
+Exit code: 1
+Stdout:
+{"error":{"code":"CLI_ERROR","message":"true is not iterable"}}
+Stderr:
+(empty)
+HTTP requests: []

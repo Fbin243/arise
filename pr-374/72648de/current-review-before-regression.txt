@@ -1,0 +1,101 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/cli-options.test.ts:
+73 |   [["version", "-x"], "-x"],
+74 | ] as const)("rejects %j without running the command", async (args, option) => {
+75 |   const before = requests.length;
+76 |   const json = await run(...args, "--json");
+77 |   const text = await run(...args);
+78 |   expect({ json, text, requests: requests.slice(before) }).toEqual({
+                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -5,3 +5,3 @@
+      "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --"}}
++ "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --=fixture-value"}}
+  "
+@@ -13,3 +13,3 @@
+      "stderr": 
+- "Unknown option: --
++ "Unknown option: --=fixture-value
+  "
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:78:60)
+(fail) rejects ["logs","--timeout","--=fixture-value"] without running the command [55.44ms]
+73 |   [["version", "-x"], "-x"],
+74 | ] as const)("rejects %j without running the command", async (args, option) => {
+75 |   const before = requests.length;
+76 |   const json = await run(...args, "--json");
+77 |   const text = await run(...args);
+78 |   expect({ json, text, requests: requests.slice(before) }).toEqual({
+                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -5,3 +5,3 @@
+      "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --"}}
++ "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --=fixture-value"}}
+  "
+@@ -13,3 +13,3 @@
+      "stderr": 
+- "Unknown option: --
++ "Unknown option: --=fixture-value
+  "
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:78:60)
+(fail) rejects ["logs","--=fixture-value"] without running the command [54.68ms]
+73 |   [["version", "-x"], "-x"],
+74 | ] as const)("rejects %j without running the command", async (args, option) => {
+75 |   const before = requests.length;
+76 |   const json = await run(...args, "--json");
+77 |   const text = await run(...args);
+78 |   expect({ json, text, requests: requests.slice(before) }).toEqual({
+                                                                ^
+error: expect(received).toEqual(expected)
+
+@@ -2,6 +2,6 @@
+    "json": {
+-     "exitCode": 1,
++     "exitCode": 0,
+      "stderr": "",
+      "stdout": 
+- "{"error":{"code":"INVALID_ARGUMENT","message":"Unknown option: --formatt"}}
++ "{"data":{"id":"fixture","items":[]}}
+  "
+@@ -9,10 +9,13 @@
+    },
+-   "requests": [],
++   "requests": [
++     "GET /api/metrics?format=json",
++     "GET /api/metrics?format=json",
++   ],
+    "text": {
+-     "exitCode": 1,
+-     "stderr": 
+- "Unknown option: --formatt
++     "exitCode": 0,
++     "stderr": "",
++     "stdout": 
++ "{"id":"fixture","items":[]}
+  "
+  ,
+-     "stdout": "",
+    },
+
+- Expected  - 7
++ Received  + 10
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/packages/cli/src/cli-options.test.ts:78:60)
+(fail) rejects ["metrics","--format","--formatt=prometheus","--format=json"] without running the command [59.31ms]
+
+ 33 pass
+ 3 fail
+ 55 expect() calls
+Ran 36 tests across 1 file. [1.81s]

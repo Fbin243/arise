@@ -1,0 +1,55 @@
+$ bun run check:fast   # commit 83c99829
+exit 0
+(pass) settings validation > drops unknown, invalid and conflicting keymap overrides [0.12ms]
+(pass) settings validation > upgrades legacy shortcut settings to the keymap [0.07ms]
+(pass) settings validation > flags an unsupported version
+(pass) settings validation > resets removed action ids instead of migrating overrides [0.03ms]
+(pass) settings import and export > imports an exported file [0.04ms]
+(pass) settings import and export > rejects invalid JSON, wrong shapes and unknown content [0.02ms]
+
+packages/dashboard/src/time.test.ts:
+(pass) time formatting > maps formats to hour cycle options [0.01ms]
+(pass) time formatting > renders the 24 hour clock and the 12 hour clock differently [0.13ms]
+(pass) time formatting > includes the year in schedules and the date in date times [0.14ms]
+(pass) time formatting > defaults to the stored time format [0.15ms]
+
+packages/dashboard/src/model-options.test.ts:
+(pass) model options keep provider groups sorted and preserve nested model ids [0.22ms]
+(pass) model families merge visually without rewriting actual runtime references [0.03ms]
+
+packages/dashboard/src/rank.test.ts:
+(pass) rankOf > ranks model tiers [0.07ms]
+(pass) rankOf > returns null for unknown or empty models
+
+ 267 pass
+ 0 fail
+ 1034 expect() calls
+Ran 267 tests across 47 files. [337.00ms]
+
+$ bun test packages/cli/src/cli-options.test.ts packages/cli/src/json-cli.test.ts packages/cli/src/main.test.ts packages/cli/src/stream-command.test.ts
+exit 0
+(pass) exposes bounded agent consultation as a root ask command [28.62ms]
+(pass) renders submit help from the required input option without running the command [56.80ms]
+(pass) dispatches and renders help in-process for [] [1.77ms]
+(pass) dispatches and renders help in-process for ["registry","get"] [0.27ms]
+(pass) dispatches and renders help in-process for ["quest","timeline"] [0.20ms]
+(pass) dispatches and renders help in-process for ["quest","submit"] [0.14ms]
+(pass) submits escaped submit as request text after pipeline flags [0.90ms]
+(pass) forwards a standalone planning flag and still validates structured execution mode [0.39ms]
+(pass) dispatches stop only when a quest ID or --all is supplied [0.28ms]
+
+packages/cli/src/stream-command.test.ts:
+(pass) JSON events emit NDJSON event and terminal summary without a result envelope [1.23ms]
+(pass) direct command execution emits frames and logs stream uses fixed level route [0.26ms]
+(pass) logs --follow emits the same bounded NDJSON without also reading the log snapshot [0.23ms]
+(pass) logs stream child dispatch does not fall through to a second observation [0.16ms]
+(pass) logs --follow rejects invalid observation options on stderr before HTTP [0.36ms]
+(pass) missing follow and invalid limits fail inside stream output without stdout or HTTP [0.15ms]
+(pass) invalid log level fails before HTTP and writes only stderr [0.08ms]
+(pass) HTTP errors remain on stderr with no success summary [0.12ms]
+(pass) process cancellation ends a blocked observation and removes installed signal listeners [0.16ms]
+
+ 100 pass
+ 0 fail
+ 382 expect() calls
+Ran 100 tests across 4 files. [4.53s]
