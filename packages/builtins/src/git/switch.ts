@@ -8,6 +8,7 @@ export interface WorktreeSwitchInput {
   baseBranch: string;
   usedByOthers: ReadonlySet<string>;
   dirty: boolean;
+  runningStep: boolean;
   confirm: boolean;
 }
 
@@ -67,10 +68,11 @@ export function planWorktreeSwitch(input: WorktreeSwitchInput): WorktreeSwitchPl
   if (branch === null) return { kind: "refuse", reason: "target worktree has a detached HEAD" };
   const refusal = targetRefusal(input, found.entry.dir, branch);
   if (refusal !== undefined) return { kind: "refuse", reason: refusal };
-  const running = input.quest.activity === "active";
+  const abort = input.quest.activity === "active";
   const reasons: string[] = [];
-  if (running) reasons.push("quest is running; its agent will be stopped");
+  if (abort) reasons.push("quest is running; its agent will be stopped");
+  if (input.runningStep) reasons.push("quest is running a step");
   if (input.dirty) reasons.push("current worktree has uncommitted changes");
   if (reasons.length > 0 && !input.confirm) return { kind: "confirm", reasons };
-  return { kind: "switch", dir: found.entry.dir, branch, abort: running };
+  return { kind: "switch", dir: found.entry.dir, branch, abort };
 }

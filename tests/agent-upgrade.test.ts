@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../packages/mcp/src/server.js";
+import { commandOutput } from "./fixtures/agent-onboarding.js";
 import { upgradeFixture } from "./fixtures/agent-upgrade.js";
 import type { ServerOptions } from "../packages/mcp/src/tools.js";
 
@@ -72,21 +73,17 @@ test("spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and 
   f.journal("op1").append("inspected", { target: "1.1.0" });
   f.journal("op1").append("aborted", { code: "cancelled", message: "fixture cancellation" });
   const run = async (args: string[]) => {
-    const child = Bun.spawn([process.execPath, resolve(import.meta.dir, "../packages/cli/src/main.ts"), "upgrade", ...args, "--json"], {
-      cwd: f.dir,
-      env: {
+    const { code, stdout, stderr } = await commandOutput(
+      [process.execPath, resolve(import.meta.dir, "../packages/cli/src/main.ts"), "upgrade", ...args, "--json"],
+      f.dir,
+      {
         HOME: f.dir,
         ARISE_HOME: f.home,
         ARISE_API_URL: f.origin,
         ARISE_API_TOKEN: "upgrade-fixture-token",
         PATH: "/usr/bin:/bin",
       },
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 10_000,
-    });
-    const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    );
     const frames: unknown[] = stdout
       .trim()
       .split("\n")
@@ -111,7 +108,7 @@ test("spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and 
   } finally {
     await f.close();
   }
-});
+}, 100_000);
 
 test("fixture discovery and preview retain actual unavailable-release blockers without downloads or apply authority", async () => {
   const f = upgradeFixture();

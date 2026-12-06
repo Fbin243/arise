@@ -11,6 +11,8 @@ const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
 const calls: { method: string; path: string; body: unknown }[] = [];
 const factsQuestId = "facts-fixture-quest";
 const factsQuestPath = `/api/quests/${factsQuestId}`;
+const worktreeQuestId = "worktree-fixture-quest";
+const worktreePath = `/api/quests/${worktreeQuestId}/worktree`;
 const missingQuestId = "12d3660e-8dbb-4a8e-996b-44e7ddd5ba82";
 const missingActivityPath = `/api/quests/${missingQuestId}/activity`;
 const seedFacts = { version: 1, obsolete: true };
@@ -49,13 +51,23 @@ function repoFixtureResponse(method: string, path: string, body: string | undefi
   return Response.json({ name: "fixture-repo" });
 }
 
+function worktreeFixtureResponse(method: string, path: string) {
+  if (method === "GET" && path === `/api/quest-identities/${worktreeQuestId}`) return Response.json({ id: worktreeQuestId });
+  if (method === "POST" && path === worktreePath)
+    return Response.json({ needsConfirm: true, reasons: ["quest is running a step"] }, { status: 409 });
+  return null;
+}
+
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const path = new URL(request.url).pathname;
     const body = request.method === "GET" ? undefined : await request.text();
     calls.push({ method: request.method, path, body });
-    const fixtureResponse = factsFixtureResponse(request.method, path, body) ?? repoFixtureResponse(request.method, path, body);
+    const fixtureResponse =
+      factsFixtureResponse(request.method, path, body) ??
+      repoFixtureResponse(request.method, path, body) ??
+      worktreeFixtureResponse(request.method, path);
     if (fixtureResponse !== null) return fixtureResponse;
     if (path === "/api/events" || path === "/api/logs/stream") {
       return new Response('event: log\ndata: {"text":"fixture","url":"http://localhost/auth?token=private-stream-value"}\n\n', {
@@ -113,6 +125,21 @@ async function run(args: string[], stdin?: string, cwd = process.cwd()) {
   ]);
   return { stdout, stderr, exitCode };
 }
+
+test("worktree use prints the running step warning and requires --yes", async () => {
+  const before = calls.length;
+  const result = await run(["worktree", "use", worktreeQuestId, "arise/target"]);
+  expect(result).toEqual({
+    exitCode: 1,
+    stdout: "- quest is running a step\nre-run with --yes to switch anyway\n",
+    stderr: "",
+  });
+  expect(calls.slice(before)).toContainEqual({
+    method: "POST",
+    path: worktreePath,
+    body: JSON.stringify({ target: "arise/target", confirm: false }),
+  });
+});
 
 test("repo add registers a resolved path without prompting or printing terminal errors", async () => {
   const before = calls.length;
