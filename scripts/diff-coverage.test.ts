@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addedLines, coverageBase, isMeasured, measureDiff } from "./diff-coverage.js";
@@ -28,6 +28,59 @@ function repository(): { root: string; run: (args: string[]) => string } {
   run(["init", "--template=", "-b", "feature"]);
   run(["commit", "--allow-empty", "-m", "fixture"]);
   return { root, run };
+}
+
+interface CiStep {
+  uses?: string;
+  if?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+}
+
+for (const job of ["check", "linux-check"]) {
+  it(`${job} measures the tested PR changes with shallow checkout and no fetch of main`, async () => {
+    const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as {
+      jobs: Record<string, { steps: CiStep[] }>;
+    };
+    const steps = workflow.jobs[job]?.steps ?? [];
+    const index = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+    const depth = steps[index]?.with?.["fetch-depth"];
+    expect(depth).toBe(2);
+    expect(steps[index]?.with?.["persist-credentials"]).toBe(false);
+    const baseStep = steps[index + 1];
+    expect(baseStep?.if).toBe("github.event_name == 'pull_request'");
+    const script = baseStep?.run;
+    if (typeof script !== "string") throw new Error("Missing coverage base step");
+
+    const { root, run } = repository();
+    try {
+      writeFileSync(join(root, "feature.txt"), "feature\n");
+      run(["add", "feature.txt"]);
+      run(["commit", "-m", "feature change"]);
+      run(["checkout", "-b", "main", "HEAD^"]);
+      writeFileSync(join(root, "main.txt"), "main\n");
+      run(["add", "main.txt"]);
+      run(["commit", "-m", "main change"]);
+      const base = run(["rev-parse", "HEAD"]);
+      run(["merge", "--no-ff", "feature", "-m", "synthetic merge"]);
+      run(["update-ref", "refs/pull/1/merge", "HEAD"]);
+
+      const checkout = mkdtempSync(join(root, "checkout-"));
+      const git = (args: string[]): string => run(["-C", checkout, ...args]);
+      git(["init", "--template="]);
+      git(["fetch", "--no-tags", `--depth=${String(depth)}`, root, "+refs/pull/1/merge:refs/remotes/pull/1/merge"]);
+      git(["checkout", "--detach", "refs/remotes/pull/1/merge"]);
+      expect(git(["rev-parse", "--is-shallow-repository"])).toBe("true");
+      expect(() => coverageBase(checkout)).toThrow("main ref missing");
+      const setup = Bun.spawnSync(["bash", "-eo", "pipefail", "-c", script], { cwd: checkout });
+      expect(setup.stderr.toString()).toBe("");
+      expect(setup.exitCode).toBe(0);
+      expect(coverageBase(checkout)).toBe(base);
+      expect(git(["diff", "--name-only", base])).toBe("feature.txt");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 }
 
 describe("coverageBase", () => {
