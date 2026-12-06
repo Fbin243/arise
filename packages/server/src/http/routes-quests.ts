@@ -119,8 +119,12 @@ export function questRoutes(d: QuestRouteDeps) {
       return c.json({ ok: true });
     })
     .post("/quests/:id/decide", valid("json", decideBody), guard, async (c) => {
+      const id = c.req.param("id");
+      if (engine.store.quests.must(id).completed !== 0) {
+        return c.json({ error: "Quest is already complete and no longer awaiting approval." }, 409);
+      }
       const { choice, note } = c.req.valid("json");
-      await quests.decide(c.req.param("id"), choice, note);
+      await quests.decide(id, choice, note);
       return c.json({ ok: true });
     })
     .post("/quests/:id/message", valid("json", messageBody), guard, async (c) => {

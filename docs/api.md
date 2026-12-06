@@ -114,7 +114,7 @@ The dashboard embeds the workdir explorer on the right of the quest, with an ind
 
 Quest controls:
 
-- `POST /api/quests/:id/decide`: `{ choice, note? }`.
+- `POST /api/quests/:id/decide`: `{ choice, note? }`; returns `200 OK` with `{ ok: true }` on success. A completed quest returns `409 Conflict` with `{"error":"Quest is already complete and no longer awaiting approval."}`. Replaying a decision after completion leaves the recorded decision unchanged.
 - `POST /api/quests/:id/message`: `{ text }`.
 - `POST /api/quests/:id/stop`: `{ reason? }`.
 - `POST /api/quests/:id/signal`: a signal object with `kind`: `decide` (`choice`, `note?`), `message` (`text`), `resume`, or `stop` (`reason?`).
