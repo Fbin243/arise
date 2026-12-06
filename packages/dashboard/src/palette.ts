@@ -105,6 +105,10 @@ export function rank(query: string, entries: PaletteEntry[], limit: number = PAL
 }
 
 export function visibleEntries(query: string, fixed: PaletteEntry[], items: PaletteEntry[]): PaletteEntry[] {
-  if (query.trim() === "") return fixed;
-  return rank(query, [...fixed, ...items]);
+  const trimmed = query.trim();
+  if (trimmed === "") return fixed;
+  const exact = items.find(({ target }) => target.kind === "tab" && target.tab === "quests" && target.id === trimmed);
+  const entries = [...fixed, ...items];
+  if (exact === undefined) return rank(trimmed, entries);
+  return [exact, ...rank(trimmed, entries.filter((entry) => entry.key !== exact.key), PALETTE_LIMIT - 1)];
 }

@@ -14,6 +14,8 @@ import { AccountsPanel } from "../AccountsPanel";
 import { useKeymap } from "../use-keymap";
 import { ModelSelect } from "./ModelSelect";
 import { SessionList } from "../pages/SessionsPage";
+import type { PaletteTarget } from "../palette";
+import { ScopeProvider } from "../scope";
 
 const window = new Window({ url: "http://search.test/#/agents" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -59,11 +61,12 @@ function Shortcuts({ children }: { children: ReactNode }) {
   return children;
 }
 
-async function render(node: ReactNode, quests?: Promise<Quest[]>) {
+async function render(node: ReactNode, quests?: Promise<Quest[]>, requests?: string[]) {
   document.documentElement.setAttribute("data-motion", "reduce");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   setHttpClient(createApiClient("http://search.test", async (input) => {
     const path = new URL(String(input)).pathname;
+    requests?.push(path);
     if (path === "/api/quests") return Response.json(await quests ?? []);
     if (path === "/api/providers") return Response.json([
       { id: "openai", name: "OpenAI", connected: false, methods: [] },
@@ -284,10 +287,51 @@ test("small dropdown supports j/k selection, h close and l commit while modified
   expect(document.activeElement).toBe(trigger);
 });
 
+const paletteQuest: Quest = {
+  id: "a7166571-5634-4bb3-ae36-950dee20ba30", repoId: "first", title: "Review updates", branch: null, slug: "review",
+  stage: "planning", activity: "active", status: "running", lane: "working",
+  needsHumanReason: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
+  plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
+};
+
+test("palette resolves only scoped full quest IDs without fetching on input", async () => {
+  const outside = { ...paletteQuest, id: "d6ac9817-90ca-4764-bb21-025e0d3e4c77", repoId: "second" };
+  const requests: string[] = [];
+  const previous = window.localStorage.getItem("arise.scope");
+  window.localStorage.setItem("arise.scope", JSON.stringify({ scope: "project", repo: paletteQuest.repoId }));
+  try {
+    const container = await render(<ScopeProvider><CommandPalette onClose={() => undefined} onPick={() => undefined} /></ScopeProvider>,
+      Promise.resolve([paletteQuest, outside]), requests);
+    const input = required<HTMLInputElement>(container, "input");
+    const results = required<HTMLElement>(container, "[role=listbox]");
+    const requestCount = requests.length;
+    expect(requests).toContain("/api/quests");
+    await type(input, ` ${paletteQuest.id} `);
+    expect(results.querySelectorAll("[role=option]")).toHaveLength(1);
+    const option = required<HTMLElement>(results, "[role=option]");
+    expect(option.textContent).toContain(paletteQuest.title);
+    expect(option.textContent).toContain("Quest planning running");
+    expect(input.placeholder).toContain("full quest IDs");
+    const fullId = [...option.querySelectorAll("span")].find((span) => span.textContent === paletteQuest.id);
+    expect(fullId?.classList.contains("wrap-anywhere")).toBe(true);
+    expect(fullId?.classList.contains("text-muted")).toBe(true);
+    expect(requests).toHaveLength(requestCount);
+    for (const query of [outside.id, "371af2ce-2027-4daf-8257-83d30587d1dc", paletteQuest.id.slice(0, 8)]) {
+      await type(input, query);
+      expect(results.querySelectorAll("[role=option]")).toHaveLength(0);
+      expect(requests).toHaveLength(requestCount);
+    }
+  } finally {
+    if (previous === null) window.localStorage.removeItem("arise.scope");
+    else window.localStorage.setItem("arise.scope", previous);
+  }
+});
+
 test("palette Enter focuses results before selection, j/k move, h edits and l selects exactly once", async () => {
-  const picks: string[] = [];
+  const picks: PaletteTarget[] = [];
   let closed = 0;
-  const container = await render(<CommandPalette onClose={() => { closed += 1; }} onPick={(entry) => picks.push(entry.key)} />);
+  const container = await render(<CommandPalette onClose={() => { closed += 1; }} onPick={(entry) => picks.push(entry.target)} />,
+    Promise.resolve([paletteQuest]));
   const input = required<HTMLInputElement>(container, "input");
   const results = required<HTMLElement>(container, "[role=listbox]");
   for (const value of "hjkl") expect((await key(input, value)).defaultPrevented).toBe(false);
@@ -306,6 +350,16 @@ test("palette Enter focuses results before selection, j/k move, h edits and l se
   await key(results, "l");
   expect(picks).toHaveLength(1);
   expect(closed).toBe(1);
+  await type(input, paletteQuest.id);
+  expect(required(results, '[aria-selected="true"]').textContent).toContain(paletteQuest.title);
+  await key(input, "Enter");
+  expect(document.activeElement).toBe(results);
+  expect(picks).toHaveLength(1);
+  expect(closed).toBe(1);
+  await key(results, "Enter");
+  expect(picks).toHaveLength(2);
+  expect(picks[1]).toEqual({ kind: "tab", tab: "quests", id: paletteQuest.id });
+  expect(closed).toBe(2);
 });
 
 function PageSearch() {
