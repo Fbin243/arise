@@ -1,0 +1,9 @@
+$ bun test scripts/release-transfers.test.ts scripts/release-config.test.ts scripts/release-signing.test.ts scripts/desktop-artifacts.test.ts scripts/desktop-updater.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 58 pass
+ 0 fail
+ 460 expect() calls
+Ran 58 tests across 5 files. [3.09s]
+
+[exit 0]

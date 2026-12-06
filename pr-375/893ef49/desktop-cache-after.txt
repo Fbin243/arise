@@ -1,0 +1,9 @@
+$ bun test scripts/release-config.test.ts scripts/release-transfers.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 33 pass
+ 0 fail
+ 251 expect() calls
+Ran 33 tests across 2 files. [129.00ms]
+
+[exit 0]

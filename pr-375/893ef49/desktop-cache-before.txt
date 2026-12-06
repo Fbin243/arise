@@ -1,0 +1,52 @@
+$ gh run view 47606417367 --repo Fbin243/arise --log-failed
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	﻿2026-12-06T04:14:08.9523270Z Current runner version: '2.338.2'
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9531090Z Runner name: 'fbin-arise-mac-arm64-10'
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9531560Z Runner group name: 'Default'
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9532240Z Machine name: 'MacBook-Pro-cua-mac'
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9534140Z ##[group]GITHUB_TOKEN Permissions
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9535460Z Contents: read
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9535790Z Metadata: read
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9536110Z ##[endgroup]
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9537400Z Secret source: Actions
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9538030Z Cache mode: write
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:08.9538440Z Prepare workflow directory
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:09.0118530Z Prepare all required actions
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:09.0168450Z Getting action download info
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:14:14.7924060Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:15:05.3724920Z Download action repository 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6' (SHA:0c5077e51419868618aeaa5fe8019c62421857d6)
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:15:47.1541960Z Download action repository 'dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca' (SHA:39008827e6b4319a349e9a42dfc90579dd25f1ca)
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:15:48.1852570Z Download action repository 'Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0' (SHA:d1527c8f67ef9af357290475d4af4b0fab8f12e0)
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:17:28.2219050Z ##[warning]Failed to download action 'https://codeload.github.com/Swatinem/rust-cache/tar.gz/d1527c8f67ef9af357290475d4af4b0fab8f12e0'. Error: The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing. 
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:17:28.2225770Z ##[warning]Back off 13,316 seconds before retry.
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:19:21.5672740Z ##[warning]Failed to download action 'https://codeload.github.com/Swatinem/rust-cache/tar.gz/d1527c8f67ef9af357290475d4af4b0fab8f12e0'. Error: The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing. 
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:19:21.5676100Z ##[warning]Back off 16,825 seconds before retry.
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:21:18.3338760Z ##[error]Action 'https://codeload.github.com/Swatinem/rust-cache/tar.gz/d1527c8f67ef9af357290475d4af4b0fab8f12e0' download has timed out. Error: The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing. 
+desktop-check (self-hosted, macOS, ARM64, arise)	Set up job	2026-12-06T04:21:18.3415090Z ##[error]Failed to download archive 'https://codeload.github.com/Swatinem/rust-cache/tar.gz/d1527c8f67ef9af357290475d4af4b0fab8f12e0' after 3 attempts.
+
+[exit 0]
+
+$ bun test scripts/release-config.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/release-config.test.ts:
+197 |     const caches = Object.values(workflow.jobs).flatMap((job) => job.steps.filter((step) => step.uses?.startsWith("Swatinem/rust-cache@")));
+198 |     const steps = workflow.jobs[jobName]?.steps ?? [];
+199 |     expect(steps.find((step) => step.uses?.startsWith("dtolnay/rust-toolchain@"))?.if).toBe("runner.environment == 'github-hosted'");
+200 |     const existing = steps.find((step) => step.name === "existing rust toolchain");
+201 |     if (file === "ci.yml") {
+202 |       expect(caches).toHaveLength(0);
+                           ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 0
+Received length: 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_open-quest-from-watch-e6c6daf3/scripts/release-config.test.ts:202:22)
+(fail) ci.yml confines Rust setup to hosted runners and keeps cache downloads out of desktop CI [0.89ms]
+
+ 22 pass
+ 1 fail
+ 164 expect() calls
+Ran 23 tests across 1 file. [156.00ms]
+
+[exit 1]

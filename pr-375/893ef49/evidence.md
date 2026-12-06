@@ -1,0 +1,4 @@
+- PR #375: desktop setup timed out downloading the optional Rust cache action; regression before fix: 1 failed, 22 passed (`desktop-cache-before.txt`).
+- `bun test scripts/release-config.test.ts scripts/release-transfers.test.ts`: 33 passed (`desktop-cache-after.txt`).
+- Commit hooks: `bun run check:fast` passed 267 tests plus lint, format and typecheck; forbidden paths passed (`desktop-cache-commit.txt`). Workflow-only change; no UI to screenshot.
+- Original release quota fix: 58 related tests passed (`release-quota-before.txt`, `release-quota-after.txt`, `release-quota-state.txt`).

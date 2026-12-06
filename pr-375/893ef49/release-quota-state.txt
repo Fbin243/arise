@@ -1,0 +1,10 @@
+$ gh api repos/Fbin243/arise/actions/artifacts --paginate --jq '.artifacts[] | [.name,.size_in_bytes] | @tsv' | awk -F '\t' '{n++; sum+=$2} END {print n, sum}'
+72 7567708019
+
+[exit 0]
+
+$ gh release view v1.5.12 --repo Fbin243/arise --json tagName,assets
+release not found
+
+[exit 1]
+
