@@ -1,0 +1,4 @@
+- `bun test scripts/test-phases.test.ts`: reproduced the incorrect parallel placement; `before-git-workdir-isolation.txt`.
+- Post-rebase `bun test`: 29 dashboard tests and 50 isolated Git and test-phase tests passed in `rebase-regressions.txt`.
+- Post-rebase `bun run check:fast`: 267 passed in `rebase-check-fast.txt`; `bun run forbidden-paths` passed.
+- Post-rebase dashboard build and `bun run test:browser`: 24 passed in `current-rebase-browser.txt`; Logs screenshots: `{before,after}-390x844-logs-latest-row.png`.
