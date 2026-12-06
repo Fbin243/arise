@@ -1,0 +1,9 @@
+$ bun test --isolate --ci --timeout 60000 ./scripts/test-phases.test.ts ./packages/builtins/src/git/links.test.ts ./packages/builtins/src/git/repo.test.ts ./tests/agent-cli-parity.test.ts ./tests/agent-registry-semantics.test.ts ./tests/agent-routing-semantics.test.ts ./packages/server/src/app/requests.test.ts ./packages/core/src/routing/request.test.ts ./packages/core/src/routing/resolve.test.ts ./packages/core/src/bus.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 105 pass
+ 0 fail
+ 640 expect() calls
+Ran 105 tests across 10 files. [13.37s]
+
+Exit code: 0
