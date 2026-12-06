@@ -61,11 +61,14 @@ test.each([
   [["version", "--unknown-qa-option", "--help"], "--unknown-qa-option"],
   [["logs", "--taill=1", "-h"], "--taill"],
   [["logs", "--timeout", "--taill=1"], "--taill"],
+  [["logs", "--timeout", "--=fixture-value"], "--"],
+  [["logs", "--=fixture-value"], "--"],
   [["logs", "--level", "--taill=1", "--level=info"], "--taill"],
   [["logs", "--timeout", "--taill=1", "--help"], "--taill"],
   [["logs", "--tail", "--taill=1", "--tail=1"], "--taill"],
   [["logs", "--maxEvents", "--taill=1", "--max-events=1"], "--taill"],
   [["logs", "stream", "--follow", "--timeout", "--taill=1", "--timeout=1"], "--taill"],
+  [["metrics", "--format", "--formatt=prometheus", "--format=json"], "--formatt"],
   [["--bogus", "version"], "--bogus"],
   [["version", "-x"], "-x"],
 ] as const)("rejects %j without running the command", async (args, option) => {
@@ -136,6 +139,20 @@ test("version still succeeds in JSON mode", async () => {
   const { stdout, stderr, exitCode } = await run("version", "--json");
   expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
   expect(JSON.parse(stdout)).toEqual({ data: { version: expect.any(String), summary: expect.any(String) } });
+});
+
+test.each([
+  [["--format", "json"], "json", { id: "fixture", items: [] }],
+  [["--format=prometheus"], "prometheus", { text: '{"id":"fixture","items":[]}' }],
+] as const)("metrics %j requests the given format", async (args, format, data) => {
+  const before = requests.length;
+  const { stdout, stderr, exitCode } = await run("metrics", ...args, "--json");
+  expect({ stderr, exitCode, requests: requests.slice(before) }).toEqual({
+    stderr: "",
+    exitCode: 0,
+    requests: [`GET /api/metrics?format=${format}`],
+  });
+  expect(JSON.parse(stdout)).toEqual({ data });
 });
 
 test.each([

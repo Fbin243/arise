@@ -46,7 +46,8 @@ function optionDefinitions(args: Record<string, ArgDef & ValueRule>): Options {
 }
 
 function unknownOption(name: string): never {
-  throw new CliError("INVALID_ARGUMENT", `Unknown option: ${name}`);
+  const option = name.split("=", 1)[0] ?? name;
+  throw new CliError("INVALID_ARGUMENT", `Unknown option: ${option}`);
 }
 
 function beforeTerminator(args: string[]): string[] {

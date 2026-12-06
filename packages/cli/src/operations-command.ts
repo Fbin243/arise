@@ -106,9 +106,10 @@ function logLevel(value: string | undefined): { level?: "trace" | "debug" | "inf
 }
 
 function metricsCommand(client: AriseApi) {
+  const formatOption = { type: "string", default: "json", description: "json or prometheus", rejectOptionLikeValue: true } as const;
   return defineCommand({
     meta: { name: "metrics", description: "Read JSON or Prometheus metrics" },
-    args: { format: { type: "string", default: "json", description: "json or prometheus" } },
+    args: { format: formatOption },
     async run({ args }) {
       const format = args.format;
       if (format !== "json" && format !== "prometheus") throw new CliError("INVALID_ARGUMENT", "--format must be json or prometheus");
