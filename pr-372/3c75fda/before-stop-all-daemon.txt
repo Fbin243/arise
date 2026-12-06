@@ -1,0 +1,27 @@
+$ bun test ./tests/stop-all.browser.ts (origin/main)
+bun test v1.4.4 (38afee6c8)
+
+tests/stop-all.browser.ts:
+33 |   page.on("request", (request) => {
+34 |     const path = new URL(request.url()).pathname;
+35 |     if (request.method() === "POST" && (path === "/api/stop" || path === "/api/resume")) actions.push(path);
+36 |   });
+37 |   const header = page.locator("header[data-page-header]");
+38 |   await header.getByRole("button", { name: /^System Online\b/ }).waitFor();
+                                                                      ^
+TimeoutError: waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for locator('header[data-page-header]').getByRole('button', { name: /^System Online\b/ }) to be visible[22m
+
+  log: [ "  - waiting for locator('header[data-page-header]').getByRole('button', { name: /^System Online\\b/ }) to be visible" ],
+
+      at assertStopFlow (/Users/lap15223/.arise/worktrees/arise-262-before-a9ec63e9/tests/stop-all.browser.ts:38:66)
+      at /Users/lap15223/.arise/worktrees/arise-262-before-a9ec63e9/tests/stop-all.browser.ts:96:15
+(fail) the shared header confirms global STOP and resumes in one click [5511.38ms]
+
+ 0 pass
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [8.63s]
+
+Exit 1

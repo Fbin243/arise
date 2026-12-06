@@ -1,0 +1,29 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py start
+{"dir": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/d2983fc04d", "home": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/d2983fc04d/home", "port": 7950, "worktree": "/Users/lap15223/.arise/worktrees/arise/arise_restore-dialog-focus-a9ec63e9", "log": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/d2983fc04d/daemon.log", "pid": 15982, "url": "http://127.0.0.1:7950"}
+Exit 0
+$ node /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-262-preview.mjs after /Users/lap15223/.arise/worktrees/arise/arise_restore-dialog-focus-a9ec63e9/.arise-evidence
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+Exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text":"Keyboard focus rehearsal","source":"cli","pipeline":"code-quest"}'
+{"id":"ea22bbc5-35d8-402c-a96c-aaa3f0a087da","pipeline":"code-quest","route":{"by":"explicit","rule":"code-quest"}}
+Exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[redacted one-time login URL]
+Exit 0
+1440x900 stop-all: Enter -> Cancel; Escape -> "Stop all" (opener focused: true); Tab -> "Restart"; screenshot after-1440x900-stop-all-next-tab.png
+1440x900 quest-restart: Enter -> Cancel; Enter -> "Restart from beginning" (opener focused: true); Tab -> "Reject"; screenshot after-1440x900-quest-restart-next-tab.png
+1440x900 stop/restart requests on dismissal: []
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[redacted one-time login URL]
+Exit 0
+390x844 stop-all: Enter -> Cancel; Escape -> "Stop all" (opener focused: true); Tab -> "Restart"; screenshot after-390x844-stop-all-next-tab.png
+390x844 quest-restart: Enter -> Cancel; Enter -> "Restart from beginning" (opener focused: true); Tab -> "Reject"; screenshot after-390x844-quest-restart-next-tab.png
+390x844 stop/restart requests on dismissal: []
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+{"ok":true,"stop":false}
+Exit 0
+Exit 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+Exit 0

@@ -1,0 +1,4 @@
+- `bun run build` and dashboard `bun run test:browser`: build passed; seven new Chromium cases reproduced the bug on `origin/main`; 26 passed on the branch. `dashboard-build.txt`, `before-chromium.txt`, `after-chromium.txt`.
+- Targeted `bun test`: 46 passed, including nested dismissal, reopening and the real-daemon Stop all flow. `targeted-tests.txt`, `before-stop-all-daemon.txt`, `stop-all-daemon.txt`.
+- `bun run check:fast` and `bun run forbidden-paths`: passed, including 267 smoke tests. `check-fast.txt`, `forbidden-paths.txt`.
+- `arise-branch-preview.py` + Playwright Chrome (`chrome-iso` unavailable): confirmed correct next Tab and zero stop/restart requests at both viewports. `before-preview.txt`, `after-preview.txt`, `{before,after}-{1440x900,390x844}-{stop-all,quest-restart}-next-tab.png`.

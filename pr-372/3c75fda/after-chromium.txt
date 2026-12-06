@@ -1,0 +1,35 @@
+$ bun run test:browser (packages/dashboard)
+$ playwright test browser/quest-events.spec.ts browser/quest-detail.spec.ts browser/health-checks.spec.ts browser/command-palette.spec.ts --browser=chromium --output=reports/browser
+
+Running 26 tests using 4 workers
+
+  ✓   3 [chromium] › browser/quest-detail.spec.ts:42:1 › a missing quest shows not found without retrying (464ms)
+  ✓   1 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (no-preference) (541ms)
+  ✓   2 [chromium] › browser/health-checks.spec.ts:93:3 › mobile health checks › Quests exposes diagnostics to Tab and Enter and restores focus on Escape (555ms)
+  ✓   6 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (no-preference) (346ms)
+  ✓   5 [chromium] › browser/quest-detail.spec.ts:96:5 › Stop all returns keyboard focus after Escape (no-preference) (402ms)
+  ✓   4 [chromium] › browser/quest-events.spec.ts:138:3 › awaiting_approval: opening Events keeps overflow inside its tables (1.0s)
+  ✓   7 [chromium] › browser/health-checks.spec.ts:108:3 › mobile health checks › Config opens diagnostics by touch and supports Close and outside dismissal (575ms)
+  ✓   9 [chromium] › browser/quest-detail.spec.ts:96:5 › Stop all returns keyboard focus after Enter (no-preference) (292ms)
+  ✓   8 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (no-preference) (321ms)
+  ✓  11 [chromium] › browser/health-checks.spec.ts:127:1 › desktop uses the same diagnostics and can re-check them (385ms)
+  ✓  12 [chromium] › browser/quest-detail.spec.ts:110:3 › Cancel returns focus to the quest restart action (no-preference) (368ms)
+  ✓  13 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1440×900 (reduce) (336ms)
+  ✓  15 [chromium] › browser/quest-detail.spec.ts:96:5 › Stop all returns keyboard focus after Escape (reduce) (273ms)
+  ✓  14 [chromium] › browser/health-checks.spec.ts:145:5 › Doctor keyboard focus at 1440×900 › wraps Tab in both directions and returns focus on Escape (323ms)
+  ✓  16 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 1024×700 (reduce) (353ms)
+  ✓  10 [chromium] › browser/quest-events.spec.ts:138:3 › done: opening Events keeps overflow inside its tables (909ms)
+  ✓  17 [chromium] › browser/quest-detail.spec.ts:96:5 › Stop all returns keyboard focus after Enter (reduce) (288ms)
+  ✓  19 [chromium] › browser/command-palette.spec.ts:52:5 › Escape returns focus to the launcher at 390×844 (reduce) (340ms)
+  ✓  20 [chromium] › browser/quest-events.spec.ts:173:1 › an open Events history leaves vertical scrolling in the quest workspace (436ms)
+  ✓  21 [chromium] › browser/quest-detail.spec.ts:110:3 › Cancel returns focus to the quest restart action (reduce) (313ms)
+  ✓  22 [chromium] › browser/command-palette.spec.ts:68:1 › shortcut dismissal and native cancellation restore the previously focused element (297ms)
+  ✓  18 [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1440×900 › includes an overflowing diagnostic in the Tab loop and lets End scroll it (744ms)
+  ✓  24 [chromium] › browser/command-palette.spec.ts:87:1 › the launcher can reopen the palette during its exit transition (318ms)
+  ✓  23 [chromium] › browser/quest-detail.spec.ts:123:1 › Cancel returns focus to the clicked control even when pointer activation leaves focus elsewhere (460ms)
+  ✓  25 [chromium] › browser/health-checks.spec.ts:145:5 › Doctor keyboard focus at 1024×700 › wraps Tab in both directions and returns focus on Escape (357ms)
+  ✓  26 [chromium] › browser/health-checks.spec.ts:169:5 › Doctor keyboard focus at 1024×700 › includes an overflowing diagnostic in the Tab loop and lets End scroll it (627ms)
+
+  26 passed (6.1s)
+
+Exit 0
