@@ -1,12 +1,17 @@
-import { type ArgsDef, type CommandDef, parseArgs, type Resolvable, type SubCommandsDef } from "citty";
+import type { ArgDef, ArgsDef, CommandDef, Resolvable, SubCommandsDef } from "citty";
 import { type ParseArgsConfig, parseArgs as parseTokens } from "node:util";
 import { CliError } from "./output.js";
 
-type Options = NonNullable<ParseArgsConfig["options"]>;
+interface ValueRule {
+  validateValue?: (value: string) => void;
+}
+
+type Option = NonNullable<ParseArgsConfig["options"]>[string] & ValueRule;
+type Options = Record<string, Option>;
 
 interface NamedDispatch {
   command: object;
-  select: (prompt: string | undefined, rawArgs: string[]) => SubCommandsDef[string] | undefined;
+  children: SubCommandsDef;
 }
 
 function aliases(value: string | string[] | undefined): string[] {
@@ -17,7 +22,7 @@ function resolveDefinition<T>(value: Resolvable<T> | undefined): T | Promise<T> 
   return typeof value === "function" ? (value as () => T | Promise<T>)() : value;
 }
 
-function optionDefinitions(args: ArgsDef): Options {
+function optionDefinitions(args: Record<string, ArgDef & ValueRule>): Options {
   const options: Options = {};
   for (const [name, def] of Object.entries(args)) {
     if (def.type === "positional") continue;
@@ -26,7 +31,11 @@ function optionDefinitions(args: ArgsDef): Options {
     const type = def.type === "boolean" ? "boolean" : "string";
     const explicit = "alias" in def ? aliases(def.alias) : [];
     for (const key of [name, camel, kebab, ...explicit]) {
-      options[key] = { type, ...(key.length === 1 ? { short: key } : {}) };
+      options[key] = {
+        type,
+        ...(key.length === 1 ? { short: key } : {}),
+        ...(def.validateValue === undefined ? {} : { validateValue: def.validateValue }),
+      };
     }
   }
   return options;
@@ -36,18 +45,62 @@ function unknownOption(name: string): never {
   throw new CliError("INVALID_ARGUMENT", `Unknown option: ${name}`);
 }
 
-function validateOptions(args: string[], options: Options): void {
+function beforeTerminator(args: string[]): string[] {
   const terminator = args.indexOf("--");
-  const tokens = args.slice(0, terminator < 0 ? args.length : terminator).filter((arg) => {
-    if (!arg.startsWith("--no-")) return true;
+  return terminator < 0 ? args : args.slice(0, terminator);
+}
+
+function optionTokens(args: string[], options: Options) {
+  const retained = beforeTerminator(args)
+    .map((arg, index) => ({ arg, index }))
+    .filter(({ arg }) => !arg.startsWith("--no-"));
+  const parsed = parseTokens({
+    args: retained.map(({ arg }) => arg),
+    options,
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
+  return parsed.tokens.map((token) => ({ ...token, index: retained[token.index]?.index ?? token.index }));
+}
+
+function isHelpFlag(arg: string | undefined): boolean {
+  return arg === "--help" || arg === "-h";
+}
+
+export function hasHelpFlag(args: string[]): boolean {
+  const first = args.find((arg) => arg === "--" || isHelpFlag(arg));
+  return isHelpFlag(first);
+}
+
+function validateNegations(args: string[], options: Options): void {
+  for (const arg of beforeTerminator(args)) {
+    if (!arg.startsWith("--no-")) continue;
     const name = arg.split("=", 1)[0] ?? arg;
     if (options[name.slice(5)]?.type !== "boolean") unknownOption(name);
-    return false;
-  });
-  const parsed = parseTokens({ args: tokens, options, allowPositionals: true, strict: false, tokens: true });
-  for (const token of parsed.tokens) {
-    if (token.kind === "option" && !Object.hasOwn(options, token.name)) unknownOption(token.rawName);
   }
+}
+
+function validateOptions(args: string[], options: Options): void {
+  validateNegations(args, options);
+  for (const token of optionTokens(args, options)) {
+    if (token.kind !== "option") continue;
+    if (isHelpFlag(args[token.index])) continue;
+    if (!Object.hasOwn(options, token.name)) unknownOption(token.rawName);
+    const option = options[token.name];
+    if (option?.type !== "string") continue;
+    if (token.value === undefined) throw new CliError("INVALID_ARGUMENT", `Missing value for ${token.rawName}`);
+    option.validateValue?.(token.value);
+  }
+}
+
+export async function resolveNamedInvocation(rawArgs: string[], args: Resolvable<ArgsDef> | undefined, children: SubCommandsDef) {
+  const options = optionDefinitions((await resolveDefinition(args)) ?? {});
+  const prompt = optionTokens(rawArgs, options).find((token) => token.kind === "positional");
+  if (prompt === undefined || !Object.hasOwn(children, prompt.value)) return;
+  const child = await resolveDefinition(children[prompt.value]);
+  if (child === undefined) return;
+  return { child, index: prompt.index };
 }
 
 function subCommandIndex(args: string[], options: Options): number {
@@ -74,11 +127,10 @@ export async function validateCommandOptions(command: CommandDef, rawArgs: strin
   const args = (await resolveDefinition(command.args)) ?? {};
   const options = optionDefinitions(args);
   if (command === named.command) {
-    const parsed = parseArgs(rawArgs, { ...args, prompt: { type: "positional", required: false } });
-    const child = await resolveDefinition(named.select(parsed._[0], rawArgs));
-    if (child !== undefined) {
-      validateOptions(rawArgs.slice(0, 1), options);
-      await validateCommandOptions(child, rawArgs.slice(1), named);
+    const invocation = await resolveNamedInvocation(rawArgs, args, named.children);
+    if (invocation !== undefined) {
+      validateOptions(rawArgs.slice(0, invocation.index), options);
+      await validateCommandOptions(invocation.child, rawArgs.slice(invocation.index + 1), named);
       return;
     }
   }

@@ -57,6 +57,9 @@ test.each([
   [["logs", "stream", "--follow", "--tail=1"], "--tail"],
   [["quest", "activity", "fixture", "--limitt=secret-fixture"], "--limitt"],
   [["quest", "forms", "list", "fixture", "--sesssion=secret-fixture"], "--sesssion"],
+  [["quest", "--_"], "--_"],
+  [["version", "--unknown-qa-option", "--help"], "--unknown-qa-option"],
+  [["logs", "--taill=1", "-h"], "--taill"],
   [["--bogus", "version"], "--bogus"],
   [["version", "-x"], "-x"],
 ] as const)("rejects %j without running the command", async (args, option) => {
@@ -74,6 +77,32 @@ test.each([
   });
 });
 
+test.each([
+  [["logs", "--tail", "--taill=1", "--tail=1", "--json"], "--tail must be 1–5000"],
+  [["--json", "logs", "--tail", "--", "--taill=1", "--tail=1"], "Missing value for --tail"],
+  [["logs", "--tail=0", "--tail=1", "--json"], "--tail must be 1–5000"],
+  [["logs", "--tail=1", "--tail", "--json"], "Missing value for --tail"],
+] as const)("logs rejects invalid tail occurrences in %j without sending a request", async (args, message) => {
+  const before = requests.length;
+  const { stdout, stderr, exitCode } = await run(...args);
+  expect({ stdout, stderr, exitCode, requests: requests.slice(before) }).toEqual({
+    stdout: `${JSON.stringify({ error: { code: "INVALID_ARGUMENT", message } })}\n`,
+    stderr: "",
+    exitCode: 1,
+    requests: [],
+  });
+});
+
+test.each([
+  ["version", "--help", "version"],
+  ["logs", "-h", "logs"],
+] as const)("%s %s still displays help without sending a request", async (command, help, name) => {
+  const before = requests.length;
+  const { stdout, stderr, exitCode } = await run(command, help, "--json");
+  expect({ stderr, exitCode, requests: requests.slice(before) }).toEqual({ stderr: "", exitCode: 0, requests: [] });
+  expect(JSON.parse(stdout)).toEqual({ data: { help: expect.stringContaining(name) } });
+});
+
 test("version still succeeds in JSON mode", async () => {
   const { stdout, stderr, exitCode } = await run("version", "--json");
   expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
@@ -83,10 +112,11 @@ test("version still succeeds in JSON mode", async () => {
 test.each([
   [["--tail=1"], "1", entries.slice(-1)],
   [["--tail", "1"], "1", entries.slice(-1)],
+  [["--tail", "2", "--tail=1", "--", "--tail=2"], "1", entries.slice(-1)],
   [[], "200", entries],
 ] as const)("logs %j reads exactly the requested tail", async (args, tail, expected) => {
   const before = requests.length;
-  const { stdout, stderr, exitCode } = await run("logs", ...args, "--json");
+  const { stdout, stderr, exitCode } = await run("--json", "logs", ...args);
   expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
   expect(JSON.parse(stdout)).toEqual({ data: { entries: expected } });
   expect(requests.slice(before)).toEqual([`GET /api/logs?tail=${tail}`]);
@@ -111,6 +141,11 @@ test("nested logs retain NDJSON output and Citty's camel-case flags", async () =
 test("named quest reads keep leaf options and literal quest prompts stay literal", async () => {
   const before = requests.length;
   expect((await run("quest", "activity", "fixture", "--limit", "1", "--json")).exitCode).toBe(0);
+  expect((await run("quest", "-r", "repo-fixture", "activity", "fixture", "--limit=2", "--json")).exitCode).toBe(0);
   expect((await run("quest", "-r", "repo-fixture", "--json", "--", "--literal-prompt")).exitCode).toBe(0);
-  expect(requests.slice(before)).toEqual(["GET /api/quests/fixture/activity?limit=1", "POST /api/requests"]);
+  expect(requests.slice(before)).toEqual([
+    "GET /api/quests/fixture/activity?limit=1",
+    "GET /api/quests/fixture/activity?limit=2",
+    "POST /api/requests",
+  ]);
 });

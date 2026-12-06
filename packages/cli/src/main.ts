@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { type SubCommandsDef, defineCommand, renderUsage, runCommand, runMain } from "citty";
+import { defineCommand, renderUsage, runCommand, runMain } from "citty";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -35,7 +35,7 @@ import { daemonControlCommands, doctorExtraCommands, extrasCommands } from "./su
 import { eventCommand } from "./stream-command.js";
 import { upgradeCommand } from "./upgrade-command.js";
 import { dialogueCommand } from "./page-command.js";
-import { validateCommandOptions } from "./option-validation.js";
+import { hasHelpFlag, resolveNamedInvocation, validateCommandOptions } from "./option-validation.js";
 
 function initialClient(): { client: AriseApi; error?: unknown } {
   try {
@@ -82,12 +82,6 @@ function parseLabels(text: string | undefined): Record<string, string> {
   return Object.fromEntries(pairs);
 }
 
-function selectedQuestCommand(prompt: string | undefined, rawArgs: string[]): SubCommandsDef[string] | undefined {
-  if (prompt === undefined || !Object.hasOwn(namedQuestCommands, prompt)) return;
-  if (rawArgs[0] !== prompt && rawArgs.includes("--")) return;
-  return namedQuestCommands[prompt];
-}
-
 const quest = defineCommand({
   meta: { name: "quest", description: "Start a quest" },
   args: {
@@ -110,11 +104,10 @@ const quest = defineCommand({
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
     label: { type: "string", alias: "l", description: "labels as key=value[,key=value] for filtering and limits" },
   },
-  async run({ args, rawArgs }) {
-    const selected = selectedQuestCommand(args.prompt, rawArgs);
+  async run({ args, cmd, rawArgs }) {
+    const selected = await resolveNamedInvocation(rawArgs, cmd.args, namedQuestCommands);
     if (selected !== undefined) {
-      const command = typeof selected === "function" ? await selected() : await selected;
-      await runCommand(command, { rawArgs: rawArgs.slice(1) });
+      await runCommand(selected.child, { rawArgs: rawArgs.slice(selected.index + 1) });
       return;
     }
     const repo = (args.repo as string | undefined) ?? currentRepo();
@@ -437,11 +430,6 @@ export const main = defineCommand({
   },
 });
 
-function hasHelpFlag(args: string[]): boolean {
-  const flag = args.find((arg) => arg === "--help" || arg === "-h" || arg === "--");
-  return flag === "--help" || flag === "-h";
-}
-
 function withQuestSubmitExamples(usage: string): string {
   return [
     usage,
@@ -477,21 +465,23 @@ async function showHelp(rawArgs: string[], json: boolean): Promise<void> {
 }
 
 export async function runCli(raw: string[] = process.argv.slice(2)): Promise<void> {
+  let json = raw.includes("--json");
   try {
     const normalized = normalizeArguments(raw);
+    json = normalized.json;
+    await validateCommandOptions(main, normalized.args, { command: quest, children: namedQuestCommands });
     if (hasHelpFlag(normalized.args)) {
-      await showHelp(normalized.args, normalized.json);
+      await showHelp(normalized.args, json);
       return;
     }
-    await runOutput(normalized.json, async () => {
-      await validateCommandOptions(main, normalized.args, { command: quest, select: selectedQuestCommand });
+    await runOutput(json, async () => {
       if (startup.error !== undefined) throw startup.error;
       if (normalized.deprecated) console.error("pack config --json <object> is deprecated; use --config-json or --config-file");
       if (normalized.args.length === 0) await runMain(main, { rawArgs: normalized.args });
       else await runCommand(main, { rawArgs: normalized.args });
     });
   } catch (error) {
-    await runOutput(raw.includes("--json"), () => Promise.reject(error));
+    await runOutput(json, () => Promise.reject(error));
   }
 }
 
