@@ -175,7 +175,7 @@ function SidebarToggle({ collapsed }: { collapsed: boolean }) {
 
 function GlobalStopButton({ stopped }: { stopped: boolean }) {
   const qc = useQueryClient();
-  const [asking, setAsking] = useState(false);
+  const [opener, setOpener] = useState<HTMLButtonElement | null>(null);
   const changeStop = useMutation({
     mutationFn: (action: "stop" | "resume") => (action === "stop" ? api.stopAll() : api.resume()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["health"] }),
@@ -187,23 +187,24 @@ function GlobalStopButton({ stopped }: { stopped: boolean }) {
         label={stopped ? "Resume" : "Stop all"}
         disabled={changeStop.isPending}
         tone={stopped ? "danger" : "neutral"}
-        onClick={() => {
+        onClick={(event) => {
           if (stopped) changeStop.mutate("resume");
-          else setAsking(true);
+          else setOpener(event.currentTarget);
         }}
       />
-      <Presence show={asking}>
+      <Presence show={opener !== null}>
         <ConfirmDialog
           title="Stop all projects?"
           confirmLabel="Stop all"
           confirmIcon="stop"
           danger
           disabled={changeStop.isPending}
+          opener={opener}
           onConfirm={() => {
-            setAsking(false);
+            setOpener(null);
             changeStop.mutate("stop");
           }}
-          onCancel={() => setAsking(false)}
+          onCancel={() => setOpener(null)}
         >
           <p className="text-sm text-muted">
             Global STOP affects work across every project on this daemon, regardless of the selected project.

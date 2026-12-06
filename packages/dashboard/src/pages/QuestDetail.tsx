@@ -103,7 +103,7 @@ function ActionBar({
   lock: SubmissionLock;
 }) {
   const { pr, blocked, paused, canPause } = flags;
-  const [confirmation, setConfirmation] = useState<"restart" | "stop" | null>(null);
+  const [confirmation, setConfirmation] = useState<{ action: "restart" | "stop"; opener: HTMLButtonElement } | null>(null);
   const closeConfirmation = () => setConfirmation(null);
   const submit = useLockedAction(id, lock, closeConfirmation);
   const client = useQueryClient();
@@ -116,37 +116,39 @@ function ActionBar({
       )}
       {canPause && <PauseButton pending={pause.isPending} onPause={() => pause.mutate()} />}
       {(blocked || paused) && (
-        <IconButton icon="reset" label="Restart from beginning" disabled={lock.pending} onClick={() => setConfirmation("restart")} />
+        <IconButton icon="reset" label="Restart from beginning" disabled={lock.pending} onClick={(event) => setConfirmation({ action: "restart", opener: event.currentTarget })} />
       )}
       {!hasDecision && (
         <IconButton icon="close" label="Reject" disabled={lock.pending} onClick={() => submit("reject")} />
       )}
-      <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={() => setConfirmation("stop")} />
+      <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={(event) => setConfirmation({ action: "stop", opener: event.currentTarget })} />
       {pr && (
         <ExternalLink href={pr.url}>
           Open PR
         </ExternalLink>
       )}
     </div>
-    <Presence show={confirmation === "restart"}>
+    <Presence show={confirmation?.action === "restart"}>
       <ConfirmDialog
         title="Restart from the beginning?"
         confirmLabel="Restart"
         danger
         disabled={lock.pending}
+        opener={confirmation?.opener ?? null}
         onConfirm={() => submit("restart")}
         onCancel={closeConfirmation}
       >
         <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
       </ConfirmDialog>
     </Presence>
-    <Presence show={confirmation === "stop"}>
+    <Presence show={confirmation?.action === "stop"}>
       <ConfirmDialog
         title="Stop quest?"
         confirmLabel="Stop quest"
         confirmIcon="stop"
         danger
         disabled={lock.pending}
+        opener={confirmation?.opener ?? null}
         onConfirm={() => submit("stop")}
         onCancel={closeConfirmation}
       >
