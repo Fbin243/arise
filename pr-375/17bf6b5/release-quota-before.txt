@@ -1,0 +1,123 @@
+$ gh run view 47605272955 --repo Fbin243/arise --log-failed
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	﻿2026-12-06T04:01:16.1810420Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1810770Z with:
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1810930Z   name: cli-macos
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1811080Z   path: release/*.tar.gz
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1811240Z   compression-level: 0
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1811390Z   overwrite: true
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1811530Z   if-no-files-found: error
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1811690Z   retention-days: 14
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1811850Z   include-hidden-files: false
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1812010Z   archive: true
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1812140Z env:
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1812250Z   VERSION: 1.5.12
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1812400Z   TARGETS: darwin-arm64 darwin-x64
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1812580Z   NATIVE: darwin-arm64
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.1812720Z ##[endgroup]
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.2855010Z With the provided path, there will be 2 files uploaded
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.4241190Z Artifact name is valid!
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.4241720Z Root directory input is valid!
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	2026-12-06T04:01:16.5031800Z ##[error]Failed to CreateArtifact: Artifact storage quota has been hit. Unable to upload any new artifacts.
+cli (macos-15, macos, darwin-arm64 darwin-x64, darwin-arm64)	retry CLI artifact upload	More info on storage limits: https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions#calculating-minute-and-storage-spending
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	﻿2026-12-06T04:00:55.0314490Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0314870Z with:
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0315020Z   name: desktop-darwin-arm64
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0315190Z   path: release/*
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0315320Z   compression-level: 0
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0315460Z   overwrite: true
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0315590Z   if-no-files-found: error
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0315740Z   retention-days: 14
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0315880Z   include-hidden-files: false
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0316030Z   archive: true
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0316150Z env:
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0316260Z   CI: true
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0316380Z   APPIMAGE_EXTRACT_AND_RUN: 1
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0316530Z   TARGET: darwin-arm64
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0316700Z   TRIPLE: aarch64-apple-darwin
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0316890Z   BUNDLES: app
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0317120Z   VERSION: 1.5.12
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0317260Z   CARGO_HOME: /Users/runner/.cargo
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0317430Z   CARGO_INCREMENTAL: 0
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0317570Z   CARGO_TERM_COLOR: always
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0317750Z   CACHE_ON_FAILURE: false
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.0317890Z ##[endgroup]
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.1356480Z With the provided path, there will be 3 files uploaded
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.2747770Z Artifact name is valid!
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.2748130Z Root directory input is valid!
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	2026-12-06T04:00:55.3582430Z ##[error]Failed to CreateArtifact: Artifact storage quota has been hit. Unable to upload any new artifacts.
+desktop (macos-15, aarch64-apple-darwin, darwin-arm64, app)	retry desktop artifact upload	More info on storage limits: https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions#calculating-minute-and-storage-spending
+
+[exit 0]
+
+$ bun test scripts/release-transfers.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/release-transfers.test.ts:
+38 |     expect(retry?.if).toBe(`\${{ !cancelled() && steps.${kind}.outcome == 'failure' }}`);
+39 |     expect(first?.["timeout-minutes"]).toBe(10);
+40 |     expect(retry?.["timeout-minutes"]).toBe(10);
+41 |     expect(first?.uses).toBe(retry?.uses);
+42 |     if (kind === "upload") {
+43 |       expect(first?.with?.["retention-days"]).toBe(1);
+                                                   ^
+error: expect(received).toBe(expected)
+
+Expected: 1
+Received: 14
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_open-quest-from-watch-e6c6daf3/scripts/release-transfers.test.ts:43:47)
+(fail) cli upload retries once within a bound and fails closed on the final attempt [31.51ms]
+38 |     expect(retry?.if).toBe(`\${{ !cancelled() && steps.${kind}.outcome == 'failure' }}`);
+39 |     expect(first?.["timeout-minutes"]).toBe(10);
+40 |     expect(retry?.["timeout-minutes"]).toBe(10);
+41 |     expect(first?.uses).toBe(retry?.uses);
+42 |     if (kind === "upload") {
+43 |       expect(first?.with?.["retention-days"]).toBe(1);
+                                                   ^
+error: expect(received).toBe(expected)
+
+Expected: 1
+Received: 14
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_open-quest-from-watch-e6c6daf3/scripts/release-transfers.test.ts:43:47)
+(fail) desktop upload retries once within a bound and fails closed on the final attempt [0.31ms]
+38 |     expect(retry?.if).toBe(`\${{ !cancelled() && steps.${kind}.outcome == 'failure' }}`);
+39 |     expect(first?.["timeout-minutes"]).toBe(10);
+40 |     expect(retry?.["timeout-minutes"]).toBe(10);
+41 |     expect(first?.uses).toBe(retry?.uses);
+42 |     if (kind === "upload") {
+43 |       expect(first?.with?.["retention-days"]).toBe(1);
+                                                   ^
+error: expect(received).toBe(expected)
+
+Expected: 1
+Received: 14
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_open-quest-from-watch-e6c6daf3/scripts/release-transfers.test.ts:43:47)
+(fail) checksums upload retries once within a bound and fails closed on the final attempt [0.24ms]
+51 | }
+52 | 
+53 | test("only a successful publication starts cleanup with artifact deletion permissions", async () => {
+54 |   const jobs = (await workflow()).jobs;
+55 |   const cleanup = jobs["cleanup"];
+56 |   expect(cleanup?.needs).toEqual(["release"]);
+                              ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "release",
+- ]
++ undefined
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_open-quest-from-watch-e6c6daf3/scripts/release-transfers.test.ts:56:26)
+(fail) only a successful publication starts cleanup with artifact deletion permissions [2.47ms]
+
+ 6 pass
+ 4 fail
+ 72 expect() calls
+Ran 10 tests across 1 file. [107.00ms]
+
+[exit 1]

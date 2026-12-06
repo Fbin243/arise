@@ -1,0 +1,4 @@
+- Failed release log: both macOS artifact uploads hit GitHub’s storage quota; regression before the workflow fix: 4 failed, 6 passed (`release-quota-before.txt`).
+- `bun test` release workflow, signing, and desktop artifact/updater tests: 58 passed (`release-quota-after.txt`).
+- `bun run check:fast`: 267 tests passed plus lint, format, and typecheck (`release-check-fast.txt`).
+- GitHub inventory: 72 artifacts totaling 7.57 GB; v1.5.12 was not published (`release-quota-state.txt`). Workflow-only change; no UI to screenshot.
