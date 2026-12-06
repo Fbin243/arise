@@ -5,6 +5,19 @@ import { privateStdin } from "./input.js";
 import { CliError, recordResult } from "./output.js";
 import { logObservationArgs, logStreamCommand, runLogObservation } from "./stream-command.js";
 
+function validateLogTail(value: string): void {
+  const tail = Number(value);
+  if (!Number.isInteger(tail) || tail < 1 || tail > 5000) throw new CliError("INVALID_ARGUMENT", "--tail must be 1–5000");
+}
+
+const logTail = {
+  type: "string",
+  default: "200",
+  description: "Maximum 1–5000 entries",
+  rejectOptionLikeValue: true,
+  validateValue: validateLogTail,
+} as const;
+
 export function operationsCommands(client: AriseApi) {
   const api = client.hc.api;
   const reads = {
@@ -26,7 +39,7 @@ export function operationsCommands(client: AriseApi) {
       subCommands: { stream: logStreamCommand(client) },
       args: {
         ...logObservationArgs,
-        tail: { type: "string", default: "200", description: "Maximum 1–5000 entries" },
+        tail: logTail,
       },
       async run({ args, rawArgs }) {
         if (rawArgs[0] === "stream") return;
@@ -34,8 +47,7 @@ export function operationsCommands(client: AriseApi) {
           await runLogObservation(client, args);
           return;
         }
-        const tail = Number(args.tail);
-        if (!Number.isInteger(tail) || tail < 1 || tail > 5000) throw new CliError("INVALID_ARGUMENT", "--tail must be 1–5000");
+        validateLogTail(args.tail);
         printResult(redactDiagnostics(await unwrap(api.logs.$get({ query: { tail: args.tail, ...logLevel(args.level) } }))));
       },
     }),
@@ -94,9 +106,10 @@ function logLevel(value: string | undefined): { level?: "trace" | "debug" | "inf
 }
 
 function metricsCommand(client: AriseApi) {
+  const formatOption = { type: "string", default: "json", description: "json or prometheus", rejectOptionLikeValue: true } as const;
   return defineCommand({
     meta: { name: "metrics", description: "Read JSON or Prometheus metrics" },
-    args: { format: { type: "string", default: "json", description: "json or prometheus" } },
+    args: { format: formatOption },
     async run({ args }) {
       const format = args.format;
       if (format !== "json" && format !== "prometheus") throw new CliError("INVALID_ARGUMENT", "--format must be json or prometheus");

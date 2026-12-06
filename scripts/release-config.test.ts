@@ -113,7 +113,6 @@ test("the primary CI gate preserves every full-check coverage and schema command
     expect(steps[index]?.if).toBeUndefined();
     previous = index;
   }
-  expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
 });
 
 test("only macOS CI confirms isolated slow starts without raising its startup limit", async () => {
@@ -185,6 +184,20 @@ test("retrying the primary CI check moves it and downstream Mac jobs off the ori
   expect(check?.["runs-on"]).toBe(`\${{ fromJSON(${runner} || '["self-hosted","macOS","ARM64","arise"]') }}`);
   expect(check?.steps.find((step) => step.run === "bun scripts/release-config.ts ci")?.env?.["ARISE_MAC_RUNNER"]).toBe(`\${{ ${runner} }}`);
   expect(ciConfig({ ARISE_MAC_RUNNER: '["macos-15"]' })["ci_matrix"]).toBe('{"include":[{"os":["macos-15"]}]}');
+});
+
+test("CI narrows checkout for main while preserving the PR coverage base", async () => {
+  const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+  const steps = ci.jobs["check"]?.steps ?? [];
+  const checkout = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+  expect(steps[checkout]?.with).toMatchObject({
+    "fetch-depth": `\${{ (github.event_name == 'push' || github.base_ref == 'main') && 2 || 0 }}`,
+    "persist-credentials": false,
+  });
+  expect(steps[checkout + 1]).toMatchObject({
+    if: "github.event_name == 'pull_request' && github.base_ref == 'main'",
+    run: "git update-ref refs/remotes/origin/main HEAD^1",
+  });
 });
 
 for (const [file, jobName] of [

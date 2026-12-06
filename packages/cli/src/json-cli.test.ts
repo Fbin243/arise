@@ -198,7 +198,7 @@ test.each([
   [["--scope=invalid"], /user.*project/],
   [["--scope=project"], /requires --repo/],
   [["--scope=user", "--repo=fixture-repo"], /cannot include --repo/],
-  [["--system"], /--system is not supported/],
+  [["--system"], /Unknown option: --system/],
 ] as const)("registry get rejects %j before requesting the daemon", async (flags, message) => {
   const before = calls.length;
   const result = await run(["registry", "get", "pipelines", "nightly", ...flags, "--json"]);
