@@ -14,6 +14,7 @@ import { Board } from "./pages/QuestBoard";
 import type { Quest } from "./api";
 import * as lanes from "./lanes";
 import { usePaging } from "./components/Pager";
+import { findJump, jumpToLatest, logHistory, mockLogScroll } from "./log-test-support";
 
 const window = new Window({ url: "http://performance.test" });
 class Source extends window.EventTarget {
@@ -337,34 +338,8 @@ test("inactive keys stay stale and get one scheduled read when observed again", 
   }
 });
 
-function logHistory() {
-  const persisted: { id: string; ts: number; level: string; msg: string; fields: { questId: string } }[] = [];
-  return {
-    snapshot(url: string) {
-      const entries = persisted.filter((entry) => new URL(url).searchParams.get("level") !== "warn" || entry.level === "warn");
-      return Response.json({ path: "fixture", entries, cursor: String(persisted.length) });
-    },
-    emit(msg: string, level = "warn", questId = "quest-208") {
-      const entry = { id: String(persisted.length + 1), ts: 100, level, msg, fields: { questId } };
-      persisted.push(entry);
-      for (const source of Source.instances.filter((source) => !source.closed)) {
-        if (level === "warn" || !source.url.includes("level=warn")) source.send("log", JSON.stringify(entry));
-      }
-    },
-    replay() {
-      const source = Source.instances.at(-1);
-      const cursor = new URL(source?.url ?? "/", window.location.href).searchParams.get("cursor");
-      if (!source || cursor === null) return;
-      for (const entry of persisted.slice(Math.max(0, Number(cursor) - 1))) {
-        if (entry.level === "warn") source.send("log", JSON.stringify(entry));
-      }
-      source.send("ready", "{}", String(persisted.length));
-    },
-  };
-}
-
 test("resuming the filtered log tail catches up in order across repeated pauses", async () => {
-  const history = logHistory();
+  const history = logHistory(() => Source.instances);
   history.emit("snapshot");
   const pending = Promise.withResolvers<void>();
   const { container, client } = await render(<LogsPage />, async (input) => {
@@ -397,7 +372,7 @@ test("resuming the filtered log tail catches up in order across repeated pauses"
   expect(firstSource?.closed).toBe(true);
   history.emit("during pause");
   expect(rows()).toEqual(["snapshot", "before pause"]);
-  await toggle("live");
+  await act(async () => jumpToLatest(container));
   await act(async () => history.replay());
   await flush();
   expect(rows()).toEqual(["snapshot", "before pause", "during pause"]);
@@ -423,7 +398,52 @@ test("resuming the filtered log tail catches up in order across repeated pauses"
   expect(Source.instances.at(-1)?.url).toBe("/api/logs/stream?level=warn&cursor=9");
 });
 
-test("log bursts retain one thousand entries with bounded DOM and preserve paused and unpinned history", async () => {
+test("jumping from log history restores following across page boundaries", async () => {
+  window.localStorage.setItem("arise.pageSize", "25");
+  const history = logHistory(() => Source.instances);
+  for (let index = 1; index <= 49; index += 1) history.emit(`Entry ${index}`);
+  const { container } = await render(<LogsPage />, (input) => Promise.resolve(history.snapshot(String(input))));
+  const log = required<HTMLElement>(container, "[role=log]");
+  const page = () => required(container, '[aria-current="page"]').textContent;
+  expect(page()).toBe("2");
+  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-49");
+  await act(async () => required<HTMLElement>(container, '[aria-label="Previous page"]').click());
+  const rows = log.textContent;
+  await act(async () => history.emit("Entry 50"));
+  await flush();
+  expect(page()).toBe("1");
+  expect(log.textContent).toBe(rows);
+  expect(Source.instances[0]?.closed).toBe(false);
+  await act(async () => jumpToLatest(container));
+  expect(page()).toBe("2");
+  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-50");
+  expect(document.activeElement).toBe(log);
+  await act(async () => history.emit("Entry 51"));
+  await flush();
+  expect(page()).toBe("3");
+  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-51");
+});
+
+test("scrolling up on a single log page keeps the review stable until jumping", async () => {
+  const history = logHistory(() => Source.instances);
+  history.emit("existing entry");
+  const { container } = await render(<LogsPage />, (input) => Promise.resolve(history.snapshot(String(input))));
+  const log = required<HTMLElement>(container, "[role=log]");
+  await act(async () => mockLogScroll(log));
+  await act(async () => history.emit("newest entry"));
+  await flush();
+  expect(log.scrollTop).toBe(100);
+  expect(log.textContent).not.toContain("newest entry");
+  expect(container.querySelector('[aria-label="Log entries pagination"]')).toBeNull();
+  const jump = findJump(container);
+  expect(jump && !log.contains(jump)).toBe(true);
+  await act(async () => jump?.click());
+  expect(log.textContent).toContain("newest entry");
+  expect(log.scrollTop).toBe(log.scrollHeight);
+  expect(findJump(container)).toBeUndefined();
+});
+
+test("log bursts retain one thousand entries with bounded DOM and preserve paused review history", async () => {
   window.localStorage.setItem("arise.pageSize", "25");
   const { container } = await render(<LogsPage />);
   const source = Source.instances.find((entry) => entry.url.includes("/logs/stream"));
@@ -443,11 +463,13 @@ test("log bursts retain one thousand entries with bounded DOM and preserve pause
   await act(async () => source.send("log", JSON.stringify({ id: "2000", ts: 2000, level: "info", msg: "new tail", fields: {} })));
   await flush();
   expect(log.textContent).not.toContain("new tail");
-  expect(log.textContent).not.toBe(history);
+  expect(log.textContent).toBe(history);
   const pause = required<HTMLInputElement>(container, 'input[value="paused"]');
   await act(async () => pause.click());
   expect(source.closed).toBe(true);
   expect(log.querySelectorAll("[data-nav-item]")).toHaveLength(25);
+  await act(async () => jumpToLatest(container));
+  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-2000");
   expect(container.textContent).toContain("of 1000");
 });
 

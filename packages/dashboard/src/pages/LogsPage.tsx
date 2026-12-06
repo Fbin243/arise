@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { LogEntry, LogLevel, LogsView } from "../api";
@@ -9,10 +9,11 @@ import { FilterSelect, PageLayout, PageTitle, Segmented } from "../components/Pa
 import { matchesQuery } from "../filter";
 import { asString, isRecord } from "../json";
 import { formatTime } from "../time";
-import { terminal } from "../ui";
+import { ghostButton, terminal } from "../ui";
 import { frameBatch } from "../frame-batch";
 import { Pager, usePaging } from "../components/Pager";
 import { usePageFindQuery } from "../page-find-state";
+import { closeTopmost } from "../dismissal";
 import { LinkedText, RepositoryLinks } from "../components/LinkedText";
 import { repositoryContext } from "../repository-links";
 
@@ -116,34 +117,90 @@ export const LogLine = memo(function LogLine({ entry: e, id, find }: { entry: Lo
   );
 });
 
-function LogRows({ entries, live }: { entries: LogEntry[]; live: boolean }) {
-  const log = useRef<HTMLDivElement>(null);
-  const pinned = useRef(true);
+function useLogHistory(tail: LogEntry[], text: string) {
+  const [review, setReview] = useState<LogEntry[] | null>(null);
+  const history = review ?? tail;
+  const entries = useMemo(() => text === "" ? history : history.filter((entry) => matchesQuery(text, entry.msg, fieldsOf(entry))), [history, text]);
+  return {
+    entries,
+    total: history.length,
+    following: review === null,
+    startReview: () => setReview((current) => current ?? tail),
+    follow: () => setReview(null),
+  };
+}
+
+interface LogControls {
+  text: string;
+  setText: (value: string) => void;
+  live: boolean;
+  resume: () => void;
+}
+
+function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }) {
+  const { text, setText, live, resume } = controls;
+  const { entries, total, following, startReview, follow } = useLogHistory(tail, text);
+  const viewport = useRef<HTMLDivElement>(null);
+  const focusAfterJump = useRef(false);
   const finding = usePageFindQuery().trim() !== "";
   const paging = usePaging(entries, "Log entries", "", logText);
-  const last = entries.at(-1);
   const lastPage = Math.max(1, Math.ceil(entries.length / paging.pager.size));
   const { onPage, page } = paging.pager;
-  useEffect(() => {
-    if (!live || !pinned.current || finding) return;
-    if (page !== lastPage) onPage(lastPage);
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [last, live, finding, lastPage, page, onPage]);
-  return <div ref={paging.findRef}>
-    <div ref={log} onScroll={(event) => {
-      const element = event.currentTarget;
-      pinned.current = element.scrollHeight - element.clientHeight - element.scrollTop < 24;
-    }} className={`${terminal} min-w-0 max-h-[max(16rem,calc(100dvh-16rem))] overscroll-contain px-3 py-2.5`} role="log" aria-live="off">
-      {paging.rows.map((entry) => <LogLine key={identity(entry)} id={identity(entry)} entry={entry} find={paging.findProps(entry)} />)}
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (!element || !following || finding) return;
+    if (page !== lastPage) {
+      onPage(lastPage);
+      return;
+    }
+    element.scrollTop = element.scrollHeight;
+    if (live && focusAfterJump.current) {
+      focusAfterJump.current = false;
+      element.focus({ preventScroll: true });
+    }
+  }, [paging.rows, following, finding, lastPage, page, onPage, live]);
+  const jump = () => {
+    if (finding) closeTopmost();
+    focusAfterJump.current = true;
+    follow();
+    resume();
+  };
+  return <>
+    {total > 0 && <FilterBar
+      query={text}
+      onQuery={setText}
+      label="Search logs"
+      placeholder="Search message or fields…"
+      shown={entries.length}
+      total={total}
+    />}
+    <div ref={paging.findRef}>
+      <div ref={viewport} onScroll={(event) => {
+        const element = event.currentTarget;
+        if (following && !finding && page === lastPage && element.scrollHeight - element.clientHeight - element.scrollTop > 1) startReview();
+      }} className={entries.length === 0 ? "" : `${terminal} min-w-0 max-h-[max(16rem,calc(100dvh-16rem))] overscroll-contain [overflow-anchor:none] px-3 py-2.5`}
+      role="log" aria-label="Log entries" aria-live="off" tabIndex={0}>
+        {paging.rows.map((entry) => <LogLine key={identity(entry)} id={identity(entry)} entry={entry} find={paging.findProps(entry)} />)}
+        {entries.length === 0 && <EmptyState title={total === 0 ? "No log entries" : "No matching log entries"} />}
+      </div>
+      <div className="flex flex-wrap items-start gap-x-4">
+        {(!following || !live) && <button type="button" className={`${ghostButton} mt-3`} onClick={jump}>Jump to latest</button>}
+        <div className="min-w-0 grow">
+          <Pager {...paging.pager} onPage={(next) => {
+            if (next < lastPage) startReview();
+            onPage(next);
+          }} />
+        </div>
+      </div>
     </div>
-    <Pager {...paging.pager} onPage={(next) => { pinned.current = false; onPage(next); }} />
-  </div>;
+  </>;
 }
 
 export function LogsPage() {
   const [level, setLevel] = useState<LogLevel>("info");
   const [live, setLive] = useState(true);
   const [text, setText] = useState("");
+  const controls = { text, setText, live, resume: () => setLive(true) };
   const query = useQuery({
     queryKey: ["logs", level],
     queryFn: async () => ({ level, snapshot: await api.logs(level, 300, true) }),
@@ -170,32 +227,19 @@ export function LogsPage() {
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
-        {query.data && <LogTail key={query.data.level} level={query.data.level} live={live && level === query.data.level}
-          snapshot={query.data.snapshot} text={text} setText={setText} />}
+        {query.data && <LogTail key={query.data.level} level={query.data.level} stream={live && level === query.data.level}
+          snapshot={query.data.snapshot} controls={controls} />}
       </Reveal>
     </PageLayout>
   );
 }
 
-function LogTail({ level, live, snapshot, text, setText }: {
+function LogTail({ level, stream, snapshot, controls }: {
   level: LogLevel;
-  live: boolean;
+  stream: boolean;
   snapshot: LogsView;
-  text: string;
-  setText: (value: string) => void;
+  controls: LogControls;
 }) {
-  const tail = useTail(level, live, snapshot);
-  const entries = useMemo(() => tail.filter((entry) => matchesQuery(text, entry.msg, fieldsOf(entry))), [tail, text]);
-  if (tail.length === 0) return <EmptyState title="No log entries" />;
-  return <>
-    <FilterBar
-      query={text}
-      onQuery={setText}
-      label="Search logs"
-      placeholder="Search message or fields…"
-      shown={entries.length}
-      total={tail.length}
-    />
-    {entries.length === 0 ? <EmptyState title="No matching log entries" /> : <LogRows entries={entries} live={live} />}
-  </>;
+  const tail = useTail(level, stream, snapshot);
+  return <LogView tail={tail} controls={controls} />;
 }
