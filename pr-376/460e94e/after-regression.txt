@@ -1,0 +1,132 @@
+$ bun test packages/dashboard/src/pages/QuestsPage.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/QuestsPage.test.tsx:
+An update to ScopeBanner inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ 5 pass
+ 0 fail
+ 37 expect() calls
+Ran 5 tests across 1 file. [3.94s]
+Exit code: 0
+
+$ bun test packages/dashboard/src/pages/NewQuest.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 4 pass
+ 0 fail
+ 54 expect() calls
+Ran 4 tests across 1 file. [2.26s]
+Exit code: 0
+
+$ bun test packages/dashboard/src/pages/quest-repository.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/quest-repository.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 2 pass
+ 0 fail
+ 18 expect() calls
+Ran 2 tests across 1 file. [2.39s]
+Exit code: 0
+
+$ bun test packages/dashboard/src/pages/quest-freshness.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/quest-freshness.test.ts:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 12 pass
+ 0 fail
+ 83 expect() calls
+Ran 12 tests across 1 file. [849.00ms]
+Exit code: 0
+
+$ bun test packages/dashboard/src/components/search-navigation.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/components/search-navigation.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 13 pass
+ 0 fail
+ 91 expect() calls
+Ran 13 tests across 1 file. [1.83s]
+Exit code: 0
+
+$ bun test packages/dashboard/src/components/PageFind.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/components/PageFind.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 16 pass
+ 0 fail
+ 121 expect() calls
+Ran 16 tests across 1 file. [5.40s]
+Exit code: 0
+
+$ bun test packages/dashboard/src/components/Motion.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 8 pass
+ 0 fail
+ 42 expect() calls
+Ran 8 tests across 1 file. [3.88s]
+Exit code: 0
+
+$ bun test packages/dashboard/src/palette.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 5 pass
+ 0 fail
+ 10 expect() calls
+Ran 5 tests across 1 file. [241.00ms]
+Exit code: 0
+
+$ bun test packages/dashboard/src/keymap.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 23 pass
+ 0 fail
+ 241 expect() calls
+Ran 23 tests across 1 file. [360.00ms]
+Exit code: 0
+
+$ bun test packages/dashboard/src/list-nav.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 3 pass
+ 0 fail
+ 6 expect() calls
+Ran 3 tests across 1 file. [1083.00ms]
+Exit code: 0
+
+$ bun test packages/dashboard/src/list-nav-dom.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 11 pass
+ 0 fail
+ 41 expect() calls
+Ran 11 tests across 1 file. [1340.00ms]
+Exit code: 0
+
+$ bun test packages/dashboard/src/use-list-memory.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 3 pass
+ 0 fail
+ 7 expect() calls
+Ran 3 tests across 1 file. [607.00ms]
+Exit code: 0
+
