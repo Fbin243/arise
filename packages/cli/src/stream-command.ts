@@ -5,13 +5,13 @@ import { beginStreamOutput, CliError, writeStreamFrame } from "./output.js";
 
 const streamArgs = {
   follow: { type: "boolean", description: "Observe a bounded live stream", default: false },
-  timeout: { type: "string", description: "Observation deadline in seconds (1..30)", default: "5" },
-  "max-events": { type: "string", description: "Maximum event frames (1..200)", default: "100" },
+  timeout: { type: "string", description: "Observation deadline in seconds (1..30)", default: "5", rejectOptionLikeValue: true },
+  "max-events": { type: "string", description: "Maximum event frames (1..200)", default: "100", rejectOptionLikeValue: true },
 } as const;
 
 export const logObservationArgs = {
   ...streamArgs,
-  level: { type: "string", description: "Minimum log level" },
+  level: { type: "string", description: "Minimum log level", rejectOptionLikeValue: true },
 } as const;
 
 function options(args: { follow: boolean; timeout: string; "max-events": string }): LogObservationOptions {

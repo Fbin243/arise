@@ -60,6 +60,12 @@ test.each([
   [["quest", "--_"], "--_"],
   [["version", "--unknown-qa-option", "--help"], "--unknown-qa-option"],
   [["logs", "--taill=1", "-h"], "--taill"],
+  [["logs", "--timeout", "--taill=1"], "--taill"],
+  [["logs", "--level", "--taill=1", "--level=info"], "--taill"],
+  [["logs", "--timeout", "--taill=1", "--help"], "--taill"],
+  [["logs", "--tail", "--taill=1", "--tail=1"], "--taill"],
+  [["logs", "--maxEvents", "--taill=1", "--max-events=1"], "--taill"],
+  [["logs", "stream", "--follow", "--timeout", "--taill=1", "--timeout=1"], "--taill"],
   [["--bogus", "version"], "--bogus"],
   [["version", "-x"], "-x"],
 ] as const)("rejects %j without running the command", async (args, option) => {
@@ -78,9 +84,10 @@ test.each([
 });
 
 test.each([
-  [["logs", "--tail", "--taill=1", "--tail=1", "--json"], "--tail must be 1–5000"],
   [["--json", "logs", "--tail", "--", "--taill=1", "--tail=1"], "Missing value for --tail"],
   [["logs", "--tail=0", "--tail=1", "--json"], "--tail must be 1–5000"],
+  [["logs", "--tail=--taill=1", "--tail=1", "--json"], "--tail must be 1–5000"],
+  [["logs", "--tail", "--timeout=1", "--tail=1", "--json"], "Missing value for --tail"],
   [["logs", "--tail=1", "--tail", "--json"], "Missing value for --tail"],
 ] as const)("logs rejects invalid tail occurrences in %j without sending a request", async (args, message) => {
   const before = requests.length;
@@ -91,6 +98,28 @@ test.each([
     exitCode: 1,
     requests: [],
   });
+});
+
+test("logs accepts both value forms and preserves option-shaped literals after the separator", async () => {
+  const before = requests.length;
+  const { stdout, stderr, exitCode } = await run(
+    "--json",
+    "logs",
+    "--timeout",
+    "1",
+    "--level=info",
+    "--tail",
+    "1",
+    "--",
+    "--taill=1",
+    "--help",
+  );
+  expect({ stderr, exitCode, requests: requests.slice(before) }).toEqual({
+    stderr: "",
+    exitCode: 0,
+    requests: ["GET /api/logs?tail=1&level=info"],
+  });
+  expect(JSON.parse(stdout)).toEqual({ data: { entries: entries.slice(-1) } });
 });
 
 test.each([

@@ -3,6 +3,7 @@ import { type ParseArgsConfig, parseArgs as parseTokens } from "node:util";
 import { CliError } from "./output.js";
 
 interface ValueRule {
+  rejectOptionLikeValue?: boolean;
   validateValue?: (value: string) => void;
 }
 
@@ -30,11 +31,14 @@ function optionDefinitions(args: Record<string, ArgDef & ValueRule>): Options {
     const kebab = name.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`);
     const type = def.type === "boolean" ? "boolean" : "string";
     const explicit = "alias" in def ? aliases(def.alias) : [];
+    const rejectOptionLikeValue = def.type === "enum" || def.rejectOptionLikeValue === true;
+    const valueRule = def.validateValue === undefined ? {} : { validateValue: def.validateValue };
     for (const key of [name, camel, kebab, ...explicit]) {
       options[key] = {
         type,
         ...(key.length === 1 ? { short: key } : {}),
-        ...(def.validateValue === undefined ? {} : { validateValue: def.validateValue }),
+        rejectOptionLikeValue,
+        ...valueRule,
       };
     }
   }
@@ -81,6 +85,14 @@ function validateNegations(args: string[], options: Options): void {
   }
 }
 
+function validateSeparateValue(value: string, name: string, options: Options): void {
+  if (!value.startsWith("-") || value === "-" || Number.isFinite(Number(value))) return;
+  for (const token of optionTokens([value], options)) {
+    if (token.kind === "option" && !Object.hasOwn(options, token.name) && !isHelpFlag(value)) unknownOption(token.rawName);
+  }
+  throw new CliError("INVALID_ARGUMENT", `Missing value for ${name}`);
+}
+
 function validateOptions(args: string[], options: Options): void {
   validateNegations(args, options);
   for (const token of optionTokens(args, options)) {
@@ -90,6 +102,7 @@ function validateOptions(args: string[], options: Options): void {
     const option = options[token.name];
     if (option?.type !== "string") continue;
     if (token.value === undefined) throw new CliError("INVALID_ARGUMENT", `Missing value for ${token.rawName}`);
+    if (token.inlineValue === false && option.rejectOptionLikeValue) validateSeparateValue(token.value, token.rawName, options);
     option.validateValue?.(token.value);
   }
 }

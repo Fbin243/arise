@@ -10,7 +10,13 @@ function validateLogTail(value: string): void {
   if (!Number.isInteger(tail) || tail < 1 || tail > 5000) throw new CliError("INVALID_ARGUMENT", "--tail must be 1–5000");
 }
 
-const logTail = { type: "string", default: "200", description: "Maximum 1–5000 entries", validateValue: validateLogTail } as const;
+const logTail = {
+  type: "string",
+  default: "200",
+  description: "Maximum 1–5000 entries",
+  rejectOptionLikeValue: true,
+  validateValue: validateLogTail,
+} as const;
 
 export function operationsCommands(client: AriseApi) {
   const api = client.hc.api;
