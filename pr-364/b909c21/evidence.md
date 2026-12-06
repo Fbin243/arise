@@ -1,0 +1,4 @@
+- `bun test` (before fixes): keyed replay dropped diagnostics; the Git history suite ran in the parallel phase. [request-replay-before.txt](request-replay-before.txt), [git-history-before.txt](git-history-before.txt)
+- `bun test --isolate --ci --coverage` (phase regression, Git integration, requests, routing, and event bus): 87 passed. [git-history-after.txt](git-history-after.txt)
+- `bun run check:fast`: lint, format, and typecheck passed; 267 smoke tests passed. [check-fast.txt](check-fast.txt)
+- `bun run forbidden-paths`: passed. [forbidden-paths.txt](forbidden-paths.txt)

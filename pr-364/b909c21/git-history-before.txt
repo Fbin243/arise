@@ -1,0 +1,30 @@
+$ bun test ./scripts/test-phases.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/test-phases.test.ts:
+56 |     for (const [phase, sources] of [[benchmark], subprocess, [regular]].entries()) {
+57 |       for (const source of sources) {
+58 |         expect(
+59 |           reports.flatMap((report, index) => (report.includes(source) ? [index] : [])),
+60 |           source,
+61 |         ).toEqual([phase]);
+               ^
+error: packages/builtins/src/git/workdir-history-fixture.ts
+
+  [
+-   1,
++   2,
+  ]
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_replay-route-diagnostics-e97abead/scripts/test-phases.test.ts:61:11)
+(fail) benchmark and subprocess suites stay out of the parallel phase and contribute coverage [121.73ms]
+
+ 0 pass
+ 1 fail
+ 12 expect() calls
+Ran 1 test across 1 file. [130.00ms]
+
+Exit code: 1

@@ -1,0 +1,9 @@
+$ bun test --isolate --ci --timeout 60000 --coverage --coverage-reporter=lcov --coverage-dir /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-git-history-jwu56u5d ./scripts/test-phases.test.ts ./packages/builtins/src/git/links.test.ts ./packages/builtins/src/git/repo.test.ts ./packages/builtins/src/git/workdir-history.test.ts ./packages/builtins/src/git/workdir.test.ts ./packages/server/src/app/requests.test.ts ./packages/core/src/routing/request.test.ts ./packages/core/src/routing/resolve.test.ts ./packages/core/src/bus.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 87 pass
+ 0 fail
+ 413 expect() calls
+Ran 87 tests across 9 files. [10.37s]
+
+Exit code: 0
