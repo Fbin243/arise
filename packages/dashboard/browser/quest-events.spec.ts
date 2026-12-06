@@ -1,21 +1,29 @@
 import { expect, test, type Locator, type Page } from "playwright/test";
 import { preview, type PreviewServer } from "vite";
-import type { QuestDetail } from "../src/api";
+import type { Quest, QuestDetail } from "../src/api";
 import { identityFixture } from "../src/upgrade-fixtures";
 
 const narrow = { width: 390, height: 844 };
 const eventCount = 40;
 
-function questFixture(approval: boolean): QuestDetail {
+function summaryFixture(approval: boolean): Quest {
   const id = approval ? "approval" : "completed";
-  const finalEvent = approval ? "approval_requested" : "completed";
   return {
     id, repoId: "repo", title: approval ? "Approve the backup" : "Backup complete",
     branch: null, slug: id, stage: approval ? "review" : "done",
     activity: approval ? "blocked" : "idle", status: approval ? "awaiting_approval" : "done",
     lane: approval ? "needs_you" : "done", needsHumanReason: null, worktree: null,
-    pause: null, progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0,
-    createdAt: 0, startedAt: 0, updatedAt: eventCount * 1000, sessions: [], sessionId: null,
+    approvalRequest: null, pause: null, progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0,
+    createdAt: 0, startedAt: 0, updatedAt: eventCount * 1000,
+  };
+}
+
+function questFixture(approval: boolean): QuestDetail {
+  const summary = summaryFixture(approval);
+  const finalEvent = approval ? "approval_requested" : "completed";
+  return {
+    ...summary,
+    sessions: [], sessionId: null,
     prompt: "Back up the data.", pipeline: "backup", route: null, costs: [],
     steps: [{
       id: "review", kind: "approval", stage: "review", bot: null,
@@ -24,18 +32,18 @@ function questFixture(approval: boolean): QuestDetail {
       loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
     }],
     events: Array.from({ length: eventCount }, (_, index) => ({
-      id: `${id}-${index}`, ts: (index + 1) * 1000,
+      id: `${summary.id}-${index}`, ts: (index + 1) * 1000,
       kind: index === eventCount - 1 ? finalEvent : "progress",
       detail: `Backup record ${index}: ${"backup-archive-".repeat(35)}`,
     })),
   };
 }
 
-async function mockHttp(page: Page, quest: QuestDetail) {
+async function mockHttp(page: Page, quest: QuestDetail, board: Quest[] = []) {
   const path = `/api/quests/${quest.id}`;
   const replies = new Map<string, unknown>([
     ["/api/status", { stop: false }],
-    ["/api/quests", []],
+    ["/api/quests", board],
     ["/api/repos", []],
     ["/api/providers", []],
     ["/api/version", identityFixture()],
@@ -65,11 +73,15 @@ test.afterAll(async () => {
 });
 test.use({ viewport: narrow, reducedMotion: "reduce" });
 
-async function openQuest(page: Page, quest: QuestDetail) {
-  await mockHttp(page, quest);
+function previewUrl() {
   const address = server.httpServer.address();
   if (address === null || typeof address === "string") throw new Error("Missing dashboard preview address");
-  await page.goto(`http://127.0.0.1:${address.port}/#/quests/${quest.id}`);
+  return `http://127.0.0.1:${address.port}/#/quests`;
+}
+
+async function openQuest(page: Page, quest: QuestDetail) {
+  await mockHttp(page, quest);
+  await page.goto(`${previewUrl()}/${quest.id}`);
   await expect(page.getByRole("heading", { name: quest.title })).toBeVisible();
   return page.locator("summary").filter({ hasText: /^Events$/ });
 }
@@ -183,4 +195,70 @@ test("an open Events history leaves vertical scrolling in the quest workspace", 
   expect(geometry.vertical).toBeGreaterThan(0);
   expect(geometry.horizontal).toBe(0);
   await expectViewportWidth(page, narrow.width, "Events open in the workspace");
+});
+
+const disk = `Disk warning: only 2 GB remain on ${"backup-archive-".repeat(20).replaceAll("-", "")}.`;
+const request = `Lab report checks passed.\n${disk}`;
+const approval = { ...questFixture(true), title: "Review lab report", approvalRequest: request };
+const finished = summaryFixture(false);
+
+async function expectUnclippedRequest(text: Locator) {
+  const geometry = await text.evaluate((element) => {
+    const card = element.closest("button");
+    if (card === null) throw new Error("Missing approval card");
+    const bounds = card.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return {
+      lines: range.getClientRects().length,
+      contained: [...range.getClientRects()].every(
+        (line) => line.left >= bounds.left && line.right <= bounds.right && line.top >= bounds.top && line.bottom <= bounds.bottom,
+      ),
+      cardOverflow: card.scrollWidth - card.clientWidth,
+      textOverflow: element.scrollHeight - element.clientHeight,
+    };
+  });
+  expect(geometry.lines).toBeGreaterThan(1);
+  expect(geometry.contained).toBe(true);
+  expect(geometry.cardOverflow).toBe(0);
+  expect(geometry.textOverflow).toBe(0);
+}
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 700 }, narrow]) {
+  test(`the approval request fits the board at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await mockHttp(page, approval, [approval]);
+    await page.goto(previewUrl());
+    const lane = page.getByRole("region", { name: "Penalty zone" });
+    const card = lane.getByRole("button", { name: /Review lab report.*Lab report checks passed\..*Disk warning: only 2 GB remain/ });
+    const text = card.getByText(request, { exact: true });
+    await expect(text).toBeVisible();
+    await expectUnclippedRequest(text);
+    await expectViewportWidth(page, viewport.width, "approval board");
+    await card.press("Enter");
+    await expect(page.getByRole("heading", { name: approval.title })).toBeVisible();
+  });
+}
+
+test("the dashboard filter and Find in page find the request on a paged board", async ({ page }) => {
+  const board = Array.from({ length: 10_000 }, (_, index) => ({
+    ...finished, id: `quest-${index}`, lane: index < 11 ? approval.lane : finished.lane,
+    updatedAt: approval.updatedAt + index + 1,
+  }));
+  await mockHttp(page, approval, [...board, approval]);
+  await page.goto(previewUrl());
+  const card = page.getByRole("button", { name: /Review lab report/ });
+  const lane = page.getByRole("region", { name: "Penalty zone" });
+  await expect(lane.locator("[data-nav-item]")).toHaveCount(10);
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press("Control+f");
+  await page.getByRole("textbox", { name: "Find in page" }).fill("Disk warning");
+  await expect(page.getByRole("search", { name: "Find in page" }).getByRole("status")).toHaveText("1 / 1");
+  await expect(card).toBeVisible();
+  await expect(lane.locator("[data-nav-item]")).toHaveCount(12);
+  await page.keyboard.press("Escape");
+  await expect(lane.locator("[data-nav-item]")).toHaveCount(10);
+  await page.getByRole("searchbox", { name: "Search quests" }).fill("Disk warning");
+  await expect(card).toBeVisible();
+  await expect(lane.locator("[data-nav-item]")).toHaveCount(1);
 });

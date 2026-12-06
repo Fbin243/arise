@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import type { Db } from "./db.js";
 
+export const QUEST_EVENT_LOOKUP_SQL = "CREATE INDEX quest_events_lookup ON quest_events(quest_id, kind, ts);";
+
 export interface QuestEventRow {
   id: string;
   kind: string;
@@ -24,6 +26,21 @@ export class QuestEventsRepo {
         .where("quest_id", "=", questId)
         .orderBy("ts")
         .orderBy(sql`rowid`),
+    );
+  }
+
+  latestBetween(questId: string, kind: string, from: number, to: number): QuestEventRow | undefined {
+    return this.db.get(
+      this.db.qb
+        .selectFrom("quest_events")
+        .select(["id", "kind", "detail", "ts"])
+        .where("quest_id", "=", questId)
+        .where("kind", "=", kind)
+        .where("ts", ">=", from)
+        .where("ts", "<=", to)
+        .orderBy("ts", "desc")
+        .orderBy(sql`rowid`, "desc")
+        .limit(1),
     );
   }
 

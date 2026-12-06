@@ -20,8 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
+      - name: Use PR merge base for diff coverage
+        if: github.event_name == 'pull_request'
+        run: git update-ref refs/remotes/origin/main HEAD^1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
@@ -79,8 +82,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
+      - name: Use PR merge base for diff coverage
+        if: github.event_name == 'pull_request'
+        run: git update-ref refs/remotes/origin/main HEAD^1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json

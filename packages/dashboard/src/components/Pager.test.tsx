@@ -126,7 +126,7 @@ test("ten thousand loaded rows keep mounted pagination controls compact", async 
 
 const quest = (index: number, lane: Quest["lane"] = "done"): Quest => ({
   id: `q${String(index).padStart(3, "0")}`, repoId: "r", title: `Quest ${String(index)}`, branch: null, slug: "s", stage: "done", activity: "idle",
-  status: "done", lane, needsHumanReason: null, worktree: null, pause: null,
+  status: "done", lane, needsHumanReason: null, approvalRequest: null, worktree: null, pause: null,
   progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: 0, updatedAt: index,
 });
 

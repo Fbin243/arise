@@ -3,7 +3,8 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
-import { setHttpClient } from "../api";
+import { setHttpClient, type Quest } from "../api";
+import { questListOptions } from "../quest-queries";
 import { ScopeProvider } from "../scope";
 import { QuestsPage } from "./QuestsPage";
 
@@ -50,13 +51,14 @@ function session(index: number) {
   };
 }
 
-async function render() {
+async function render(quests: () => Quest[] = () => []) {
   const paths: string[] = [];
   setHttpClient(
     createApiClient("http://quests.test", async (input) => {
       const url = new URL(String(input));
       paths.push(url.pathname);
       if (url.pathname === "/api/sessions") return Response.json(Array.from({ length: 1000 }, (_, index) => session(index)));
+      if (url.pathname === "/api/quests") return Response.json(quests());
       return Response.json([]);
     }),
   );
@@ -82,7 +84,7 @@ async function render() {
   await act(async () => {
     await Bun.sleep(30);
   });
-  return { container, paths };
+  return { container, paths, client };
 }
 
 function toggle(container: HTMLElement, name: string): HTMLButtonElement | undefined {
@@ -105,4 +107,29 @@ test("the board view never queries sessions; the sessions view windows 1000 of t
   await act(async () => toggle(container, "Board")?.click());
   expect(container.querySelector('input[aria-label="Search sessions"]')).toBeNull();
   expect(container.querySelector('input[aria-label="Search quests"]') ?? container.textContent).toBeTruthy();
+});
+
+test("shows the current approval request on the board, then removes it on refresh", async () => {
+  const approvalRequest = "Checks passed.\nWarning: only 2 GB of disk space remain.";
+  let current: Quest = {
+    id: "lab-report", title: "Review lab report", status: "awaiting_approval", lane: "needs_you",
+    repoId: null, branch: null, worktree: null, slug: null, stage: "review", activity: "blocked",
+    needsHumanReason: null, pause: null, progress: [], fixLoops: 0, costUsd: 0,
+    facts: {}, labels: {}, plan: null, createdAt: 1, startedAt: 1, updatedAt: 2,
+    approvalRequest,
+  };
+  const { container, paths, client } = await render(() => [current]);
+  const card = () => container.querySelector('button[data-nav-item="lab-report"]');
+  expect(card()?.closest("section")?.getAttribute("aria-label")).toBe("Penalty zone");
+  expect(card()?.textContent).toContain(approvalRequest);
+
+  current = { ...current, status: "done", lane: "done", approvalRequest: null };
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: questListOptions.queryKey });
+    await Bun.sleep(30);
+  });
+  expect(card()?.textContent).toContain("Review lab report");
+  expect(card()?.closest("section")?.getAttribute("aria-label")).toBe("Quest done");
+  expect(card()?.textContent).not.toContain(approvalRequest);
+  expect(paths.filter((path) => path.startsWith("/api/quests"))).toEqual(["/api/quests", "/api/quests"]);
 });

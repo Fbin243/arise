@@ -143,7 +143,7 @@ test("quest age clocks do not regroup or rerender board cards every second", asy
   const group = spyOn(lanes, "groupByLane");
   try {
     const quest: Quest = { id: "clock", repoId: "r", title: "Clock task", branch: null, slug: "clock",
-      stage: "planning", activity: "active", status: "running", lane: "working", needsHumanReason: null,
+      stage: "planning", activity: "active", status: "running", lane: "working", needsHumanReason: null, approvalRequest: null,
       worktree: null, pause: null, progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0,
       costUsd: 0, createdAt: 0, startedAt: null, updatedAt: Date.now() - 59_000 };
     const { container } = await render(<Board quests={[quest]} open={null} onOpen={() => undefined} />);

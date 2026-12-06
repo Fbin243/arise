@@ -106,14 +106,14 @@ test("the primary CI gate preserves every full-check coverage and schema command
     "bun run coverage:diff",
     "bun run build",
   ];
-  let previous = -1;
+  let previous = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+  expect(previous).toBeGreaterThanOrEqual(0);
   for (const command of commands) {
     const index = steps.findIndex((step) => step.run === command);
     expect(index).toBeGreaterThan(previous);
     expect(steps[index]?.if).toBeUndefined();
     previous = index;
   }
-  expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
 });
 
 test("only macOS CI confirms isolated slow starts without raising its startup limit", async () => {
