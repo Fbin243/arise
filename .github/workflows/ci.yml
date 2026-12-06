@@ -20,8 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ (github.event_name == 'push' || github.base_ref == 'main') && 2 || 0 }}
           persist-credentials: false
+      - name: Set diff coverage base for pull requests to main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: git update-ref refs/remotes/origin/main HEAD^1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
