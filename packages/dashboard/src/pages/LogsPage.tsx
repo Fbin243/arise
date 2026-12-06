@@ -12,6 +12,7 @@ import { formatTime } from "../time";
 import { ghostButton, terminal } from "../ui";
 import { frameBatch } from "../frame-batch";
 import { Pager, usePaging } from "../components/Pager";
+import { DEFAULT_PAGE_SIZE } from "../paging";
 import { usePageFindQuery } from "../page-find-state";
 import { closeTopmost } from "../dismissal";
 import { LinkedText, RepositoryLinks } from "../components/LinkedText";
@@ -145,6 +146,7 @@ function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }
   const finding = usePageFindQuery().trim() !== "";
   const paging = usePaging(entries, "Log entries", "", logText);
   const lastPage = Math.max(1, Math.ceil(entries.length / paging.pager.size));
+  const hasPager = entries.length > DEFAULT_PAGE_SIZE;
   const { onPage, page } = paging.pager;
   useLayoutEffect(() => {
     const element = viewport.current;
@@ -183,14 +185,14 @@ function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }
         {paging.rows.map((entry) => <LogLine key={identity(entry)} id={identity(entry)} entry={entry} find={paging.findProps(entry)} />)}
         {entries.length === 0 && <EmptyState title={total === 0 ? "No log entries" : "No matching log entries"} />}
       </div>
-      <div className="flex flex-wrap items-start gap-x-4">
-        {(!following || !live) && <button type="button" className={`${ghostButton} mt-3`} onClick={jump}>Jump to latest</button>}
-        <div className="min-w-0 grow">
+      <div className={`flex flex-wrap items-start gap-x-4 ${hasPager ? "" : "max-sm:sticky max-sm:bottom-[env(safe-area-inset-bottom)] max-sm:z-10 max-sm:justify-end"}`}>
+        {(!following || !live) && <button type="button" className={`${ghostButton} mt-3 ${hasPager ? "" : "max-sm:mb-3 max-sm:bg-panel max-sm:shadow-lg"}`} onClick={jump}>Jump to latest</button>}
+        {hasPager && <div className="min-w-0 grow">
           <Pager {...paging.pager} onPage={(next) => {
             if (next < lastPage) startReview();
             onPage(next);
           }} />
-        </div>
+        </div>}
       </div>
     </div>
   </>;
