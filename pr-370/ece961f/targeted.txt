@@ -1,0 +1,9 @@
+$ bun test ./packages/cli/src/quest-show.test.ts ./packages/cli/src/json-cli.test.ts ./packages/cli/src/main.test.ts ./packages/server/src/http/routes-quest-pages.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 60 pass
+ 0 fail
+ 326 expect() calls
+Ran 60 tests across 4 files. [5.67s]
+
+Exit code: 0

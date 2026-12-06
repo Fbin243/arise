@@ -1,0 +1,4 @@
+- `bun ./packages/cli/src/main.ts show <id> [--json]`: unique JSON prefix changed from exit 1 to 0; missing and ambiguous prefixes now report native 404/409. See `before-show.txt` and `after-show.txt`; no visual layout changed.
+- `bun test` (three CLI files and the quest identity route file): before fix, all 3 new cases reproduced the bug (`before-regression.txt`); after fix, 60 passed (`targeted.txt`).
+- `bun run check:fast`: lint, format and typecheck passed; 267 smoke tests passed (`fast.txt`).
+- `bun run forbidden-paths`: passed (`forbidden-paths.txt`).
