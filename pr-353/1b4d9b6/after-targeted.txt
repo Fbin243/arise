@@ -1,0 +1,8 @@
+$ bun test --ci --parallel=4 --timeout 60000 tests/agent-registry-semantics.test.ts packages/server/src/http/worktree-switch.test.ts packages/server/src/http/server.test.ts packages/builtins/src/git/switch.test.ts packages/cli/src/json-cli.test.ts
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 141 pass
+ 0 fail
+ 539 expect() calls
+Ran 141 tests across 5 files. [20.25s]
+Exit code: 0

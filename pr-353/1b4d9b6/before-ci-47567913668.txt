@@ -1,0 +1,26 @@
+$ gh run view 47567913668 --repo Fbin243/arise --log-failed
+exit: 0
+check	Run bun run test:coverage	2026-12-05T20:58:08.1245340Z Received: null
+check	Run bun run test:coverage	Received: null
+check	Run bun run test:coverage	2026-12-05T20:58:08.1306730Z (fail) snapshot, restore and pruning never open, replace or include held permanent mutex databases [10099.04ms]
+check	Run bun run test:coverage	2026-12-05T21:03:33.8853660Z (fail) host binary refuses checkout targets and unsafe offline writes in both scopes [120002.07ms]
+check	Run bun run test:coverage	2026-12-05T21:03:33.8854490Z   ^ this test timed out after 120000ms.
+check	Run bun run test:coverage	2026-12-05T21:03:33.9094990Z error: Command <fixture>/arise agent skills install --agent opencode --scope user --dest <fixture>/home/checkout --apply --json terminated by SIGTERM: 
+check	Run bun run test:coverage	2026-12-05T21:05:26.7862250Z (fail) snapshot, restore and pruning never open, replace or include held permanent mutex databases [10099.04ms]
+check	Run bun run test:coverage	2026-12-05T21:05:26.7963450Z (fail) host binary refuses checkout targets and unsafe offline writes in both scopes [120002.07ms]
+check	Run bun run test:coverage	2026-12-05T21:05:26.8065390Z   ^ this test timed out after 120000ms.
+check	Run bun run test:coverage	2026-12-05T21:08:20.0834710Z +   "code": 143,
+check	Run bun run test:coverage	+   "code": 143,
+check	Run bun run test:coverage	2026-12-05T21:08:20.0842120Z (fail) spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and runs network discovery directly [10129.95ms]
+check	Run bun run test:coverage	2026-12-05T21:10:18.8735130Z (fail) native project routing agrees between authorized MCP, unattended JSON CLI previews and persisted submissions [60000.58ms]
+check	Run bun run test:coverage	2026-12-05T21:10:18.8736060Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T21:11:35.6980440Z (fail) isolated CLI dispatch preserves complete input bodies through actual CLI dispatch [60002.03ms]
+check	Run bun run test:coverage	2026-12-05T21:11:35.6980950Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T21:11:57.0312910Z +   "exitCode": 143,
+check	Run bun run test:coverage	+   "exitCode": 143,
+check	Run bun run test:coverage	2026-12-05T21:12:07.4193140Z (fail) spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and runs network discovery directly [10129.95ms]
+check	Run bun run test:coverage	2026-12-05T21:12:07.4194010Z (fail) native project routing agrees between authorized MCP, unattended JSON CLI previews and persisted submissions [60000.58ms]
+check	Run bun run test:coverage	2026-12-05T21:12:07.4194480Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T21:12:07.4194850Z (fail) isolated CLI dispatch preserves complete input bodies through actual CLI dispatch [60002.03ms]
+check	Run bun run test:coverage	2026-12-05T21:12:07.4195230Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-05T21:12:07.4232350Z ##[error]Process completed with exit code 1.

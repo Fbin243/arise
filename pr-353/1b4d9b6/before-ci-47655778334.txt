@@ -1,0 +1,17 @@
+$ gh run view 47655778334 --repo Fbin243/arise --log-failed
+exit: 0
+check	Run bun run test:coverage	2026-12-06T13:40:18.3357260Z bun test v1.4.4 (38afee6c8) 4x PARALLEL
+check	Run bun run test:coverage	2026-12-06T13:41:22.1193650Z (fail) git repo > names the working line after the quest and opens it as a worktree [60001.85ms]
+check	Run bun run test:coverage	2026-12-06T13:41:22.1273470Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-06T13:41:22.9772110Z (pass) git repo > commits, diffs, publishes, and refuses base pushes [1315.55ms]
+check	Run bun run test:coverage	2026-12-06T13:41:23.6928340Z (pass) git repo > resolves the base branch from origin/HEAD when it is auto [748.19ms]
+check	Run bun run test:coverage	2026-12-06T13:41:24.1671130Z (pass) git repo > commits as the configured git identity and falls back to arise [371.65ms]
+check	Run bun run test:coverage	2026-12-06T13:41:24.5555360Z (pass) git repo > refuses to release dirty worktrees and releases clean ones [431.29ms]
+check	Run bun run test:coverage	2026-12-06T13:41:25.1729110Z (pass) git repo > keeps the evidence folder out of commits, dirtiness and release [642.62ms]
+check	Run bun run test:coverage	2026-12-06T13:41:25.7378070Z (pass) git repo > reports rebase conflicts and aborts cleanly [586.97ms]
+check	Run bun run test:coverage	2026-12-06T13:41:26.1579590Z (pass) git repo working directory listing > lists only worktrees under the managed root with plain branch names [426.20ms]
+check	Run bun run test:coverage	2026-12-06T13:41:26.3081070Z (pass) git repo working directory listing > returns an empty list when no managed worktree exists [161.98ms]
+check	Run bun run test:coverage	2026-12-06T13:41:26.7569200Z (pass) git repo working directory listing > reports detached worktrees with a null ref and detects dirty ones [404.98ms]
+check	Run bun run test:coverage	2026-12-06T13:42:19.6725370Z (fail) git repo > names the working line after the quest and opens it as a worktree [60001.85ms]
+check	Run bun run test:coverage	2026-12-06T13:42:19.6725940Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-06T13:42:19.6872780Z ##[error]Process completed with exit code 1.

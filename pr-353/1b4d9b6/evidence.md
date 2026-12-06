@@ -1,0 +1,4 @@
+- `gh run view 47655778334 --repo Fbin243/arise --log-failed`: Git repository test timed out in the parallel phase (`before-ci-47655778334.txt`).
+- `bun test --isolate` with coverage after rebase onto `8ac2a574`: 80 passed, including both Git suites (`rebase-8ac2-isolated.txt`).
+- `bun test --parallel=4` with coverage: 90 passed, including phase assignment and worktree switching (`rebase-8ac2-parallel.txt`).
+- `bun run check:fast` and `bun run forbidden-paths` passed (`rebase-8ac2-check-fast.txt`, `rebase-8ac2-forbidden-paths.txt`).
