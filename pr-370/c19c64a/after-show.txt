@@ -1,0 +1,46 @@
+Local HTTP fixture: packages/cli/src/quest-show.test.ts (localhost, isolated temporary home)
+$ bun ./packages/cli/src/main.ts show fixture-quest-o
+HTTP requests: ["/api/quest-identities/fixture-quest-o","/api/quests/fixture-quest-one"]
+stdout:
+fixture-  Waiting         waiting            $0.00  Show fixture
+
+Steps:
+
+stderr:
+<empty>
+Exit code: 0
+
+$ bun ./packages/cli/src/main.ts show fixture-quest-o --json
+HTTP requests: ["/api/quest-identities/fixture-quest-o","/api/quests/fixture-quest-one"]
+stdout:
+{"data":{"id":"fixture-quest-one","title":"Show fixture","status":"waiting","lane":"waiting","costUsd":0,"facts":{},"steps":[],"events":[]}}
+stderr:
+<empty>
+Exit code: 0
+
+$ bun ./packages/cli/src/main.ts show fixture-quest-one --json
+HTTP requests: ["/api/quest-identities/fixture-quest-one","/api/quests/fixture-quest-one"]
+stdout:
+{"data":{"id":"fixture-quest-one","title":"Show fixture","status":"waiting","lane":"waiting","costUsd":0,"facts":{},"steps":[],"events":[]}}
+stderr:
+<empty>
+Exit code: 0
+
+$ bun ./packages/cli/src/main.ts show missing --json
+HTTP requests: ["/api/quest-identities/missing"]
+stdout:
+{"error":{"code":"QUEST_NOT_FOUND","httpStatus":404,"message":"quest not found","problems":[]}}
+stderr:
+<empty>
+Exit code: 1
+
+$ bun ./packages/cli/src/main.ts show fixture-quest --json
+HTTP requests: ["/api/quest-identities/fixture-quest"]
+stdout:
+{"error":{"code":"QUEST_AMBIGUOUS","httpStatus":409,"message":"ambiguous quest prefix","matches":["fixture-quest-one","fixture-quest-two"],"truncated":true,"problems":[]}}
+stderr:
+<empty>
+Exit code: 1
+
+
+Fixture runner exit code: 0

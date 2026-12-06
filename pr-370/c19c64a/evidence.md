@@ -1,0 +1,4 @@
+- `bun test ./scripts/release-config.test.ts`: reproduced the stale full-history assertion from CI run 47609260842 (`reported-ci-failure.txt`, `before-ci-workflow-test.txt`).
+- `bun test` (six targeted files): 90 passed, including the shallow checkout coverage-base contract (`targeted.txt`).
+- `bun run check:fast` and `bun run forbidden-paths`: passed; 267 smoke tests (`fast.txt`, `forbidden-paths.txt`).
+- `bun ./packages/cli/src/main.ts show <id> [--json]`: JSON prefix succeeds and preserves native 404/409 diagnostics (`before-regression.txt`, `before-show.txt`, `after-show.txt`). No layout changed.

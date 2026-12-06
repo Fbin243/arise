@@ -1,0 +1,25 @@
+$ gh run view 47609260842 --repo Fbin243/arise --log-failed
+[Relevant excerpt; complete local regression output is in before-ci-workflow-test.txt.]
+check	Run bun run test:coverage	2026-12-06T04:46:27.4668070Z (pass) release checksums validates, signs and uploads artifacts on GitHub-hosted Ubuntu [0.54ms]
+check	Run bun run test:coverage	2026-12-06T04:46:27.4671890Z (pass) release publication downloads the signed assets on GitHub-hosted Ubuntu [0.39ms]
+check	Run bun run test:coverage	2026-12-06T04:46:27.4676180Z (pass) release verification composes upstream path policy with full security gates [0.40ms]
+check	Run bun run test:coverage	2026-12-06T04:46:27.4684220Z 111 |     const index = steps.findIndex((step) => step.run === command);
+check	Run bun run test:coverage	2026-12-06T04:46:27.4684560Z 112 |     expect(index).toBeGreaterThan(previous);
+check	Run bun run test:coverage	2026-12-06T04:46:27.4684840Z 113 |     expect(steps[index]?.if).toBeUndefined();
+check	Run bun run test:coverage	2026-12-06T04:46:27.4685060Z 114 |     previous = index;
+check	Run bun run test:coverage	2026-12-06T04:46:27.4685500Z 115 |   }
+check	Run bun run test:coverage	2026-12-06T04:46:27.4685810Z 116 |   expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
+check	Run bun run test:coverage	2026-12-06T04:46:27.4686260Z                                                                                                         ^
+check	Run bun run test:coverage	2026-12-06T04:46:27.4686540Z error: expect(received).toBe(expected)
+check	Run bun run test:coverage	2026-12-06T04:46:27.4686680Z 
+check	Run bun run test:coverage	2026-12-06T04:46:27.4686740Z Expected: 0
+check	Run bun run test:coverage	2026-12-06T04:46:27.4686870Z Received: 2
+check	Run bun run test:coverage	2026-12-06T04:46:27.4686950Z 
+check	Run bun run test:coverage	2026-12-06T04:46:27.4687210Z       at <anonymous> (<home>/actions-runner-arise-8/_work/arise/arise/scripts/release-config.test.ts:116:99)
+check	Run bun run test:coverage	2026-12-06T04:46:27.4687540Z 
+check	Run bun run test:coverage	2026-12-06T04:46:27.4705210Z ##[error]Expected: 0
+check	Run bun run test:coverage	Received: 2
+check	Run bun run test:coverage	
+check	Run bun run test:coverage	      at <anonymous> (<home>/actions-runner-arise-8/_work/arise/arise/scripts/release-config.test.ts:116:99)
+check	Run bun run test:coverage	2026-12-06T04:46:27.4709460Z (fail) the primary CI gate preserves every full-check coverage and schema command in order [0.82ms]
+Exit code: 0

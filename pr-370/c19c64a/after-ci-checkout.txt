@@ -1,0 +1,64 @@
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid clone --quiet --shared --no-checkout <local-repo> .
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid checkout --quiet --detach 1673c5f73c5b581f8b08ce0069b4b93feae17252
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid merge --no-ff --no-edit 09579a742a12b06d3b79088cf59049f69cf2fbed
+Merge made by the 'ort' strategy.
+ .github/workflows/ci.yml            |   4 +-
+ packages/cli/src/json-cli.test.ts   |   9 ----
+ packages/cli/src/main.ts            |   3 +-
+ packages/cli/src/quest-show.test.ts | 103 ++++++++++++++++++++++++++++++++++++
+ scripts/diff-coverage.test.ts       |  29 +++++++++-
+ 5 files changed, 135 insertions(+), 13 deletions(-)
+ create mode 100644 packages/cli/src/quest-show.test.ts
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid update-ref refs/pull/370/merge HEAD
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid init --quiet
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid remote add origin file://<scratch>/source
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=2 origin +refs/pull/370/merge:refs/remotes/pull/370/merge
+From file:///private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/quest-254-ci-fixture-rkbr0ocq/source
+ * [new ref]         refs/pull/370/merge -> pull/370/merge
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid checkout --quiet --detach refs/remotes/pull/370/merge
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid update-ref refs/remotes/origin/main 'HEAD^1'
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid rev-parse --is-shallow-repository
+true
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid merge-base HEAD origin/main
+1673c5f73c5b581f8b08ce0069b4b93feae17252
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid diff --name-only origin/main HEAD
+.github/workflows/ci.yml
+packages/cli/src/json-cli.test.ts
+packages/cli/src/main.ts
+packages/cli/src/quest-show.test.ts
+scripts/diff-coverage.test.ts
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid update-ref refs/remotes/origin/main HEAD
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid merge-base HEAD origin/main
+22265bc8da5895d43c61bc73483c606106bcd021
+Exit code: 0
+
+$ git -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid rev-parse HEAD
+22265bc8da5895d43c61bc73483c606106bcd021
+Exit code: 0
+

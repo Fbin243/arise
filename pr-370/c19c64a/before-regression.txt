@@ -1,0 +1,75 @@
+$ bun test ./packages/cli/src/quest-show.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/quest-show.test.ts:
+80 |   for (const [result, expectedRequests] of [
+81 |     [jsonPrefix, prefixRequests],
+82 |     [jsonFull, [`${identities}${quest.id}`, detailPath]],
+83 |   ] as const) {
+84 |     const { stdout, ...execution } = result;
+85 |     expect(execution).toEqual({
+                           ^
+error: expect(received).toEqual(expected)
+
+@@ -1,6 +1,5 @@
+  {
+-   "exitCode": 0,
++   "exitCode": 1,
+    "requests": [
+-     "/api/quest-identities/fixture-quest-o",
+-     "/api/quests/fixture-quest-one",
++     "/api/quests/fixture-quest-o",
+    ],
+
+- Expected  - 3
++ Received  + 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-json-quest-prefixes-849e91b3/packages/cli/src/quest-show.test.ts:85:23)
+(fail) show resolves a unique prefix in both modes and prints only quest details in JSON [137.48ms]
+ 98 |     ambiguousPrefix,
+ 99 |     { code: "QUEST_AMBIGUOUS", message: "ambiguous quest prefix", httpStatus: 409, matches: ids, truncated: true },
+100 |   ],
+101 | ] as const)("show --json preserves the daemon diagnostic for %s without fetching quest details", async (prefix, error) => {
+102 |   const { stdout, ...result } = await show(prefix, "--json");
+103 |   expect(result).toEqual({ exitCode: 1, stderr: "", requests: [`${identities}${prefix}`] });
+                       ^
+error: expect(received).toEqual(expected)
+
+@@ -3,3 +3,3 @@
+    "requests": [
+-     "/api/quest-identities/missing",
++     "/api/quests/missing",
+    ],
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-json-quest-prefixes-849e91b3/packages/cli/src/quest-show.test.ts:103:18)
+(fail) show --json preserves the daemon diagnostic for missing without fetching quest details [29.21ms]
+ 98 |     ambiguousPrefix,
+ 99 |     { code: "QUEST_AMBIGUOUS", message: "ambiguous quest prefix", httpStatus: 409, matches: ids, truncated: true },
+100 |   ],
+101 | ] as const)("show --json preserves the daemon diagnostic for %s without fetching quest details", async (prefix, error) => {
+102 |   const { stdout, ...result } = await show(prefix, "--json");
+103 |   expect(result).toEqual({ exitCode: 1, stderr: "", requests: [`${identities}${prefix}`] });
+                       ^
+error: expect(received).toEqual(expected)
+
+@@ -3,3 +3,3 @@
+    "requests": [
+-     "/api/quest-identities/fixture-quest",
++     "/api/quests/fixture-quest",
+    ],
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-json-quest-prefixes-849e91b3/packages/cli/src/quest-show.test.ts:103:18)
+(fail) show --json preserves the daemon diagnostic for fixture-quest without fetching quest details [28.67ms]
+
+ 0 pass
+ 3 fail
+ 5 expect() calls
+Ran 3 tests across 1 file. [210.00ms]
+
+Exit code: 1

@@ -1,0 +1,25 @@
+$ bun test ./scripts/release-config.test.ts
+bun test v1.4.4 (38afee6c8)
+
+scripts/release-config.test.ts:
+111 |     const index = steps.findIndex((step) => step.run === command);
+112 |     expect(index).toBeGreaterThan(previous);
+113 |     expect(steps[index]?.if).toBeUndefined();
+114 |     previous = index;
+115 |   }
+116 |   expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
+                                                                                                        ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 2
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-json-quest-prefixes-849e91b3/scripts/release-config.test.ts:116:99)
+(fail) the primary CI gate preserves every full-check coverage and schema command in order [2.43ms]
+
+ 22 pass
+ 1 fail
+ 167 expect() calls
+Ran 23 tests across 1 file. [123.00ms]
+
+Exit code: 1

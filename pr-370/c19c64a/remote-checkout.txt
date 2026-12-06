@@ -1,0 +1,8 @@
+$ git init --quiet
+Exit code: 0
+
+$ git remote add origin https://github.com/Fbin243/arise
+Exit code: 0
+
+$ git -c protocol.version=2 fetch --quiet --no-tags --prune --no-recurse-submodules --depth=2 origin +253c6ce7b678bfee299d9827bac6980ea0fb7884:refs/remotes/pull/370/merge
+Exit code: 124 (local verification timeout)

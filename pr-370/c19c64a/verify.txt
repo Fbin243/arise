@@ -1,0 +1,55 @@
+$ bun run check:fast   # commit ece961f5
+exit 0
+(pass) settings validation > drops unknown, invalid and conflicting keymap overrides [0.15ms]
+(pass) settings validation > upgrades legacy shortcut settings to the keymap [0.07ms]
+(pass) settings validation > flags an unsupported version [0.01ms]
+(pass) settings validation > resets removed action ids instead of migrating overrides [0.04ms]
+(pass) settings import and export > imports an exported file [0.05ms]
+(pass) settings import and export > rejects invalid JSON, wrong shapes and unknown content [0.03ms]
+
+packages/dashboard/src/time.test.ts:
+(pass) time formatting > maps formats to hour cycle options [0.02ms]
+(pass) time formatting > renders the 24 hour clock and the 12 hour clock differently [0.16ms]
+(pass) time formatting > includes the year in schedules and the date in date times [0.14ms]
+(pass) time formatting > defaults to the stored time format [0.15ms]
+
+packages/dashboard/src/model-options.test.ts:
+(pass) model options keep provider groups sorted and preserve nested model ids [0.28ms]
+(pass) model families merge visually without rewriting actual runtime references [0.04ms]
+
+packages/dashboard/src/rank.test.ts:
+(pass) rankOf > ranks model tiers [0.21ms]
+(pass) rankOf > returns null for unknown or empty models [0.02ms]
+
+ 267 pass
+ 0 fail
+ 1034 expect() calls
+Ran 267 tests across 47 files. [2.54s]
+
+$ bun test packages/cli/src/json-cli.test.ts packages/cli/src/main.test.ts packages/cli/src/quest-show.test.ts
+exit 0
+(pass) pack config new and legacy inputs retain parsing and run directly [145.79ms]
+(pass) JSON runs resume directly and rejects literal credentials [173.89ms]
+(pass) full request submission validates stdin and submits directly [85.04ms]
+
+packages/cli/src/main.test.ts:
+(pass) exposes HTTP-only daemon upgrade as a root command
+(pass) exposes bounded agent consultation as a root ask command [37.61ms]
+(pass) renders submit help from the required input option without running the command [200.54ms]
+(pass) dispatches and renders help in-process for [] [1.71ms]
+(pass) dispatches and renders help in-process for ["registry","get"] [0.18ms]
+(pass) dispatches and renders help in-process for ["quest","timeline"] [0.09ms]
+(pass) dispatches and renders help in-process for ["quest","submit"] [0.09ms]
+(pass) submits escaped submit as request text after pipeline flags [0.92ms]
+(pass) forwards a standalone planning flag and still validates structured execution mode [0.33ms]
+(pass) dispatches stop only when a quest ID or --all is supplied [0.26ms]
+
+packages/cli/src/quest-show.test.ts:
+(pass) show resolves a unique prefix in both modes and prints only quest details in JSON [189.97ms]
+(pass) show --json preserves the daemon diagnostic for missing without fetching quest details [46.03ms]
+(pass) show --json preserves the daemon diagnostic for fixture-quest without fetching quest details [33.13ms]
+
+ 57 pass
+ 0 fail
+ 303 expect() calls
+Ran 57 tests across 3 files. [5.77s]

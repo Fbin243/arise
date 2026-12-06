@@ -1,0 +1,10 @@
+Revision: c19c64aa
+$ bun test ./scripts/release-config.test.ts ./scripts/diff-coverage.test.ts ./packages/cli/src/quest-show.test.ts ./packages/cli/src/json-cli.test.ts ./packages/cli/src/main.test.ts ./packages/server/src/http/routes-quest-pages.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 90 pass
+ 0 fail
+ 516 expect() calls
+Ran 90 tests across 6 files. [6.96s]
+
+Exit code: 0

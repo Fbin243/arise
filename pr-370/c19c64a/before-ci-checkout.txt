@@ -1,0 +1,166 @@
+$ gh run list --repo Fbin243/arise --branch arise/fix-json-quest-prefixes-849e91b3
+completed	cancelled	#254 [CLI] JSON mode stops resolving quest ID prefixes	ci	arise/fix-json-quest-prefixes-849e91b3	pull_request	47604808856	45m18s	2026-12-06T03:45:02Z
+
+Exit code: 0
+
+$ gh run view 47604808856 --repo Fbin243/arise --log-failed
+
+Exit code: 0
+
+$ gh run view 47604808856 --repo Fbin243/arise --json conclusion,jobs,headSha,status
+{"conclusion":"cancelled","headSha":"ece961f50f608febaf2e4908e0df797ed1e656a4","jobs":[{"completedAt":"2026-12-06T04:30:20Z","conclusion":"cancelled","databaseId":145940911759,"name":"check","startedAt":"2026-12-06T03:45:08Z","status":"completed","steps":[{"completedAt":"2026-12-06T03:45:58Z","conclusion":"success","name":"Set up job","number":1,"startedAt":"2026-12-06T03:45:23Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"cancelled","name":"Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1","number":2,"startedAt":"2026-12-06T03:45:58Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6","number":3,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun install --frozen-lockfile","number":4,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun scripts/release-config.ts ci","number":5,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run lint","number":6,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"forbidden paths","number":7,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run format:check","number":8,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run typecheck","number":9,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run knip","number":10,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run sdk:api","number":11,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run desktop:version","number":12,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun scripts/config-schema.ts --check","number":13,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run test:coverage","number":14,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run coverage","number":15,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run coverage:diff","number":16,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"Run bun run build","number":17,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:09Z","conclusion":"skipped","name":"audit","number":18,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:10Z","conclusion":"success","name":"Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1","number":36,"startedAt":"2026-12-06T04:30:09Z","status":"completed"},{"completedAt":"2026-12-06T04:30:10Z","conclusion":"success","name":"Complete job","number":37,"startedAt":"2026-12-06T04:30:10Z","status":"completed"}],"url":"https://github.com/Fbin243/arise/actions/runs/47604808856/job/145940911759"},{"completedAt":"2026-12-06T04:30:20Z","conclusion":"skipped","databaseId":145952647473,"name":"binary","startedAt":"2026-12-06T04:30:20Z","status":"completed","steps":[],"url":"https://github.com/Fbin243/arise/actions/runs/47604808856/job/145952647473"},{"completedAt":"2026-12-06T04:30:20Z","conclusion":"skipped","databaseId":145952647478,"name":"linux-check","startedAt":"2026-12-06T04:30:20Z","status":"completed","steps":[],"url":"https://github.com/Fbin243/arise/actions/runs/47604808856/job/145952647478"},{"completedAt":"2026-12-06T04:30:20Z","conclusion":"skipped","databaseId":145952647602,"name":"desktop-check","startedAt":"2026-12-06T04:30:20Z","status":"completed","steps":[],"url":"https://github.com/Fbin243/arise/actions/runs/47604808856/job/145952647602"}],"status":"completed"}
+
+Exit code: 0
+
+$ gh run view 47604808856 --repo Fbin243/arise --log
+check	Set up job	﻿2026-12-06T03:45:23.9431310Z Current runner version: '2.338.2'
+check	Set up job	2026-12-06T03:45:23.9441570Z Runner name: 'arise-local-mac-arm64'
+check	Set up job	2026-12-06T03:45:23.9442520Z Runner group name: 'Default'
+check	Set up job	2026-12-06T03:45:23.9443520Z Machine name: 'LAP16283s-MacBook-Pro'
+check	Set up job	2026-12-06T03:45:23.9446950Z ##[group]GITHUB_TOKEN Permissions
+check	Set up job	2026-12-06T03:45:23.9449390Z Contents: read
+check	Set up job	2026-12-06T03:45:23.9449850Z Metadata: read
+check	Set up job	2026-12-06T03:45:23.9450290Z ##[endgroup]
+check	Set up job	2026-12-06T03:45:23.9452660Z Secret source: Actions
+check	Set up job	2026-12-06T03:45:23.9453440Z Cache mode: write
+check	Set up job	2026-12-06T03:45:23.9454050Z Prepare workflow directory
+check	Set up job	2026-12-06T03:45:26.1136940Z Prepare all required actions
+check	Set up job	2026-12-06T03:45:26.1184200Z Getting action download info
+check	Set up job	2026-12-06T03:45:27.6791370Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+check	Set up job	2026-12-06T03:45:39.0388000Z Download action repository 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6' (SHA:0c5077e51419868618aeaa5fe8019c62421857d6)
+check	Set up job	2026-12-06T03:45:58.8593570Z Complete job name: check
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	﻿2026-12-06T03:45:58.9300540Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9300930Z with:
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9301060Z   fetch-depth: 0
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9301200Z   persist-credentials: false
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9301360Z   repository: Fbin243/arise
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9302900Z   token: ***
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303020Z   ssh-strict: true
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303150Z   ssh-user: git
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303270Z   clean: true
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303410Z   sparse-checkout-cone-mode: true
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303580Z   fetch-tags: false
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303720Z   show-progress: true
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303860Z   lfs: false
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9303980Z   submodules: false
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9304120Z   set-safe-directory: true
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9304280Z   allow-unsafe-pr-checkout: false
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:58.9304520Z ##[endgroup]
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6639240Z Syncing repository: Fbin243/arise
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6640230Z ##[group]Getting Git version info
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6640520Z Working directory is '<home>/actions-runner/_work/arise/arise'
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6640960Z [command]/opt/homebrew/bin/git version
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6641160Z git version 2.55.0
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6641730Z ##[endgroup]
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6643950Z Copying '<home>/.gitconfig' to '<home>/actions-runner/_work/_temp/e94734cd-329c-4ab2-a84c-30e616f3871e/.gitconfig'
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6644630Z Temporarily overriding HOME='<home>/actions-runner/_work/_temp/e94734cd-329c-4ab2-a84c-30e616f3871e' before making global git config changes
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6645200Z Adding repository directory to the temporary git global config as a safe directory
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.6645680Z [command]/opt/homebrew/bin/git config --global --add safe.directory <home>/actions-runner/_work/arise/arise
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.7832030Z [command]/opt/homebrew/bin/git config --local --get remote.origin.url
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.7973040Z https://github.com/Fbin243/arise
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.8063060Z ##[group]Removing previously created refs, to avoid conflicts
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.8064080Z [command]/opt/homebrew/bin/git rev-parse --symbolic-full-name --verify --quiet HEAD
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.8722470Z refs/heads/main
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:45:59.8740760Z [command]/opt/homebrew/bin/git checkout --detach
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:00.1090640Z HEAD is now at 317dd24 #99 [Dashboard] Cache quests longer and rely on SSE so the Quests page… (#147)
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:00.1461140Z [command]/opt/homebrew/bin/git branch --delete --force main
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:00.1683310Z Deleted branch main (was 317dd24).
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:00.1685090Z ##[endgroup]
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:00.1687880Z [command]/opt/homebrew/bin/git submodule status
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:00.7970450Z ##[group]Cleaning the repository
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:00.8000910Z [command]/opt/homebrew/bin/git clean -ffdx
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8476020Z Removing dist/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8490500Z Removing node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8492660Z Removing packages/adapters/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8496110Z Removing packages/builtins/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8498490Z Removing packages/cli/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8498780Z Removing packages/client/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8499730Z Removing packages/core/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8500320Z Removing packages/dashboard/dist/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8500570Z Removing packages/dashboard/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8500790Z Removing packages/desktop/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8501010Z Removing packages/mcp/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8501250Z Removing packages/sdk/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8501440Z Removing packages/server/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8501640Z Removing tests/node_modules/
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.8502240Z [command]/opt/homebrew/bin/git reset --hard HEAD
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9596710Z HEAD is now at 317dd24 #99 [Dashboard] Cache quests longer and rely on SSE so the Quests page… (#147)
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9599790Z ##[endgroup]
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9602730Z ##[group]Disabling automatic garbage collection
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9604800Z [command]/opt/homebrew/bin/git config --local gc.auto 0
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9783090Z ##[endgroup]
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9783660Z ##[group]Setting up auth
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9784170Z Removing SSH command configuration
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9784810Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:04.9844990Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.0584960Z Removing HTTP extra header
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.0587130Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.0644860Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.1439030Z Removing includeIf entries pointing to credentials config files
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.1439490Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.1490950Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2263500Z [command]/opt/homebrew/bin/git config --file <home>/actions-runner/_work/_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2360630Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:<home>/actions-runner/_work/arise/arise/.git.path <home>/actions-runner/_work/_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2423040Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:<home>/actions-runner/_work/arise/arise/.git/worktrees/*.path <home>/actions-runner/_work/_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2502950Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2579890Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2649580Z ##[endgroup]
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2649850Z ##[group]Fetching the repository
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:46:05.2653460Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --unshallow origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/* +253c6ce7b678bfee299d9827bac6980ea0fb7884:refs/remotes/pull/370/merge
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:32.9760360Z ##[error]error: RPC failed; curl 92 HTTP/2 stream 13 was not closed cleanly: CANCEL (err 8)
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:32.9782820Z ##[error]error: 5474 bytes of body are still expected
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:32.9819160Z fetch-pack: unexpected disconnect while reading sideband packet
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:32.9822170Z ##[error]fatal: early EOF
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:32.9823600Z ##[error]fatal: fetch-pack: invalid index-pack output
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:32.9824780Z The process '/opt/homebrew/bin/git' failed with exit code 128
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:32.9883980Z Waiting 18 seconds before trying again
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T03:53:50.9997540Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --unshallow origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/* +253c6ce7b678bfee299d9827bac6980ea0fb7884:refs/remotes/pull/370/merge
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:05.7898010Z ##[error]error: RPC failed; curl 92 HTTP/2 stream 13 was not closed cleanly: CANCEL (err 8)
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:05.7911140Z ##[error]error: 1857 bytes of body are still expected
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:05.7980630Z fetch-pack: unexpected disconnect while reading sideband packet
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:05.7988670Z ##[error]fatal: early EOF
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:05.7991190Z ##[error]fatal: fetch-pack: invalid index-pack output
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:05.8076010Z The process '/opt/homebrew/bin/git' failed with exit code 128
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:05.8076650Z Waiting 16 seconds before trying again
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:17:21.8236750Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --unshallow origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/* +253c6ce7b678bfee299d9827bac6980ea0fb7884:refs/remotes/pull/370/merge
+check	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.3393950Z ##[error]The operation was canceled.
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	﻿2026-12-06T04:30:09.3786380Z Post job cleanup.
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6323740Z [command]/opt/homebrew/bin/git version
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6424760Z git version 2.55.0
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6441900Z Copying '<home>/.gitconfig' to '<home>/actions-runner/_work/_temp/010da06a-893f-45e6-a72b-9fbc4342531a/.gitconfig'
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6447620Z Temporarily overriding HOME='<home>/actions-runner/_work/_temp/010da06a-893f-45e6-a72b-9fbc4342531a' before making global git config changes
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6448210Z Adding repository directory to the temporary git global config as a safe directory
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6449740Z [command]/opt/homebrew/bin/git config --global --add safe.directory <home>/actions-runner/_work/arise/arise
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6528460Z Removing SSH command configuration
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6531040Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.6592560Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.7726170Z Removing HTTP extra header
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.7728910Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.7788740Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8624530Z Removing includeIf entries pointing to credentials config files
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8627440Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8678870Z includeif.gitdir:<home>/actions-runner/_work/arise/arise/.git.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8680090Z includeif.gitdir:<home>/actions-runner/_work/arise/arise/.git/worktrees/*.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8680480Z includeif.gitdir:/github/workspace/.git.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8680740Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8684710Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:<home>/actions-runner/_work/arise/arise/.git.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8733750Z <home>/actions-runner/_work/_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8740370Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:<home>/actions-runner/_work/arise/arise/.git.path \/Users\/lap15223\/actions\-runner\/_work\/_temp\/git\-credentials\-5e0ce63b\-a5fa\-475c\-9ea9\-f532cb6a078f\.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8817700Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:<home>/actions-runner/_work/arise/arise/.git/worktrees/*.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8882370Z <home>/actions-runner/_work/_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8888510Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:<home>/actions-runner/_work/arise/arise/.git/worktrees/*.path \/Users\/lap15223\/actions\-runner\/_work\/_temp\/git\-credentials\-5e0ce63b\-a5fa\-475c\-9ea9\-f532cb6a078f\.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.8947190Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.9012380Z /github/runner_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.9017870Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-5e0ce63b\-a5fa\-475c\-9ea9\-f532cb6a078f\.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.9108830Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.9172960Z /github/runner_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.9178260Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-5e0ce63b\-a5fa\-475c\-9ea9\-f532cb6a078f\.config
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:09.9232720Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+check	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-06T04:30:10.0052030Z Removing credentials config '<home>/actions-runner/_work/_temp/git-credentials-5e0ce63b-a5fa-475c-9ea9-f532cb6a078f.config'
+check	Complete job	﻿2026-12-06T04:30:10.0139140Z Evaluate and set job outputs
+check	Complete job	2026-12-06T04:30:10.0142890Z Cleaning up orphan processes
+check	Complete job	2026-12-06T04:30:10.3481530Z Terminate orphan process: pid (31990) (git)
+check	Complete job	2026-12-06T04:30:10.3666370Z Terminate orphan process: pid (31987) (git-remote-http)
+
+Exit code: 0
+
