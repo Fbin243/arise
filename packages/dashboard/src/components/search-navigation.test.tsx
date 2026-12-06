@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -27,12 +27,24 @@ for (const [key, value] of Object.entries({
   original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 }
-Object.defineProperty(window.HTMLElement.prototype, "getClientRects", { value: () => [new window.DOMRect(0, 0, 100, 20)] });
 const { createRoot } = await import("react-dom/client");
 let cleanup = () => undefined;
+let originalClientRects: PropertyDescriptor | undefined;
+beforeEach(() => {
+  originalClientRects = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, "getClientRects");
+  Object.defineProperty(window.HTMLElement.prototype, "getClientRects", {
+    configurable: true,
+    value: () => [new window.DOMRect(0, 0, 100, 20)],
+  });
+});
 afterEach(async () => {
-  await act(async () => cleanup());
-  cleanup = () => undefined;
+  try {
+    await act(async () => cleanup());
+  } finally {
+    cleanup = () => undefined;
+    if (originalClientRects) Object.defineProperty(window.HTMLElement.prototype, "getClientRects", originalClientRects);
+    else Reflect.deleteProperty(window.HTMLElement.prototype, "getClientRects");
+  }
 });
 afterAll(async () => {
   for (const [key, descriptor] of original) {
