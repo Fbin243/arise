@@ -1,0 +1,10 @@
+Command: bun x playwright test browser/logs.spec.ts --browser=chromium --output=reports/browser
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › browser/logs.spec.ts:50:3 › jump stays in view when reviewing one overflowing page on mobile (604ms)
+  ✓  2 [chromium] › browser/logs.spec.ts:50:3 › jump stays in view when reviewing the newest of multiple overflowing pages on mobile (348ms)
+
+  2 passed (1.9s)
+
+Exit code: 0
