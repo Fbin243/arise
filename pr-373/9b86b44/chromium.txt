@@ -1,0 +1,14 @@
+$ bunx playwright test browser/quest-events.spec.ts --browser=chromium --output=reports/browser
+
+Running 7 tests using 1 worker
+
+  ✓  1 [chromium] › browser/quest-events.spec.ts:150:3 › awaiting_approval: opening Events keeps overflow inside its tables (702ms)
+  ✓  2 [chromium] › browser/quest-events.spec.ts:150:3 › done: opening Events keeps overflow inside its tables (675ms)
+  ✓  3 [chromium] › browser/quest-events.spec.ts:185:1 › an open Events history leaves vertical scrolling in the quest workspace (296ms)
+  ✓  4 [chromium] › browser/quest-events.spec.ts:228:3 › the approval request fits the board at 1440×900 (212ms)
+  ✓  5 [chromium] › browser/quest-events.spec.ts:228:3 › the approval request fits the board at 1024×700 (211ms)
+  ✓  6 [chromium] › browser/quest-events.spec.ts:228:3 › the approval request fits the board at 390×844 (211ms)
+  ✓  7 [chromium] › browser/quest-events.spec.ts:243:1 › the dashboard filter and Find in page find the request on a paged board (331ms)
+
+  7 passed (3.4s)
+Exit: 0

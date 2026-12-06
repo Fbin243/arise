@@ -1,0 +1,8 @@
+$ bun test scripts/release-config.test.ts scripts/diff-coverage.test.ts packages/server/src/http/server.test.ts packages/server/src/http/routes-quest-decisions.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 93 pass
+ 0 fail
+ 368 expect() calls
+Ran 93 tests across 4 files. [5.70s]
+Exit status: 0

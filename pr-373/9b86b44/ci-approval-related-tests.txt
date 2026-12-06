@@ -1,0 +1,23 @@
+$ bun test --isolate packages/core/src/store/quest-events.test.ts packages/core/src/store/migrate.test.ts packages/server/src/app/quest-view.test.ts packages/server/src/http/server.test.ts packages/server/src/http/routes-quest-decisions.test.ts packages/dashboard/src/DecisionPanel.test.ts packages/dashboard/src/lanes.test.ts packages/dashboard/src/performance-boundaries.test.tsx packages/dashboard/src/components/Pager.test.tsx packages/dashboard/src/components/QuestAlerts.test.tsx packages/dashboard/src/components/layout-ui.test.tsx packages/dashboard/src/components/search-navigation.test.tsx packages/dashboard/src/pages/QuestsPage.test.tsx packages/dashboard/src/pages/QuestDetail.test.tsx packages/dashboard/src/pages/quest-freshness.test.ts packages/dashboard/src/pages/quest-search-history.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/performance-boundaries.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+packages/dashboard/src/components/search-navigation.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+packages/dashboard/src/pages/quest-freshness.test.ts:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+packages/dashboard/src/pages/QuestsPage.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+packages/dashboard/src/pages/quest-search-history.test.ts:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 164 pass
+ 0 fail
+ 857 expect() calls
+Ran 164 tests across 16 files. [19.86s]
+Exit status: 0

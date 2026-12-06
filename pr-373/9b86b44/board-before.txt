@@ -1,0 +1,25 @@
+$ bun test packages/dashboard/src/pages/QuestsPage.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/QuestsPage.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+119 |     approvalRequest,
+120 |   };
+121 |   const { container, paths, client } = await render(() => [current]);
+122 |   const card = () => container.querySelector('button[data-nav-item="lab-report"]');
+123 |   expect(card()?.closest("section")?.getAttribute("aria-label")).toBe("Penalty zone");
+124 |   expect(card()?.textContent).toContain(approvalRequest);
+                                    ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "Checks passed.\nWarning: only 2 GB of disk space remain."
+Received: "lab-repo20793d agoReview lab reportawaiting approval"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_approval-card-decisions-cebeca3d/packages/dashboard/src/pages/QuestsPage.test.tsx:124:31)
+(fail) shows the current approval request on the board, then removes it on refresh [35.63ms]
+
+ 1 pass
+ 1 fail
+ 10 expect() calls
+Ran 2 tests across 1 file. [448.00ms]
+Exit: 1

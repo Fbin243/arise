@@ -1,0 +1,4 @@
+- Approval-card checks on the CI repair: `ci-approval-related-tests.txt` (164 passed), `ci-approval-chromium.txt` (7 passed), `ci-approval-build.txt`; `board-before.txt` reproduces the omission.
+- CI repair: `ci-run-list.txt`, `ci-failed-log.txt`, `ci-checkout-before.txt`, `ci-checkout-after.txt` (93 passed), `ci-checkout-check-fast.txt`, `ci-checkout-forbidden-paths.txt`, `ci-checkout-full-check-final.txt`.
+- Preview API replay passed: `api-before.txt` shows the list omitted the request; `api-after.txt` shows it while pending, then `null` after approval. The open board refreshed and kept the quest.
+- Isolated Chrome preview screenshots: `before-1440x900-approval-card.png`, `after-1440x900-approval-card.png`; `before-1024x700-approval-card.png`, `after-1024x700-approval-card.png`; `before-390x844-approval-card.png`, `after-390x844-approval-card.png`.
