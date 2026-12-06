@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ready, startOnboarding, stopOnboarding, type OnboardingFixture } from "./fixtures/agent-onboarding.js";
-import { completedWorkflow, workflowCli, workflowData, workflowMcp } from "./fixtures/agent-workflow.js";
+import { onboardingPipeline, ready, startOnboarding, stopOnboarding, type OnboardingFixture } from "./fixtures/agent-onboarding.js";
+import { completedWorkflow, workflowCli, workflowCliTimeout, workflowData, workflowMcp } from "./fixtures/agent-workflow.js";
 
 const fixtures: OnboardingFixture[] = [];
+const submissionTestTimeout = workflowCliTimeout + 75_000;
 
 afterEach(async () => {
   for (const instance of fixtures.splice(0)) await stopOnboarding(instance);
@@ -56,23 +57,42 @@ test("real authenticated daemon retains nested ingress facts and refuses contrad
   }
 }, 90000);
 
-test("spawned JSON CLI validates nested maps before dispatch and runs valid submissions directly", async () => {
-  const fixture = await startOnboarding();
-  fixtures.push(fixture);
-  await ready(fixture);
-  const path = join(fixture.root, "request.json");
-  for (const extra of [{ labels: { nested: {} } }, { headers: { values: [1] } }, { query: { count: false } }, { confirm: true }]) {
-    await writeFile(path, JSON.stringify({ text: "task", ...extra }));
-    const result = await workflowCli(fixture, ["quest", "submit", "--input", path]);
+test.each([
+  ["nested label", '{"text":"task","labels":{"nested":{}}}'],
+  ["array header", '{"text":"task","headers":{"values":[1]}}'],
+  ["boolean query value", '{"text":"task","query":{"count":false}}'],
+  ["confirmation flag", '{"text":"task","confirm":true}'],
+  ["numeric overflow", '{"text":"task","facts":{"nested":[1e400]}}'],
+])(
+  "spawned JSON CLI rejects %s before dispatch",
+  async (_name, input) => {
+    const fixture = await startOnboarding();
+    fixtures.push(fixture);
+    await ready(fixture);
+    const path = join(fixture.root, "request.json");
+    await writeFile(path, input);
+    const result = await workflowCli(fixture, ["quest", "submit", "--input", path], workflowCliTimeout);
     expect(result.code).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "INVALID_INPUT" } });
     expect(result.stderr).toBe("");
-  }
-  await writeFile(path, '{"text":"task","facts":{"nested":[1e400]}}');
-  const overflow = await workflowCli(fixture, ["quest", "submit", "--input", path]);
-  expect(overflow.code).toBe(1);
-  expect(JSON.parse(overflow.stdout)).toMatchObject({ error: { code: "INVALID_INPUT" } });
-  await writeFile(path, JSON.stringify({ text: "task", facts: { nested: [0, false, null] }, body: false }));
-  const submitted = await workflowCli(fixture, ["quest", "submit", "--input", path]);
-  expect(JSON.parse(submitted.stdout)).not.toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-}, 90000);
+  },
+  submissionTestTimeout,
+);
+
+test(
+  "spawned JSON CLI sends a valid nested submission directly",
+  async () => {
+    const fixture = await startOnboarding(undefined, { "pipelines/setup-smoke.yaml": JSON.stringify(onboardingPipeline) });
+    fixtures.push(fixture);
+    await ready(fixture);
+    const path = join(fixture.root, "request.json");
+    await writeFile(
+      path,
+      JSON.stringify({ text: "task", pipeline: onboardingPipeline.id, facts: { nested: [0, false, null] }, body: false }),
+    );
+    const submitted = await workflowCli(fixture, ["quest", "submit", "--input", path], workflowCliTimeout);
+    expect(submitted.code, submitted.stdout).toBe(0);
+    expect(JSON.parse(submitted.stdout)).toMatchObject({ data: { id: expect.any(String), pipeline: onboardingPipeline.id } });
+  },
+  submissionTestTimeout,
+);

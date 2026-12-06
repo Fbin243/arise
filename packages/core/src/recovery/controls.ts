@@ -63,16 +63,22 @@ export class QuestControls {
     this.d.resume(questId, { goto: stepId, ...(text === undefined ? {} : { text }) });
   }
 
-  private applyFact(questId: string, key: string, value: unknown, before: Record<string, unknown>): string | undefined {
+  private applyFact(
+    questId: string,
+    [key, value]: [string, unknown],
+    before: Record<string, unknown>,
+    replace: boolean,
+  ): string | undefined {
     const { store } = this.d;
-    if (value === null) {
-      if (!(key in before)) return undefined;
+    const existed = Object.hasOwn(before, key);
+    if (!replace && value === null) {
+      if (!existed) return undefined;
       store.facts.remove(questId, key);
       return `-${key}`;
     }
     if (JSON.stringify(before[key]) === JSON.stringify(value)) return undefined;
     store.facts.set(questId, key, value);
-    return key in before ? key : `+${key}`;
+    return existed ? key : `+${key}`;
   }
 
   editFacts(questId: string, facts: Record<string, unknown>, replace = false): string[] {
@@ -82,11 +88,11 @@ export class QuestControls {
       for (const key of Object.keys(facts)) assertFactKeyAllowed(key);
       const before = store.facts.all(questId);
       const changed: string[] = [];
-      for (const [key, value] of Object.entries(facts)) {
-        const mark = this.applyFact(questId, key, value, before);
+      for (const entry of Object.entries(facts)) {
+        const mark = this.applyFact(questId, entry, before, replace);
         if (mark !== undefined) changed.push(mark);
       }
-      const omitted = replace ? Object.keys(before).filter((key) => !(key in facts)) : [];
+      const omitted = replace ? Object.keys(before).filter((key) => !Object.hasOwn(facts, key)) : [];
       for (const key of omitted) {
         store.facts.remove(questId, key);
         changed.push(`-${key}`);
