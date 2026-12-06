@@ -1,0 +1,53 @@
+$ bun run check:fast   # commit 3478741e
+exit 0
+(pass) settings validation > drops unknown, invalid and conflicting keymap overrides [0.19ms]
+(pass) settings validation > upgrades legacy shortcut settings to the keymap [0.12ms]
+(pass) settings validation > flags an unsupported version [0.01ms]
+(pass) settings validation > resets removed action ids instead of migrating overrides [0.05ms]
+(pass) settings import and export > imports an exported file [0.08ms]
+(pass) settings import and export > rejects invalid JSON, wrong shapes and unknown content [0.04ms]
+
+packages/dashboard/src/time.test.ts:
+(pass) time formatting > maps formats to hour cycle options [0.02ms]
+(pass) time formatting > renders the 24 hour clock and the 12 hour clock differently [0.23ms]
+(pass) time formatting > includes the year in schedules and the date in date times [0.22ms]
+(pass) time formatting > defaults to the stored time format [0.24ms]
+
+packages/dashboard/src/model-options.test.ts:
+(pass) model options keep provider groups sorted and preserve nested model ids [0.37ms]
+(pass) model families merge visually without rewriting actual runtime references [0.04ms]
+
+packages/dashboard/src/rank.test.ts:
+(pass) rankOf > ranks model tiers [0.13ms]
+(pass) rankOf > returns null for unknown or empty models [0.01ms]
+
+ 267 pass
+ 0 fail
+ 1034 expect() calls
+Ran 267 tests across 47 files. [935.00ms]
+
+$ bun test packages/dashboard/src/list-nav-dom.test.ts
+exit 0
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/list-nav-dom.test.ts:
+(pass) revealing the active navigation link: right clipped [3.68ms]
+(pass) revealing the active navigation link: left clipped [0.65ms]
+(pass) revealing the active navigation link: visible [1.46ms]
+(pass) revealing the active navigation link: desktop sidebar [1.82ms]
+(pass) page shortcuts activate library controls and skip aria-disabled boundaries [1.26ms]
+(pass) entering a ready list focuses and previews its selected item on the first press [1.71ms]
+(pass) one entry request waits for a cold list instead of leaving focus on the content container [113.59ms]
+(pass) entry waits for the intended page and never focuses an item in the previous list [12.79ms]
+(pass) remembered rows restore consistently and pending entry cannot steal focus back from the sidebar [103.61ms]
+(pass) preview-off enters without opening and empty pages still focus their main region [27.00ms]
+(pass) old main focus timers and cold-list transfers do not override newer keyboard or focus intent [114.71ms]
+(pass) focused global-panel lists navigate their own rows without moving focus to the current page [4.00ms]
+(pass) keyboard transfers keep one explicit focus frame across sidebar, cards and empty main [2.46ms]
+(pass) a loading kanban keeps sidebar focus until its first card is ready [13.46ms]
+(pass) sidebar stepping moves the frame and returns it without leaving stale highlights [3.03ms]
+
+ 15 pass
+ 0 fail
+ 59 expect() calls
+Ran 15 tests across 1 file. [681.00ms]

@@ -1,0 +1,8 @@
+$ bun test packages/dashboard/src/{list-nav,list-nav-dom,keymap,palette}.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 46 pass
+ 0 fail
+ 316 expect() calls
+Ran 46 tests across 4 files. [1.76s]
+Exit: 0

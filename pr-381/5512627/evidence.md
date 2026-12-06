@@ -1,0 +1,4 @@
+- Baseline `4e698222`: `bun run test:browser --grep "fresh mobile|mobile palette"` reproduced all four clipped links at 390×844 ([transcript](before-regression.txt)).
+- Fix `3478741e`: `bun run build` succeeded; dashboard `bun run test:browser` passed 26 ([transcript](dashboard-checks.txt)).
+- Targeted `bun test` passed 46 ([transcript](bun-nav-final.txt)); `bun run check:fast` passed 267 ([transcript](fast-final.txt)); `bun run forbidden-paths` passed ([transcript](forbidden-paths.txt)).
+- `arise-branch-preview.py` and Chrome MCP `take_screenshot`: mobile Logs [before](before-390x844-logs-direct.png)/[after](after-390x844-logs-direct.png) (login tokens masked), mobile Keys via palette [before](before-390x844-keys-palette.png)/[after](after-390x844-keys-palette.png), desktop Keys [before](before-1440x900-keys-desktop.png)/[after](after-1440x900-keys-desktop.png) ([baseline transcript](preview-before.txt), [fix transcript](preview-after.txt)).

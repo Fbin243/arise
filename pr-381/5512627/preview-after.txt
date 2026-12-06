@@ -1,0 +1,408 @@
+
+Update available: 1.14.0 -> 1.15.0
+Run `npm install chrome-devtools-mcp@latest` to update.
+
+chrome-devtools-mcp exposes content of the browser instance to the MCP clients allowing them to inspect,
+debug, and modify any data in the browser or DevTools.
+Avoid sharing sensitive or personal information that you do not want to share with MCP clients.
+$ arise-branch-preview.py api PUT /api/keys/NAV_PREVIEW_FIXTURE '{"value":"preview-fixture-only"}'
+{"ok":true,"name":"NAV_PREVIEW_FIXTURE","created":false}
+Exit: 0
+$ arise-branch-preview.py url
+[login URL redacted]
+Exit: 0
+navigate_page {"pageId": 1, "type": "url", "url": "[redacted]"}
+Successfully navigated to [redacted].
+## Pages
+1: Quests · Arise (http://127.0.0.1:7950/) [selected]
+emulate {"pageId": 1, "viewport": "390x844x1,mobile,touch", "prefersReducedMotion": "reduce"}
+Emulation configured successfully
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+navigate_page {"pageId": 1, "type": "url", "url": "http://127.0.0.1:7950/#/logs"}
+Successfully navigated to http://127.0.0.1:7950/#/logs.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+## Pages
+1: Logs · Arise (http://127.0.0.1:7950/#/logs) [selected]
+navigate_page {"pageId": 1, "type": "reload"}
+Successfully reloaded the page.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+## Pages
+1: Logs · Arise (http://127.0.0.1:7950/#/logs) [selected]
+wait_for {"pageId": 1, "text": ["Logs"], "visible": true, "timeout": 8000}
+Element matching one of ["Logs"] found.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+## Latest page snapshot
+uid=1_0 RootWebArea "Logs · Arise" url="http://127.0.0.1:7950/#/logs"
+  uid=1_1 button "Skip to content"
+  uid=1_2 complementary
+    uid=1_3 link "ARISE" url="http://127.0.0.1:7950/#/quests"
+    uid=1_5 button "Collapse sidebar" expandable expanded
+    uid=1_6 navigation "Main"
+      uid=1_7 link "Quests" url="http://127.0.0.1:7950/#/quests"
+      uid=1_9 link "Pipelines" url="http://127.0.0.1:7950/#/pipelines"
+      uid=1_11 link "Triggers" url="http://127.0.0.1:7950/#/triggers"
+      uid=1_13 link "Cron" url="http://127.0.0.1:7950/#/cron"
+      uid=1_15 link "Webhooks" url="http://127.0.0.1:7950/#/webhooks"
+      uid=1_17 link "Channels" url="http://127.0.0.1:7950/#/channels"
+      uid=1_19 link "Routes" url="http://127.0.0.1:7950/#/routes"
+      uid=1_21 link "Agents" url="http://127.0.0.1:7950/#/agents"
+      uid=1_23 link "Skills" url="http://127.0.0.1:7950/#/skills"
+      uid=1_25 link "MCP" url="http://127.0.0.1:7950/#/mcps"
+      uid=1_27 link "Guardrails" url="http://127.0.0.1:7950/#/guardrails"
+      uid=1_29 link "Extensions" url="http://127.0.0.1:7950/#/extensions"
+      uid=1_31 link "Analytics" url="http://127.0.0.1:7950/#/analytics"
+      uid=1_33 link "Logs" url="http://127.0.0.1:7950/#/logs"
+      uid=1_35 link "Config" url="http://127.0.0.1:7950/#/config"
+      uid=1_37 link "Keys" url="http://127.0.0.1:7950/#/keys"
+      uid=1_39 link "Preferences" url="http://127.0.0.1:7950/#/settings"
+  uid=1_41 banner
+    uid=1_42 combobox "Project" expandable haspopup="listbox" value="All projects"
+    uid=1_43 "user (~/.arise)"
+    uid=1_44 button "Arise daemon version: v1.5.12" description="Running Arise daemon version" expandable haspopup="dialog"
+    uid=1_45 button "Health checks" description="System Online · Checks needing attention: 1" expandable haspopup="dialog"
+    uid=1_46 button "Open command palette"
+    uid=1_47 button "Models"
+    uid=1_48 button "Show usage" expandable
+    uid=1_49 button "Stop all"
+    uid=1_50 button "Restart"
+  uid=1_51 main
+    uid=1_52 heading "LOGS" level="1"
+    uid=1_53 "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/5170811ebc/home/logs/daemon.log"
+    uid=1_54 combobox "Min level" expandable haspopup="listbox" value="info"
+    uid=1_55 "Live tail"
+    uid=1_56 radio "LIVE" checked
+    uid=1_57 radio "PAUSED"
+    uid=1_58 search "Search logs"
+      uid=1_59 searchbox "Search logs"
+      uid=1_60 status atomic live="polite" relevant="additions text"
+        uid=1_61 "16 total"
+    uid=1_62 "9:49:50 PM"
+    uid=1_63 "WARN"
+    uid=1_64 "registry problem"
+    uid=1_65 " "
+    uid=1_66 "{"problem":"workspace: agent researcher needs a model: set model in config.yaml"}"
+    uid=1_67 "9:49:50 PM"
+    uid=1_68 "WARN"
+    uid=1_69 "registry problem"
+    uid=1_70 " "
+    uid=1_71 "{"problem":"workspace: agent reviewer needs a model: set model in config.yaml"}"
+    uid=1_72 "9:49:50 PM"
+    uid=1_73 "INFO"
+    uid=1_74 "arise daemon listening on loopback"
+    uid=1_75 " "
+    uid=1_76 "{"port":7950}"
+    uid=1_77 "9:49:50 PM"
+    uid=1_78 "INFO"
+    uid=1_79 "dashboard one-time login (expires in two minutes)"
+    uid=1_80 " "
+    uid=1_81 "{"url":""
+    uid=1_82 link "http://127.0.0.1:7950/auth?token=[redacted]" url="http://127.0.0.1:7950/auth?token=[redacted]"
+    uid=1_84 ""}"
+    uid=1_85 "9:49:50 PM"
+    uid=1_86 "INFO"
+    uid=1_87 "integration github started"
+    uid=1_88 "9:49:50 PM"
+    uid=1_89 "WARN"
+    uid=1_90 "github webhook registration failed for workspace: Command failed with exit code 2: git remote get-url origin
+
+error: No such remote 'origin'"
+    uid=1_91 status atomic live="polite" relevant="additions text"
+      uid=1_92 "11–16 of 16"
+    uid=1_93 combobox "Rows per page" expandable haspopup="listbox" value="10 / page"
+    uid=1_94 navigation "Pagination"
+      uid=1_95 button "Previous page"
+      uid=1_96 button "Page 1"
+      uid=1_97 button "Page 2"
+      uid=1_98 button "Next page" disableable disabled
+  uid=1_99 generic live="polite" relevant="additions text"
+
+evaluate_script {"pageId": 1, "function": "async () => {\n      await document.fonts.ready;\n      const nav = document.querySelector('nav[aria-label=\"Main\"]');\n      const link = nav.querySelector('a[aria-current=\"page\"]');\n      const strip = nav.getBoundingClientRect();\n      const bounds = link.getBoundingClientRect();\n      return { width: innerWidth, height: innerHeight, active: link.textContent,\n        scrollLeft: nav.scrollLeft, strip: [strip.left, strip.right],\n        link: [bounds.left, bounds.right], focus: document.activeElement.id };\n    }"}
+Script ran on page and returned:
+```json
+{"width":390,"height":844,"active":"Logs","scrollLeft":735,"strip":[0,390],"link":[296.453125,356.359375],"focus":""}
+```
+take_screenshot {"pageId": 1, "filePath": "/Users/lap15223/.arise/worktrees/arise/arise_show-active-mobile-nav-d836482d/.arise-evidence/after-390x844-logs-direct.png"}
+Took a screenshot of the current page's viewport.
+Saved screenshot to /Users/lap15223/.arise/worktrees/arise/arise_show-active-mobile-nav-d836482d/.arise-evidence/after-390x844-logs-direct.png.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+navigate_page {"pageId": 1, "type": "url", "url": "http://127.0.0.1:7950/#/quests"}
+Successfully navigated to http://127.0.0.1:7950/#/quests.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+## Pages
+1: Quests · Arise (http://127.0.0.1:7950/#/quests) [selected]
+navigate_page {"pageId": 1, "type": "reload"}
+Successfully reloaded the page.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+## Pages
+1: Quests · Arise (http://127.0.0.1:7950/#/quests) [selected]
+wait_for {"pageId": 1, "text": ["Quests"], "visible": true, "timeout": 8000}
+Element matching one of ["Quests"] found.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+## Latest page snapshot
+uid=2_0 RootWebArea "Quests · Arise" url="http://127.0.0.1:7950/#/quests"
+  uid=2_1 button "Skip to content"
+  uid=2_2 complementary
+    uid=2_3 link "ARISE" url="http://127.0.0.1:7950/#/quests"
+    uid=2_5 button "Collapse sidebar" expandable expanded
+    uid=2_6 navigation "Main"
+      uid=2_7 link "Quests" url="http://127.0.0.1:7950/#/quests"
+      uid=2_9 link "Pipelines" url="http://127.0.0.1:7950/#/pipelines"
+      uid=2_11 link "Triggers" url="http://127.0.0.1:7950/#/triggers"
+      uid=2_13 link "Cron" url="http://127.0.0.1:7950/#/cron"
+      uid=2_15 link "Webhooks" url="http://127.0.0.1:7950/#/webhooks"
+      uid=2_17 link "Channels" url="http://127.0.0.1:7950/#/channels"
+      uid=2_19 link "Routes" url="http://127.0.0.1:7950/#/routes"
+      uid=2_21 link "Agents" url="http://127.0.0.1:7950/#/agents"
+      uid=2_23 link "Skills" url="http://127.0.0.1:7950/#/skills"
+      uid=2_25 link "MCP" url="http://127.0.0.1:7950/#/mcps"
+      uid=2_27 link "Guardrails" url="http://127.0.0.1:7950/#/guardrails"
+      uid=2_29 link "Extensions" url="http://127.0.0.1:7950/#/extensions"
+      uid=2_31 link "Analytics" url="http://127.0.0.1:7950/#/analytics"
+      uid=2_33 link "Logs" url="http://127.0.0.1:7950/#/logs"
+      uid=2_35 link "Config" url="http://127.0.0.1:7950/#/config"
+      uid=2_37 link "Keys" url="http://127.0.0.1:7950/#/keys"
+      uid=2_39 link "Preferences" url="http://127.0.0.1:7950/#/settings"
+  uid=2_41 banner
+    uid=2_42 combobox "Project" expandable haspopup="listbox" value="All projects"
+    uid=2_43 "user (~/.arise)"
+    uid=2_44 button "Arise daemon version: v1.5.12" description="Running Arise daemon version" expandable haspopup="dialog"
+    uid=2_45 button "Health checks" description="System Online · Checks needing attention: 1" expandable haspopup="dialog"
+    uid=2_46 button "Open command palette"
+    uid=2_47 button "Models"
+    uid=2_48 button "Show usage" expandable
+    uid=2_49 button "Stop all"
+    uid=2_50 button "Restart"
+  uid=2_51 main
+    uid=2_52 heading "QUESTS" level="1"
+    uid=2_53 "NEED YOU"
+    uid=2_54 "0"
+    uid=2_55 "HUNTING"
+    uid=2_56 "0"
+    uid=2_57 "SPENT"
+    uid=2_58 "$0.00"
+    uid=2_59 form
+      uid=2_60 textbox "Quest prompt"
+      uid=2_61 alert atomic live="assertive" relevant="additions text"
+      uid=2_62 combobox "Repository" expandable haspopup="listbox" value="pipeline-defined"
+      uid=2_63 combobox "Pipeline" expandable haspopup="listbox" value="by routes"
+      uid=2_64 combobox "Plan mode" expandable haspopup="listbox" value="auto plan"
+      uid=2_65 button "ISSUE QUEST"
+      uid=2_66 status atomic live="polite" relevant="additions text"
+    uid=2_67 button "BOARD" pressed
+    uid=2_68 button "SESSIONS"
+    uid=2_69 "NO QUESTS YET"
+    uid=2_70 region "Penalty zone"
+      uid=2_71 heading "PENALTY ZONE 00" level="2"
+      uid=2_72 "No quests"
+    uid=2_73 region "Hunting"
+      uid=2_74 heading "HUNTING 00" level="2"
+      uid=2_75 "No quests"
+    uid=2_76 region "Waiting"
+      uid=2_77 heading "WAITING 00" level="2"
+      uid=2_78 "No quests"
+    uid=2_79 region "Quest done"
+      uid=2_80 heading "QUEST DONE 00" level="2"
+      uid=2_81 "No quests"
+  uid=2_82 generic live="polite" relevant="additions text"
+
+press_key {"pageId": 1, "key": "Control+k"}
+Successfully pressed key: Control+k
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+evaluate_script {"pageId": 1, "function": "async () => {\n      for (let attempt = 0; attempt < 40; attempt++) {\n        if (document.querySelector('input[aria-label=\"Go to a page, run an action, or find an item\"]')) return 'Palette open';\n        await new Promise(resolve => setTimeout(resolve, 100));\n      }\n      throw new Error('Command palette did not open');\n    }"}
+Script ran on page and returned:
+```json
+"Palette open"
+```
+press_key {"pageId": 1, "key": "K"}
+Successfully pressed key: K
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+press_key {"pageId": 1, "key": "e"}
+Successfully pressed key: e
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+press_key {"pageId": 1, "key": "y"}
+Successfully pressed key: y
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+press_key {"pageId": 1, "key": "s"}
+Successfully pressed key: s
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+press_key {"pageId": 1, "key": "Enter"}
+Successfully pressed key: Enter
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+press_key {"pageId": 1, "key": "Enter"}
+Successfully pressed key: Enter
+Page navigated to http://127.0.0.1:7950/#/keys.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+wait_for {"pageId": 1, "text": ["NAV_PREVIEW_FIXTURE"], "visible": true, "timeout": 8000}
+Element matching one of ["NAV_PREVIEW_FIXTURE"] found.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+## Latest page snapshot
+uid=2_0 RootWebArea "Keys · Arise" url="http://127.0.0.1:7950/#/keys"
+  uid=2_1 button "Skip to content"
+  uid=2_2 complementary
+    uid=2_3 link "ARISE" url="http://127.0.0.1:7950/#/quests"
+    uid=2_5 button "Collapse sidebar" expandable expanded
+    uid=2_6 navigation "Main"
+      uid=2_7 link "Quests" url="http://127.0.0.1:7950/#/quests"
+      uid=2_9 link "Pipelines" url="http://127.0.0.1:7950/#/pipelines"
+      uid=2_11 link "Triggers" url="http://127.0.0.1:7950/#/triggers"
+      uid=2_13 link "Cron" url="http://127.0.0.1:7950/#/cron"
+      uid=2_15 link "Webhooks" url="http://127.0.0.1:7950/#/webhooks"
+      uid=2_17 link "Channels" url="http://127.0.0.1:7950/#/channels"
+      uid=2_19 link "Routes" url="http://127.0.0.1:7950/#/routes"
+      uid=2_21 link "Agents" url="http://127.0.0.1:7950/#/agents"
+      uid=2_23 link "Skills" url="http://127.0.0.1:7950/#/skills"
+      uid=2_25 link "MCP" url="http://127.0.0.1:7950/#/mcps"
+      uid=2_27 link "Guardrails" url="http://127.0.0.1:7950/#/guardrails"
+      uid=2_29 link "Extensions" url="http://127.0.0.1:7950/#/extensions"
+      uid=2_31 link "Analytics" url="http://127.0.0.1:7950/#/analytics"
+      uid=2_33 link "Logs" url="http://127.0.0.1:7950/#/logs"
+      uid=2_35 link "Config" url="http://127.0.0.1:7950/#/config"
+      uid=2_37 link "Keys" url="http://127.0.0.1:7950/#/keys"
+      uid=2_39 link "Preferences" url="http://127.0.0.1:7950/#/settings"
+  uid=2_41 banner
+    uid=2_42 combobox "Project" expandable haspopup="listbox" value="All projects"
+    uid=2_43 "user (~/.arise)"
+    uid=2_44 button "Arise daemon version: v1.5.12" description="Running Arise daemon version" expandable haspopup="dialog"
+    uid=2_45 button "Health checks" description="System Online · Checks needing attention: 1" expandable haspopup="dialog"
+    uid=2_46 button "Open command palette"
+    uid=2_47 button "Models"
+    uid=2_48 button "Show usage" expandable
+    uid=2_49 button "Stop all"
+    uid=2_50 button "Restart"
+  uid=2_51 main focusable focused
+    uid=3_0 heading "KEYS" level="1"
+    uid=3_1 "Stored in ~/.arise/.env. Values are write-only."
+    uid=3_2 form "Key editor"
+      uid=3_3 heading "Add or update key" level="2"
+      uid=3_4 button "Save" disableable disabled
+      uid=3_5 button "Validate"
+      uid=3_6 status atomic live="polite" relevant="additions text"
+      uid=3_7 "Name"
+      uid=3_8 textbox "Name"
+      uid=3_9 "Value"
+      uid=3_10 textbox "Value"
+    uid=3_11 search "Search keys"
+      uid=3_12 searchbox "Search keys"
+      uid=3_13 status atomic live="polite" relevant="additions text"
+        uid=3_14 "1 total"
+    uid=3_15 "NAV_PREVIEW_FIXTURE"
+    uid=3_16 "pr…ly"
+    uid=3_17 "20"
+    uid=3_18 " chars"
+    uid=3_19 button "Delete"
+  uid=2_82 generic live="polite" relevant="additions text"
+
+evaluate_script {"pageId": 1, "function": "async () => {\n      await document.fonts.ready;\n      const nav = document.querySelector('nav[aria-label=\"Main\"]');\n      const link = nav.querySelector('a[aria-current=\"page\"]');\n      const strip = nav.getBoundingClientRect();\n      const bounds = link.getBoundingClientRect();\n      return { width: innerWidth, height: innerHeight, active: link.textContent,\n        scrollLeft: nav.scrollLeft, strip: [strip.left, strip.right],\n        link: [bounds.left, bounds.right], focus: document.activeElement.id };\n    }"}
+Script ran on page and returned:
+```json
+{"width":390,"height":844,"active":"Keys","scrollLeft":843,"strip":[0,390],"link":[328.546875,389.4375],"focus":"main"}
+```
+take_screenshot {"pageId": 1, "filePath": "/Users/lap15223/.arise/worktrees/arise/arise_show-active-mobile-nav-d836482d/.arise-evidence/after-390x844-keys-palette.png"}
+Took a screenshot of the current page's viewport.
+Saved screenshot to /Users/lap15223/.arise/worktrees/arise/arise_show-active-mobile-nav-d836482d/.arise-evidence/after-390x844-keys-palette.png.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+Emulating prefers-reduced-motion: reduce
+emulate {"pageId": 1, "viewport": "1440x900x1"}
+Emulation configured successfully
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1440,"height":900}
+navigate_page {"pageId": 1, "type": "url", "url": "http://127.0.0.1:7950/#/keys"}
+Successfully navigated to http://127.0.0.1:7950/#/keys.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1440,"height":900}
+## Pages
+1: Keys · Arise (http://127.0.0.1:7950/#/keys) [selected]
+navigate_page {"pageId": 1, "type": "reload"}
+Successfully reloaded the page.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1440,"height":900}
+## Pages
+1: Keys · Arise (http://127.0.0.1:7950/#/keys) [selected]
+wait_for {"pageId": 1, "text": ["NAV_PREVIEW_FIXTURE"], "visible": true, "timeout": 8000}
+Element matching one of ["NAV_PREVIEW_FIXTURE"] found.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1440,"height":900}
+## Latest page snapshot
+uid=4_0 RootWebArea "Keys · Arise" url="http://127.0.0.1:7950/#/keys"
+  uid=4_1 button "Skip to content"
+  uid=4_2 complementary
+    uid=4_3 link "ARISE" url="http://127.0.0.1:7950/#/quests"
+    uid=4_5 button "Collapse sidebar" expandable expanded
+    uid=4_6 navigation "Main"
+      uid=4_7 "WORK"
+      uid=4_8 link "Quests" url="http://127.0.0.1:7950/#/quests"
+      uid=4_10 link "Pipelines" url="http://127.0.0.1:7950/#/pipelines"
+      uid=4_12 link "Triggers" url="http://127.0.0.1:7950/#/triggers"
+      uid=4_14 link "Cron" url="http://127.0.0.1:7950/#/cron"
+      uid=4_16 link "Webhooks" url="http://127.0.0.1:7950/#/webhooks"
+      uid=4_18 link "Channels" url="http://127.0.0.1:7950/#/channels"
+      uid=4_20 link "Routes" url="http://127.0.0.1:7950/#/routes"
+      uid=4_22 "BUILD"
+      uid=4_23 link "Agents" url="http://127.0.0.1:7950/#/agents"
+      uid=4_25 link "Skills" url="http://127.0.0.1:7950/#/skills"
+      uid=4_27 link "MCP" url="http://127.0.0.1:7950/#/mcps"
+      uid=4_29 link "Guardrails" url="http://127.0.0.1:7950/#/guardrails"
+      uid=4_31 link "Extensions" url="http://127.0.0.1:7950/#/extensions"
+      uid=4_33 "OBSERVE"
+      uid=4_34 link "Analytics" url="http://127.0.0.1:7950/#/analytics"
+      uid=4_36 link "Logs" url="http://127.0.0.1:7950/#/logs"
+      uid=4_38 "SYSTEM"
+      uid=4_39 link "Config" url="http://127.0.0.1:7950/#/config"
+      uid=4_41 link "Keys" url="http://127.0.0.1:7950/#/keys"
+      uid=4_43 link "Preferences" url="http://127.0.0.1:7950/#/settings"
+  uid=4_45 banner
+    uid=4_46 combobox "Project" expandable haspopup="listbox" value="All projects"
+    uid=4_47 "user (~/.arise)"
+    uid=4_48 button "Arise daemon version: v1.5.12" description="Running Arise daemon version" expandable haspopup="dialog"
+    uid=4_49 button "Health checks" description="System Online · Checks needing attention: 1" expandable haspopup="dialog"
+    uid=4_50 button "Open command palette"
+    uid=4_51 button "Models"
+    uid=4_52 button "Show usage" expandable
+    uid=4_53 button "Stop all"
+    uid=4_54 button "Restart"
+  uid=4_55 main
+    uid=4_56 heading "KEYS" level="1"
+    uid=4_57 "Stored in ~/.arise/.env. Values are write-only."
+    uid=4_58 form "Key editor"
+      uid=4_59 heading "Add or update key" level="2"
+      uid=4_60 button "Save" disableable disabled
+      uid=4_61 button "Validate"
+      uid=4_62 status atomic live="polite" relevant="additions text"
+      uid=4_63 "Name"
+      uid=4_64 textbox "Name"
+      uid=4_65 "Value"
+      uid=4_66 textbox "Value"
+    uid=4_67 search "Search keys"
+      uid=4_68 searchbox "Search keys"
+      uid=4_69 status atomic live="polite" relevant="additions text"
+        uid=4_70 "1 total"
+    uid=4_71 "NAV_PREVIEW_FIXTURE"
+    uid=4_72 "pr…ly"
+    uid=4_73 "20"
+    uid=4_74 " chars"
+    uid=4_75 button "Delete"
+  uid=4_76 generic live="polite" relevant="additions text"
+
+evaluate_script {"pageId": 1, "function": "async () => {\n      await document.fonts.ready;\n      const nav = document.querySelector('nav[aria-label=\"Main\"]');\n      const link = nav.querySelector('a[aria-current=\"page\"]');\n      const strip = nav.getBoundingClientRect();\n      const bounds = link.getBoundingClientRect();\n      return { width: innerWidth, height: innerHeight, active: link.textContent,\n        scrollLeft: nav.scrollLeft, strip: [strip.left, strip.right],\n        link: [bounds.left, bounds.right], focus: document.activeElement.id };\n    }"}
+Script ran on page and returned:
+```json
+{"width":1440,"height":900,"active":"Keys","scrollLeft":0,"strip":[0,187.5625],"link":[8.21875,179.34375],"focus":""}
+```
+take_screenshot {"pageId": 1, "filePath": "/Users/lap15223/.arise/worktrees/arise/arise_show-active-mobile-nav-d836482d/.arise-evidence/after-1440x900-keys-desktop.png"}
+Took a screenshot of the current page's viewport.
+Saved screenshot to /Users/lap15223/.arise/worktrees/arise/arise_show-active-mobile-nav-d836482d/.arise-evidence/after-1440x900-keys-desktop.png.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1440,"height":900}
+Exit: 0
+stopped
