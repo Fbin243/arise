@@ -119,6 +119,9 @@ describe("api", () => {
     expect(waiting.lane).toBe("needs_you");
     expect(waiting.facts).toMatchObject({ "note.mode": "x", route: { by: "static", rule: "0" }, "route.with": {} });
     expect(waiting.steps.map((s) => s.status)).toEqual(["success", "wait", "pending"]);
+    const pending = await app.request("/api/quests");
+    expect(pending.status).toBe(200);
+    expect(await pending.json()).toMatchObject([{ id, approvalRequest: "ship?" }]);
     const bad = await app.request(`/api/quests/${id}/decide`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -151,6 +154,7 @@ describe("api", () => {
 
     const list = (await (await app.request("/api/quests")).json()) as unknown[];
     expect(list).toHaveLength(1);
+    expect(list).toMatchObject([{ id, approvalRequest: null }]);
     expect(engine.queries.view(engine.store.quests.must(id)).lane).toBe("done");
   });
 

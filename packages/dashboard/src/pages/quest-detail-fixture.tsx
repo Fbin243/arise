@@ -8,7 +8,7 @@ import { Detail } from "./QuestDetail";
 export const quest: QuestDetail = {
   id: "q", repoId: "repo", title: "Quest", branch: null, slug: "quest",
   stage: "implement", activity: "blocked", status: "needs_input", lane: "needs_you",
-  needsHumanReason: "Needs guidance", worktree: null, pause: null, progress: [], labels: {}, facts: {},
+  needsHumanReason: "Needs guidance", approvalRequest: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
   plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
   sessions: ["session"], sessionId: "session", prompt: "Task", pipeline: "pipeline", route: null,
   events: [], costs: [], steps: [],

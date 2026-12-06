@@ -30,7 +30,7 @@ const source = "\n# Rollout\n\nConfirm **backups**.\n\n- Test restore\n\n```sh\n
 const quest: QuestDetail = {
   id: "q", repoId: "repo", title: "Quest", branch: null, slug: "quest",
   stage: "plan", activity: "blocked", status: "needs_input", lane: "needs_you",
-  needsHumanReason: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
+  needsHumanReason: null, approvalRequest: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
   plan: { state: "approval", text: source, pendingQuestions: null, questions: [], questionRounds: 0, revisionRounds: 1 },
   fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
   sessions: [], sessionId: null, prompt: "Task", pipeline: "pipeline", route: null, events: [], costs: [], steps: [],

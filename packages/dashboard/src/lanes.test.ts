@@ -13,6 +13,7 @@ const q = (over: Partial<Quest>): Quest => ({
   status: "idle",
   lane: "working",
   needsHumanReason: null,
+  approvalRequest: null,
   worktree: null,
   pause: null,
   progress: [],

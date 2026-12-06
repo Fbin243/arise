@@ -82,6 +82,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
         <span className={`min-w-0 max-w-full wrap-anywhere ${pill(q.status)}`}>{statusLabel(q.status)}</span>
         {pr && <span className={`min-w-0 max-w-full wrap-anywhere ${chip}`}>PR #{pr.number}</span>}
       </div>
+      {q.approvalRequest && <div className="mt-1.5 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">{q.approvalRequest}</div>}
       {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
     </button>
   );

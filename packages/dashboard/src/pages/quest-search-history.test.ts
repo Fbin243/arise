@@ -18,7 +18,7 @@ afterEach(() => {
 function quest(id: string, title: string): Quest {
   return {
     id, title, repoId: "repo", branch: null, slug: id, stage: "done", activity: "inactive",
-    status: "done", lane: "done", needsHumanReason: null, worktree: null, pause: null,
+    status: "done", lane: "done", needsHumanReason: null, approvalRequest: null, worktree: null, pause: null,
     progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0,
     startedAt: null, updatedAt: 0,
   };

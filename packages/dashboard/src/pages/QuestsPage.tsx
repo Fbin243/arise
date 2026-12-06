@@ -84,7 +84,7 @@ function QuestsHome() {
 }
 
 const openQuest = (id: string) => navigate("quests", id);
-const questText = (quest: Quest) => [quest.id.slice(0, 8), quest.title, quest.branch, quest.status, quest.stage, quest.needsHumanReason, `$${quest.costUsd.toFixed(2)}`].join("\n");
+const questText = (quest: Quest) => [quest.id.slice(0, 8), quest.title, quest.branch, quest.status, quest.stage, quest.needsHumanReason, quest.approvalRequest, `$${quest.costUsd.toFixed(2)}`].join("\n");
 
 function readQuestSearch(): string {
   return asString(asRecord(window.history.state)["questSearch"]);
@@ -119,7 +119,7 @@ function QuestList({ view, onView }: ViewProps) {
   const all = quests.data ?? [];
   const scoped = useMemo(() => scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo), [all, scope.repo]);
   const list = useMemo(() => scoped.filter(
-    (q) => (lane === "all" || q.lane === lane) && matchesQuery(query, q.title, q.id, q.branch, q.status, q.stage, q.needsHumanReason),
+    (q) => (lane === "all" || q.lane === lane) && matchesQuery(query, q.title, q.id, q.branch, q.status, q.stage, q.needsHumanReason, q.approvalRequest),
   ), [scoped, lane, query]);
   const find = usePagingFind(list, questText, 1);
   const reveal = find.page === null ? null : list[find.page - 1]?.id ?? null;

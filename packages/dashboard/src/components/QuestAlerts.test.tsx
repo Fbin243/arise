@@ -33,7 +33,7 @@ afterAll(async () => {
 
 const quest = (over: Partial<Quest>): Quest => ({
   id: "q1", repoId: "r", title: "Fix login", branch: null, slug: null, stage: "build", activity: "idle",
-  status: "needs_input", lane: "needs_you", needsHumanReason: "approve the plan", worktree: null, pause: null,
+  status: "needs_input", lane: "needs_you", needsHumanReason: "approve the plan", approvalRequest: null, worktree: null, pause: null,
   progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: 0, updatedAt: Date.now(),
   ...over,
 });

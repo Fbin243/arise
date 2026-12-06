@@ -126,7 +126,7 @@ test("populated narrow lanes wrap metadata and bound badges without imposing a c
   const quest: Quest = {
     id: "long-quest-identifier", repoId: "r", title: "A long task title that should wrap in its own lane",
     branch: "feature/a-long-branch", slug: "test", stage: "planning", activity: "active", status: "running",
-    lane: "working", needsHumanReason: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
+    lane: "working", needsHumanReason: null, approvalRequest: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
     plan: null, fixLoops: 0, costUsd: 123.45, createdAt: 0, startedAt: null, updatedAt: 0,
   };
   const html = renderToStaticMarkup(<Board quests={[quest]} open={null} onOpen={() => undefined} />);

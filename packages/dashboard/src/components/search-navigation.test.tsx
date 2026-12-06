@@ -222,7 +222,7 @@ test("hjkl enters a cold kanban from the sidebar and always frames the focused c
   const quest: Quest = {
     id: "quest-a", repoId: "r", title: "First task", branch: null, slug: "test",
     stage: "planning", activity: "active", status: "running", lane: "working",
-    needsHumanReason: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
+    needsHumanReason: null, approvalRequest: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
     plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
   };
   const loaded = Promise.withResolvers<Quest[]>();
