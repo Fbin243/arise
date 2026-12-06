@@ -1,0 +1,453 @@
+Worktree revision: 9d81c32e7c0a4506bc6b80e00326237c9233c858
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest --help
+Exit: 0
+stdout:
+Start a quest (arise quest v1.5.1)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest --help
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mStart a quest (arise quest v1.5.1)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest [OPTIONS] <PROMPT>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPROMPT\u001b[39m    request text or named read; use -- before a literal subcommand-name prompt \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n            \u001b[36m--input=<input>\u001b[39m    Full request JSON file or - for stdin (quest submit)                          \n            \u001b[36m--facts=<facts>\u001b[39m    Facts JSON file or - for stdin                                                \n              \u001b[36m--mode=<mode>\u001b[39m    interactive or autonomous                                                     \n                \u001b[36m--key=<key>\u001b[39m    Idempotency key                                                               \n          \u001b[36m-r, --repo=<repo>\u001b[39m    repo name or path (default: the current git repository, else pipeline-defined)\n  \u001b[36m-p, --pipeline=<pipeline>\u001b[39m    run this pipeline and skip routing (default: the first matching route)        \n                    \u001b[36m--grill\u001b[39m    always ask planning questions first                                           \n                   \u001b[36m--direct\u001b[39m    skip planning questions and plan approval                                     \n        \u001b[36m-l, --label=<label>\u001b[39m    labels as key=value[,key=value] for filtering and limits                      \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest --help --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mStart a quest (arise quest v1.5.1)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest [OPTIONS] <PROMPT>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPROMPT\u001b[39m    request text or named read; use -- before a literal subcommand-name prompt \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n            \u001b[36m--input=<input>\u001b[39m    Full request JSON file or - for stdin (quest submit)                          \n            \u001b[36m--facts=<facts>\u001b[39m    Facts JSON file or - for stdin                                                \n              \u001b[36m--mode=<mode>\u001b[39m    interactive or autonomous                                                     \n                \u001b[36m--key=<key>\u001b[39m    Idempotency key                                                               \n          \u001b[36m-r, --repo=<repo>\u001b[39m    repo name or path (default: the current git repository, else pipeline-defined)\n  \u001b[36m-p, --pipeline=<pipeline>\u001b[39m    run this pipeline and skip routing (default: the first matching route)        \n                    \u001b[36m--grill\u001b[39m    always ask planning questions first                                           \n                   \u001b[36m--direct\u001b[39m    skip planning questions and plan approval                                     \n        \u001b[36m-l, --label=<label>\u001b[39m    labels as key=value[,key=value] for filtering and limits                      \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest -h
+Exit: 0
+stdout:
+Start a quest (arise quest v1.5.1)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest -h
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mStart a quest (arise quest v1.5.1)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest [OPTIONS] <PROMPT>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPROMPT\u001b[39m    request text or named read; use -- before a literal subcommand-name prompt \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n            \u001b[36m--input=<input>\u001b[39m    Full request JSON file or - for stdin (quest submit)                          \n            \u001b[36m--facts=<facts>\u001b[39m    Facts JSON file or - for stdin                                                \n              \u001b[36m--mode=<mode>\u001b[39m    interactive or autonomous                                                     \n                \u001b[36m--key=<key>\u001b[39m    Idempotency key                                                               \n          \u001b[36m-r, --repo=<repo>\u001b[39m    repo name or path (default: the current git repository, else pipeline-defined)\n  \u001b[36m-p, --pipeline=<pipeline>\u001b[39m    run this pipeline and skip routing (default: the first matching route)        \n                    \u001b[36m--grill\u001b[39m    always ask planning questions first                                           \n                   \u001b[36m--direct\u001b[39m    skip planning questions and plan approval                                     \n        \u001b[36m-l, --label=<label>\u001b[39m    labels as key=value[,key=value] for filtering and limits                      \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest -h --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mStart a quest (arise quest v1.5.1)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest [OPTIONS] <PROMPT>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPROMPT\u001b[39m    request text or named read; use -- before a literal subcommand-name prompt \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n            \u001b[36m--input=<input>\u001b[39m    Full request JSON file or - for stdin (quest submit)                          \n            \u001b[36m--facts=<facts>\u001b[39m    Facts JSON file or - for stdin                                                \n              \u001b[36m--mode=<mode>\u001b[39m    interactive or autonomous                                                     \n                \u001b[36m--key=<key>\u001b[39m    Idempotency key                                                               \n          \u001b[36m-r, --repo=<repo>\u001b[39m    repo name or path (default: the current git repository, else pipeline-defined)\n  \u001b[36m-p, --pipeline=<pipeline>\u001b[39m    run this pipeline and skip routing (default: the first matching route)        \n                    \u001b[36m--grill\u001b[39m    always ask planning questions first                                           \n                   \u001b[36m--direct\u001b[39m    skip planning questions and plan approval                                     \n        \u001b[36m-l, --label=<label>\u001b[39m    labels as key=value[,key=value] for filtering and limits                      \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page --help
+Exit: 0
+stdout:
+Read a bounded candidate window; continue next even when items is empty (arise quest page)
+
+USAGE arise quest page [OPTIONS] 
+
+OPTIONS
+
+  --limit=<limit>    Candidate count 1..200 plus one lookahead (Default: 100)  
+          --q=<q>    Literal case-insensitive id/title substring in this candidate window
+  --after=<after>    Full immutable ID cursor; refresh to discover inserts behind it     
+    --repo=<repo>    Exact stored repository ID filter                                   
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest page --help
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead a bounded candidate window; continue next even when items is empty (arise quest page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest page [OPTIONS] \u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Candidate count 1..200 plus one lookahead \u001b[90m(Default: 100)\u001b[39m  \n          \u001b[36m--q=<q>\u001b[39m    Literal case-insensitive id/title substring in this candidate window\n  \u001b[36m--after=<after>\u001b[39m    Full immutable ID cursor; refresh to discover inserts behind it     \n    \u001b[36m--repo=<repo>\u001b[39m    Exact stored repository ID filter                                   \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page --help --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead a bounded candidate window; continue next even when items is empty (arise quest page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest page [OPTIONS] \u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Candidate count 1..200 plus one lookahead \u001b[90m(Default: 100)\u001b[39m  \n          \u001b[36m--q=<q>\u001b[39m    Literal case-insensitive id/title substring in this candidate window\n  \u001b[36m--after=<after>\u001b[39m    Full immutable ID cursor; refresh to discover inserts behind it     \n    \u001b[36m--repo=<repo>\u001b[39m    Exact stored repository ID filter                                   \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page -h
+Exit: 0
+stdout:
+Read a bounded candidate window; continue next even when items is empty (arise quest page)
+
+USAGE arise quest page [OPTIONS] 
+
+OPTIONS
+
+  --limit=<limit>    Candidate count 1..200 plus one lookahead (Default: 100)  
+          --q=<q>    Literal case-insensitive id/title substring in this candidate window
+  --after=<after>    Full immutable ID cursor; refresh to discover inserts behind it     
+    --repo=<repo>    Exact stored repository ID filter                                   
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest page -h
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead a bounded candidate window; continue next even when items is empty (arise quest page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest page [OPTIONS] \u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Candidate count 1..200 plus one lookahead \u001b[90m(Default: 100)\u001b[39m  \n          \u001b[36m--q=<q>\u001b[39m    Literal case-insensitive id/title substring in this candidate window\n  \u001b[36m--after=<after>\u001b[39m    Full immutable ID cursor; refresh to discover inserts behind it     \n    \u001b[36m--repo=<repo>\u001b[39m    Exact stored repository ID filter                                   \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page -h --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead a bounded candidate window; continue next even when items is empty (arise quest page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest page [OPTIONS] \u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Candidate count 1..200 plus one lookahead \u001b[90m(Default: 100)\u001b[39m  \n          \u001b[36m--q=<q>\u001b[39m    Literal case-insensitive id/title substring in this candidate window\n  \u001b[36m--after=<after>\u001b[39m    Full immutable ID cursor; refresh to discover inserts behind it     \n    \u001b[36m--repo=<repo>\u001b[39m    Exact stored repository ID filter                                   \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve --help
+Exit: 0
+stdout:
+Resolve an exact ID or unique literal prefix using bounded indexed lookup (arise quest resolve)
+
+USAGE arise quest resolve [OPTIONS] <PREFIX>
+
+ARGUMENTS
+
+  PREFIX    Exact ID or case-sensitive prefix (Required)
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest resolve --help
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mResolve an exact ID or unique literal prefix using bounded indexed lookup (arise quest resolve)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest resolve [OPTIONS] <PREFIX>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPREFIX\u001b[39m    Exact ID or case-sensitive prefix \u001b[90m(Required)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve --help --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mResolve an exact ID or unique literal prefix using bounded indexed lookup (arise quest resolve)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest resolve [OPTIONS] <PREFIX>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPREFIX\u001b[39m    Exact ID or case-sensitive prefix \u001b[90m(Required)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve -h
+Exit: 0
+stdout:
+Resolve an exact ID or unique literal prefix using bounded indexed lookup (arise quest resolve)
+
+USAGE arise quest resolve [OPTIONS] <PREFIX>
+
+ARGUMENTS
+
+  PREFIX    Exact ID or case-sensitive prefix (Required)
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest resolve -h
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mResolve an exact ID or unique literal prefix using bounded indexed lookup (arise quest resolve)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest resolve [OPTIONS] <PREFIX>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPREFIX\u001b[39m    Exact ID or case-sensitive prefix \u001b[90m(Required)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve -h --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mResolve an exact ID or unique literal prefix using bounded indexed lookup (arise quest resolve)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest resolve [OPTIONS] <PREFIX>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mPREFIX\u001b[39m    Exact ID or case-sensitive prefix \u001b[90m(Required)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity --help
+Exit: 0
+stdout:
+Read bounded quest activity (arise quest activity)
+
+USAGE arise quest activity [OPTIONS] <ID>
+
+ARGUMENTS
+
+  ID    Exact full quest id (Required)
+
+OPTIONS
+
+  --limit=<limit>    Maximum 1–200 items (Default: 100)
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest activity --help
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead bounded quest activity (arise quest activity)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest activity [OPTIONS] <ID>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest id \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Maximum 1–200 items \u001b[90m(Default: 100)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity --help --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead bounded quest activity (arise quest activity)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest activity [OPTIONS] <ID>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest id \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Maximum 1–200 items \u001b[90m(Default: 100)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity -h
+Exit: 0
+stdout:
+Read bounded quest activity (arise quest activity)
+
+USAGE arise quest activity [OPTIONS] <ID>
+
+ARGUMENTS
+
+  ID    Exact full quest id (Required)
+
+OPTIONS
+
+  --limit=<limit>    Maximum 1–200 items (Default: 100)
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest activity -h
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead bounded quest activity (arise quest activity)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest activity [OPTIONS] <ID>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest id \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Maximum 1–200 items \u001b[90m(Default: 100)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity -h --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead bounded quest activity (arise quest activity)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest activity [OPTIONS] <ID>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest id \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--limit=<limit>\u001b[39m    Maximum 1–200 items \u001b[90m(Default: 100)\u001b[39m\n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page --help
+Exit: 0
+stdout:
+Read one authorized session page; upstream storage bounds remain unverified (arise quest transcript-page)
+
+USAGE arise quest transcript-page [OPTIONS] <ID> --session=<session>
+
+ARGUMENTS
+
+  ID    Exact full quest ID (Required)
+
+OPTIONS
+
+      --session=<session>    Exact session ID; no full session discovery (Required)      
+          --limit=<limit>    Message limit 1..50 (Default: 20)                           
+  --max-bytes=<max_bytes>    Upstream response byte ceiling 1024..262144 (Default: 65536)
+    --deadline=<deadline>    Deadline milliseconds 100..5000 (Default: 3000)             
+        --cursor=<cursor>    Opaque upstream page cursor                                           
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest transcript-page --help
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead one authorized session page; upstream storage bounds remain unverified (arise quest transcript-page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest transcript-page [OPTIONS] <ID> --session=<session>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest ID \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n      \u001b[36m--session=<session>\u001b[39m    Exact session ID; no full session discovery \u001b[90m(Required)\u001b[39m      \n          \u001b[36m--limit=<limit>\u001b[39m    Message limit 1..50 \u001b[90m(Default: 20)\u001b[39m                           \n  \u001b[36m--max-bytes=<max_bytes>\u001b[39m    Upstream response byte ceiling 1024..262144 \u001b[90m(Default: 65536)\u001b[39m\n    \u001b[36m--deadline=<deadline>\u001b[39m    Deadline milliseconds 100..5000 \u001b[90m(Default: 3000)\u001b[39m             \n        \u001b[36m--cursor=<cursor>\u001b[39m    Opaque upstream page cursor                                           \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page --help --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead one authorized session page; upstream storage bounds remain unverified (arise quest transcript-page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest transcript-page [OPTIONS] <ID> --session=<session>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest ID \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n      \u001b[36m--session=<session>\u001b[39m    Exact session ID; no full session discovery \u001b[90m(Required)\u001b[39m      \n          \u001b[36m--limit=<limit>\u001b[39m    Message limit 1..50 \u001b[90m(Default: 20)\u001b[39m                           \n  \u001b[36m--max-bytes=<max_bytes>\u001b[39m    Upstream response byte ceiling 1024..262144 \u001b[90m(Default: 65536)\u001b[39m\n    \u001b[36m--deadline=<deadline>\u001b[39m    Deadline milliseconds 100..5000 \u001b[90m(Default: 3000)\u001b[39m             \n        \u001b[36m--cursor=<cursor>\u001b[39m    Opaque upstream page cursor                                           \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page -h
+Exit: 0
+stdout:
+Read one authorized session page; upstream storage bounds remain unverified (arise quest transcript-page)
+
+USAGE arise quest transcript-page [OPTIONS] <ID> --session=<session>
+
+ARGUMENTS
+
+  ID    Exact full quest ID (Required)
+
+OPTIONS
+
+      --session=<session>    Exact session ID; no full session discovery (Required)      
+          --limit=<limit>    Message limit 1..50 (Default: 20)                           
+  --max-bytes=<max_bytes>    Upstream response byte ceiling 1024..262144 (Default: 65536)
+    --deadline=<deadline>    Deadline milliseconds 100..5000 (Default: 3000)             
+        --cursor=<cursor>    Opaque upstream page cursor                                           
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest transcript-page -h
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead one authorized session page; upstream storage bounds remain unverified (arise quest transcript-page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest transcript-page [OPTIONS] <ID> --session=<session>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest ID \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n      \u001b[36m--session=<session>\u001b[39m    Exact session ID; no full session discovery \u001b[90m(Required)\u001b[39m      \n          \u001b[36m--limit=<limit>\u001b[39m    Message limit 1..50 \u001b[90m(Default: 20)\u001b[39m                           \n  \u001b[36m--max-bytes=<max_bytes>\u001b[39m    Upstream response byte ceiling 1024..262144 \u001b[90m(Default: 65536)\u001b[39m\n    \u001b[36m--deadline=<deadline>\u001b[39m    Deadline milliseconds 100..5000 \u001b[90m(Default: 3000)\u001b[39m             \n        \u001b[36m--cursor=<cursor>\u001b[39m    Opaque upstream page cursor                                           \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page -h --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mRead one authorized session page; upstream storage bounds remain unverified (arise quest transcript-page)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest transcript-page [OPTIONS] <ID> --session=<session>\u001b[39m\n\n\u001b[4m\u001b[1mARGUMENTS\u001b[22m\u001b[24m\n\n  \u001b[36mID\u001b[39m    Exact full quest ID \u001b[90m(Required)\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n      \u001b[36m--session=<session>\u001b[39m    Exact session ID; no full session discovery \u001b[90m(Required)\u001b[39m      \n          \u001b[36m--limit=<limit>\u001b[39m    Message limit 1..50 \u001b[90m(Default: 20)\u001b[39m                           \n  \u001b[36m--max-bytes=<max_bytes>\u001b[39m    Upstream response byte ceiling 1024..262144 \u001b[90m(Default: 65536)\u001b[39m\n    \u001b[36m--deadline=<deadline>\u001b[39m    Deadline milliseconds 100..5000 \u001b[90m(Default: 3000)\u001b[39m             \n        \u001b[36m--cursor=<cursor>\u001b[39m    Opaque upstream page cursor                                           \n\n"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help
+Exit: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit --help
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mSubmit the full request contract (arise quest submit)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest submit [OPTIONS] --input=<input>\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--input=<input>\u001b[39m    JSON file or - for stdin \u001b[90m(Required)\u001b[39m\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mSubmit the full request contract (arise quest submit)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest submit [OPTIONS] --input=<input>\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--input=<input>\u001b[39m    JSON file or - for stdin \u001b[90m(Required)\u001b[39m\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h
+Exit: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit -h
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mSubmit the full request contract (arise quest submit)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest submit [OPTIONS] --input=<input>\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--input=<input>\u001b[39m    JSON file or - for stdin \u001b[90m(Required)\u001b[39m\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h --json
+Exit: 0
+stdout:
+{"data":{"help":"\u001b[90mSubmit the full request contract (arise quest submit)\u001b[39m\n\n\u001b[4m\u001b[1mUSAGE\u001b[22m\u001b[24m \u001b[36marise quest submit [OPTIONS] --input=<input>\u001b[39m\n\n\u001b[4m\u001b[1mOPTIONS\u001b[22m\u001b[24m\n\n  \u001b[36m--input=<input>\u001b[39m    JSON file or - for stdin \u001b[90m(Required)\u001b[39m\n\nEXAMPLES\n\n  These examples require a running local daemon with a route that accepts CLI requests.\n\n  printf '%s\\n' '{\"text\":\"Verify local setup\",\"source\":\"cli\"}' | arise quest submit --input - --json\n\n  Save the same JSON to request.json, then run:\n  arise quest submit --input request.json --json"}}
+
+stderr:
+(empty)

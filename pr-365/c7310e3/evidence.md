@@ -1,0 +1,4 @@
+- `bun test ./packages/cli/src/json-cli.test.ts ./packages/cli/src/main.test.ts` — 60 passed ([CLI tests](cli-tests.txt)).
+- `bun run check:fast` — passed, 267 tests; `bun run forbidden-paths` — passed ([fast checks](check-fast.txt), [tracked paths](forbidden-paths.txt)).
+- `bun test ./packages/cli/src/json-cli.test.ts -t 'help for command.*quest.*(page|resolve|activity)'` on `427c89d8` — 4 expected failures showing parent usage ([pre-fix regression](before-regression.txt)).
+- Preview `cli … --help` / `-h` — 36 invocations per revision ([before](before-quest-help.txt), [after](after-quest-help.txt)). CLI stdout screenshots: pre-fix [desktop](before-1440x900-quest-help.png) / [mobile](before-390x844-quest-help.png), current [desktop](after-1440x900-quest-help.png) / [mobile](after-390x844-quest-help.png). `origin/main` already contains the fix, so the before captures use its pre-fix ancestor.

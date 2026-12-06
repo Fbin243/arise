@@ -1,0 +1,495 @@
+Worktree revision: 427c89d8c88ad31df56463372faefbd5397bae5b
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest --help
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest --help
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest --help --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest -h
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest -h
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest -h --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page --help
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest page --help
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page --help --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page -h
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest page -h
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest page -h --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve --help
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest resolve --help
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve --help --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve -h
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest resolve -h
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest resolve -h --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity --help
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest activity --help
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity --help --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity -h
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest activity -h
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest activity -h --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page --help
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest transcript-page --help
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page --help --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page -h
+Exit: 0
+stdout:
+Start a quest (arise quest v1.4.40)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)                          
+            --facts=<facts>    Facts JSON file or - for stdin                                                
+              --mode=<mode>    interactive or autonomous                                                     
+                --key=<key>    Idempotency key                                                               
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)        
+                    --grill    always ask planning questions first                                           
+                   --direct    skip planning questions and plan approval                                     
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits                      
+
+
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest transcript-page -h
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest transcript-page -h --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help
+Exit: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit --help
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h
+Exit: 0
+stdout:
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json quest submit -h
+Exit: 0
+stdout:
+
+stderr:
+(empty)
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h --json
+Exit: 0
+stdout:
+
+stderr:
+(empty)
