@@ -4,6 +4,65 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.5.20] - 2026-12-06
+
+### Summary
+
+The dashboard makes it easier to start quests from Sessions, preserves null values when saving facts, and asks before uninstalling packs. Finished quests no longer offer Stop, and the daemon asks for confirmation before switching worktrees during a running step.
+
+### Highlights
+
+- **Fixed:** New quest in the command palette and the quest shortcut now switch from Sessions to Board and focus the prompt, ready for typing.
+- **Fixed:** Done quests no longer offer Stop, and Stop requests on other quests show progress and errors. Repeated approval of a completed quest returns HTTP 409 instead of 500.
+- **Fixed:** Saving dashboard facts preserves explicit null values. To delete a fact in the editor, remove its key from the JSON.
+- **Fixed:** The dashboard names the pack and version and asks for confirmation before uninstalling it, with a warning that unused dependencies installed automatically may also be removed.
+- **Fixed:** Switching worktrees during a running quest step requires confirmation even when the checkout is clean and no agent session is active.
+- **Fixed:** On macOS, the daemon identifies local APFS by name so its startup and recovery locks do not depend on a numeric filesystem identifier.
+- **Maintenance:** Regression tests protect command-specific CLI help for quest paging, ID resolution, activity, and transcript paging.
+- **Maintenance:** Temporary GitHub Actions release artifacts expire after one day and are cleaned up after successful publication to reduce storage use; desktop CI skips the Rust cache download.
+
+### Upgrade notes
+
+- API clients should handle HTTP 409 for decisions on completed quests and omit a fact key to delete it in a replacement; explicit null is now stored in replacements and still deletes a key in a merge.
+- Worktree-switch callers must confirm switches during a running step; broader upgrade compatibility is not established.
+- If GitHub Actions artifact storage is still over quota, a repository owner must free space or raise the allowance before retrying the release workflow.
+
+### References
+
+[Full changes](https://github.com/Fbin243/arise/compare/v1.5.12...f4e42aa8eb7fa403332d99afde5d263f35757ac1)
+
+#### Commits
+
+- [1673c5f](https://github.com/Fbin243/arise/commit/1673c5f73c5b581f8b08ce0069b4b93feae17252) fix(server): reject decisions on completed quests (#371)
+- [98667f8](https://github.com/Fbin243/arise/commit/98667f8b5239bdaf13725615ab2d9ca6d1e9fa1d) fix(ci): repair main (11e2e05) (#375)
+- [155be6a](https://github.com/Fbin243/arise/commit/155be6a5a7931883e51c239bb527c89c8692a747) test(cli): cover named quest read help (#248) (#365)
+- [5cfb0d2](https://github.com/Fbin243/arise/commit/5cfb0d24c95c576f0d63839d8c4dd7d5f0024b5e) #249 \[Dashboard\] Completed quests still offer Stop with no effect (#369)
+- [75699cc](https://github.com/Fbin243/arise/commit/75699cc5c0b48818f7c04482611b98232e46163f) #347 \[Dashboard\] Saving facts deletes untouched null values (#363)
+- [8ac2a57](https://github.com/Fbin243/arise/commit/8ac2a574c908bbf3d430b67aea55f0c82056d7d6) #340 \[Dashboard\] Remove uninstalls a pack without confirmation (#359)
+- [4e69822](https://github.com/Fbin243/arise/commit/4e698222abb62029074a3253f83afefe807bfe26) #319 \[Daemon\] Worktree switch skips confirmation during scripts (#353)
+- [f4e42aa](https://github.com/Fbin243/arise/commit/f4e42aa8eb7fa403332d99afde5d263f35757ac1) #250 \[Dashboard\] New quest does nothing from the Sessions tab (#376)
+
+#### Issues
+
+- [#248](https://github.com/Fbin243/arise/issues/248) \[CLI\] Quest read commands show the wrong help
+- [#249](https://github.com/Fbin243/arise/issues/249) \[Dashboard\] Completed quests still offer Stop with no effect
+- [#250](https://github.com/Fbin243/arise/issues/250) \[Dashboard\] New quest does nothing from the Sessions tab
+- [#255](https://github.com/Fbin243/arise/issues/255) \[Daemon\] Repeating a completed approval returns HTTP 500
+- [#319](https://github.com/Fbin243/arise/issues/319) \[Daemon\] Worktree switch skips confirmation during scripts
+- [#340](https://github.com/Fbin243/arise/issues/340) \[Dashboard\] Remove uninstalls a pack without confirmation
+- [#347](https://github.com/Fbin243/arise/issues/347) \[Dashboard\] Saving facts deletes untouched null values
+
+#### Pull requests
+
+- [#353](https://github.com/Fbin243/arise/pull/353) #319 \[Daemon\] Worktree switch skips confirmation during scripts
+- [#359](https://github.com/Fbin243/arise/pull/359) #340 \[Dashboard\] Remove uninstalls a pack without confirmation
+- [#363](https://github.com/Fbin243/arise/pull/363) #347 \[Dashboard\] Saving facts deletes untouched null values
+- [#365](https://github.com/Fbin243/arise/pull/365) #248 \[CLI\] Quest read commands show the wrong help
+- [#369](https://github.com/Fbin243/arise/pull/369) #249 \[Dashboard\] Completed quests still offer Stop with no effect
+- [#371](https://github.com/Fbin243/arise/pull/371) #255 \[Daemon\] Repeating a completed approval returns HTTP 500
+- [#375](https://github.com/Fbin243/arise/pull/375) fix(ci): repair main (11e2e05)
+- [#376](https://github.com/Fbin243/arise/pull/376) #250 \[Dashboard\] New quest does nothing from the Sessions tab
+
 ## [1.5.12] - 2026-12-06
 
 ### Summary
