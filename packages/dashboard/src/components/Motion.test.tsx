@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { act, useState, type ReactNode } from "react";
+import { act, useRef, useState, type ReactNode } from "react";
 import { motionReduced } from "../motion";
 import { Presence, usePresenceState } from "./Presence";
 import { Reveal } from "./Reveal";
@@ -141,29 +141,59 @@ test("refresh fallback stops without animation events and an active refresh can 
 function Dialogs() {
   const [parent, setParent] = useState(true);
   const [child, setChild] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   return <Presence show={parent}>
     <ConfirmDialog title="Parent" confirmLabel="Accept" onConfirm={() => setParent(false)} onCancel={() => setParent(false)}>
       <button type="button" onClick={() => setChild(true)}>Open child</button>
-      <Presence show={child}>{createPortal(<ConfirmDialog title="Child" confirmLabel="Accept" onConfirm={() => setChild(false)} onCancel={() => setChild(false)} />, document.body)}</Presence>
+      <Presence show={child}>{createPortal(
+        <ConfirmDialog title="Child" confirmLabel="Accept" initialFocus={input} onConfirm={() => setChild(false)} onCancel={() => setChild(false)}>
+          <input ref={input} aria-label="Child input" />
+        </ConfirmDialog>, document.body,
+      )}</Presence>
     </ConfirmDialog>
   </Presence>;
 }
 
-test("nested native dialogs dismiss only the top layer, keep it open but inert through exit, and support Cmd+C", async () => {
+test("nested native dialogs dismiss only the top layer and restore focus inside the parent", async () => {
   const view = await mount(<Dialogs />);
-  await act(async () => view.container.querySelector<HTMLButtonElement>("button")?.click());
+  const opener = view.container.querySelector("button");
+  opener?.focus();
+  await act(async () => opener?.click());
   const child = document.querySelector("dialog[aria-label=Child]");
   expect(child?.hasAttribute("open")).toBe(true);
+  expect(document.activeElement).toBe(child?.querySelector("input") ?? null);
   await act(async () => child?.dispatchEvent(new KeyboardEvent("keydown", { key: "c", metaKey: true, bubbles: true })));
   expect(child?.getAttribute("data-state")).toBe("open");
   await act(async () => child?.dispatchEvent(new KeyboardEvent("keydown", { key: "c", ctrlKey: true, bubbles: true, cancelable: true })));
   expect(child?.getAttribute("data-state")).toBe("closed");
-  expect(child?.hasAttribute("open")).toBe(true);
-  expect(child?.hasAttribute("inert")).toBe(true);
-  expect(view.container.querySelector("dialog[aria-label=Parent]")?.getAttribute("data-state")).toBe("open");
-  await wait(180);
-  expect(document.querySelector("dialog[aria-label=Child]") === null).toBe(true);
   expect(child?.hasAttribute("open")).toBe(false);
+  expect(child?.hasAttribute("inert")).toBe(true);
+  expect(view.container.querySelector("dialog[aria-label=Parent]")?.hasAttribute("open")).toBe(true);
+  expect(document.activeElement).toBe(opener);
+  await wait(180);
+  expect(document.querySelector("dialog[aria-label=Child]")).toBeNull();
+  expect(document.activeElement).toBe(opener);
+});
+
+test("native cancellation allows the same dialog to reopen during its retained exit", async () => {
+  const view = await mount(<Dialogs />);
+  const opener = view.container.querySelector("button");
+  opener?.focus();
+  await act(async () => opener?.click());
+  const child = document.querySelector("dialog[aria-label=Child]");
+  const cancel = new Event("cancel", { cancelable: true });
+  await act(async () => child?.dispatchEvent(cancel));
+  expect(cancel.defaultPrevented).toBe(true);
+  expect(child?.hasAttribute("open")).toBe(false);
+  expect(document.querySelector("dialog[aria-label=Child]")).toBe(child);
+  expect(document.activeElement).toBe(opener);
+
+  await act(async () => opener?.click());
+  await wait(180);
+  expect(document.querySelector("dialog[aria-label=Child]")).toBe(child);
+  expect(child?.hasAttribute("open")).toBe(true);
+  expect(document.activeElement).toBe(child?.querySelector("input") ?? null);
+  expect(view.container.querySelector("dialog[aria-label=Parent]")?.getAttribute("data-state")).toBe("open");
 });
 
 test("drawer outside dismissal keeps exit content inert until removal", async () => {

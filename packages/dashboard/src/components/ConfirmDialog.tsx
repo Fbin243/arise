@@ -12,20 +12,38 @@ interface Props {
   danger?: boolean;
   disabled?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
+  opener?: HTMLElement | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, danger = false, disabled = false, initialFocus, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, danger = false, disabled = false, initialFocus, opener, onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const state = usePresenceState();
-  useDismissLayer(state === "open", ref, onCancel);
+  const dismiss = () => {
+    const dialog = ref.current;
+    if (!dialog?.open) return;
+    dialog.close();
+    const target = returnFocus.current;
+    if (target?.isConnected && !target.matches(":disabled")) target.focus({ preventScroll: true });
+    onCancel();
+  };
+  useDismissLayer(state === "open", ref, dismiss);
   useEffect(() => {
     const el = ref.current;
-    if (el && !el.open) el.showModal();
+    if (!el || state !== "open") return;
+    if (!el.open) {
+      const focused = document.activeElement;
+      returnFocus.current = opener ?? (focused instanceof HTMLElement ? focused : null);
+      el.showModal();
+    }
     initialFocus?.current?.focus();
+  }, [state, opener, initialFocus]);
+  useEffect(() => {
+    const el = ref.current;
     return () => el?.close();
-  }, [initialFocus]);
+  }, []);
   const tone = danger ? "border-bad/60 [--frame-color:var(--color-bad)]" : "border-accent/50";
   return (
     <dialog
@@ -34,8 +52,9 @@ export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, dang
       data-state={state}
       inert={state === "closed"}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
-        onCancel();
+        dismiss();
       }}
       className={`frame m-auto w-[min(28.75rem,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] motion-modal overflow-visible border bg-bg-2 p-5 text-fg backdrop:bg-bg/80 ${tone}`}
     >
@@ -50,7 +69,7 @@ export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, dang
         <h2 className="font-display text-xl font-semibold tracking-[0.03em] wrap-anywhere">{title}</h2>
         {children}
         <div className="mt-2 flex flex-wrap justify-end gap-2">
-          <button type="button" className={button} onClick={onCancel}>
+          <button type="button" className={button} onClick={dismiss}>
             <ActionLabel icon="close" label="Cancel" showLabel />
           </button>
           <button type="submit" className={danger ? dangerButton : primaryButton} disabled={disabled}>
