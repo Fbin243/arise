@@ -1,0 +1,7 @@
+ packages/cli/src/cli-options.test.ts   | 197 +++++++++++++++++++++++++++++++++
+ packages/cli/src/json-cli.test.ts      |   2 +-
+ packages/cli/src/main.ts               |  29 ++---
+ packages/cli/src/operations-command.ts |  21 +++-
+ packages/cli/src/option-validation.ts  | 163 +++++++++++++++++++++++++++
+ packages/cli/src/stream-command.ts     |   6 +-
+ 6 files changed, 392 insertions(+), 26 deletions(-)

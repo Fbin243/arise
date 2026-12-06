@@ -1,0 +1,9 @@
+$ bun test packages/cli/src/cli-options.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 23 pass
+ 0 fail
+ 39 expect() calls
+Ran 23 tests across 1 file. [1493.00ms]
+
+Exit code: 0

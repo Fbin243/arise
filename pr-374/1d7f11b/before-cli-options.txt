@@ -1,0 +1,57 @@
+Commands use an isolated temporary home and local HTTP fixture (credentials redacted).
+
+$ bun packages/cli/src/main.ts version --unknown-qa-option --json
+Exit code: 0
+Stdout:
+{"data":{"version":"1.5.12","summary":"arise 1.5.12 (api 1, config 1)"}}
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts version --unknown-qa-option
+Exit code: 0
+Stdout:
+arise 1.5.12 (api 1, config 1)
+Stderr:
+(empty)
+HTTP requests: []
+
+$ bun packages/cli/src/main.ts logs --taill=1 --json
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"first"},{"text":"second"},{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=200"]
+
+$ bun packages/cli/src/main.ts logs --taill=1
+Exit code: 0
+Stdout:
+{"entries":[{"text":"first"},{"text":"second"},{"text":"latest"}]}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=200"]
+
+$ bun packages/cli/src/main.ts logs --tail=1 --json
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=1"]
+
+$ bun packages/cli/src/main.ts logs --json
+Exit code: 0
+Stdout:
+{"data":{"entries":[{"text":"first"},{"text":"second"},{"text":"latest"}]}}
+Stderr:
+(empty)
+HTTP requests: ["GET /api/logs?tail=200"]
+
+$ bun packages/cli/src/main.ts version --json
+Exit code: 0
+Stdout:
+{"data":{"version":"1.5.12","summary":"arise 1.5.12 (api 1, config 1)"}}
+Stderr:
+(empty)
+HTTP requests: []

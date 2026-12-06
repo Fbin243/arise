@@ -1,0 +1,27 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/config-command.test.ts:
+p.yaml:2:1: extra unknown key
+1 problem(s) in 1 file(s)
+initialised /home (3 schemas, 1 created)
+/home/config.yaml
+initialised /home (3 schemas, 1 created)
+/home/config.yaml
+ok (2 files)
+
+packages/cli/src/script-command.test.ts:
+silent: nothing would be delivered
+silent: nothing would be delivered
+
+packages/cli/src/quest-commands.test.ts:
+ok
+ok
+ok
+ok
+ok
+
+ 503 pass
+ 0 fail
+ 1666 expect() calls
+Ran 503 tests across 49 files. [9.62s]
+{"strict":{"hit":0,"total":0},"loose":{"hit":119,"total":136},"uncovered":[{"file":"packages/cli/src/main.ts","line":110},{"file":"packages/cli/src/main.ts","line":484},{"file":"packages/cli/src/option-validation.ts","line":48},{"file":"packages/cli/src/option-validation.ts","line":49},{"file":"packages/cli/src/option-validation.ts","line":50},{"file":"packages/cli/src/option-validation.ts","line":84},{"file":"packages/cli/src/option-validation.ts","line":85},{"file":"packages/cli/src/option-validation.ts","line":89},{"file":"packages/cli/src/option-validation.ts","line":90},{"file":"packages/cli/src/option-validation.ts","line":91},{"file":"packages/cli/src/option-validation.ts","line":92},{"file":"packages/cli/src/option-validation.ts","line":94},{"file":"packages/cli/src/option-validation.ts","line":132},{"file":"packages/cli/src/option-validation.ts","line":133},{"file":"packages/cli/src/option-validation.ts","line":134},{"file":"packages/cli/src/option-validation.ts","line":135},{"file":"packages/cli/src/option-validation.ts","line":137}]}

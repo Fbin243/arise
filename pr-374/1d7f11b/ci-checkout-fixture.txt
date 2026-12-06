@@ -1,0 +1,27 @@
+$ (source) git init -q -b main
+$ (source) git commit --allow-empty -qm ancestor
+$ (source) git checkout -qb feature
+$ (source) git add feature.ts
+$ (source) git commit -qm feature
+$ (source) git checkout -q main
+$ (source) git commit --allow-empty -qm base
+$ (source) git rev-parse HEAD
+603b5c3d40313297405b09bdd96bb9efcf1b155e
+$ (source) git checkout -qb pr-merge
+$ (source) git merge --no-ff -qm synthetic PR merge feature
+$ (checkout) git init -q
+$ (checkout) git fetch --no-tags --depth=2 file:///private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/tmps4jk8hlr/source refs/heads/pr-merge:refs/remotes/pull/374/merge
+From file:///private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/tmps4jk8hlr/source
+ * [new branch]      pr-merge   -> pull/374/merge
+$ (checkout) git checkout -q --detach refs/remotes/pull/374/merge
+$ (checkout) git rev-parse --is-shallow-repository
+true
+$ (checkout) git update-ref refs/remotes/origin/main HEAD^1
+$ (checkout) git merge-base HEAD refs/remotes/origin/main
+603b5c3d40313297405b09bdd96bb9efcf1b155e
+$ (checkout) git diff --name-only 603b5c3d40313297405b09bdd96bb9efcf1b155e
+feature.ts
+$ (checkout) git fetch --no-tags --depth=2 file:///private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/tmps4jk8hlr/source refs/heads/main:refs/remotes/origin/main
+$ (checkout) git checkout -q --detach refs/remotes/origin/main
+$ (checkout) git merge-base HEAD refs/remotes/origin/main
+603b5c3d40313297405b09bdd96bb9efcf1b155e

@@ -1,0 +1,26 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/cli/src/config-command.test.ts:
+p.yaml:2:1: extra unknown key
+1 problem(s) in 1 file(s)
+initialised /home (3 schemas, 1 created)
+/home/config.yaml
+initialised /home (3 schemas, 1 created)
+/home/config.yaml
+ok (2 files)
+
+packages/cli/src/script-command.test.ts:
+silent: nothing would be delivered
+silent: nothing would be delivered
+
+packages/cli/src/quest-commands.test.ts:
+ok
+ok
+ok
+ok
+ok
+
+ 503 pass
+ 0 fail
+ 1666 expect() calls
+Ran 503 tests across 49 files. [14.40s]

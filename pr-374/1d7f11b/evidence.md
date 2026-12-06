@@ -1,0 +1,4 @@
+- `gh run view 47606084260 --repo Fbin243/arise --log-failed` — three full-history fetches failed before tests; a fresh HTTP/1.1 full fetch also failed. `ci-47606084260-failed.txt`, `ci-checkout-http11.txt`
+- Depth-two fetch of the exact CI merge SHA succeeded and retained the coverage base. Checkout and diff-coverage tests: 30 passed. `ci-checkout-shallow.txt`, `ci-checkout-fixture.txt`, `ci-checkout-after.txt`
+- `bun run check:fast` and `bun run forbidden-paths` passed. `check-fast.txt`, `forbidden-paths.txt`
+- CLI-only coverage run — 503 tests passed and 119/136 measured changed lines covered (87.5%). `ci-cli-coverage.txt`

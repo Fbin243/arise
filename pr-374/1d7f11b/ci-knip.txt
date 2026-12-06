@@ -1,0 +1,5 @@
+$ knip
+Configuration hints (3)
+tailwindcss          Remove from knip.json → packages/dashboard → ignoreDependencies                               
+stop-all.browser.ts  Remove redundant pattern from knip.json → tests → entry                                       
+.css                 Compiled extension excluded by knip.json → packages/dashboard → project (imports not followed)

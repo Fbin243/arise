@@ -1,0 +1,22 @@
+bun test v1.4.4 (38afee6c8)
+
+scripts/release-config.test.ts:
+188 | });
+189 | 
+190 | test("the full-history CI checkout uses HTTP/1.1", async () => {
+191 |   const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+192 |   const checkout = ci.jobs["check"]?.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+193 |   expect(checkout?.env).toMatchObject({
+                              ^
+error: expect(received).toMatchObject(expected)
+
+Matcher error: received value must be a non-null object
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_6cc12c82/scripts/release-config.test.ts:193:25)
+(fail) the full-history CI checkout uses HTTP/1.1 [3.44ms]
+
+ 0 pass
+ 23 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [54.00ms]
