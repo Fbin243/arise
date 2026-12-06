@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { cleanupReleaseArtifacts } from "./release-artifact-cleanup.js";
 
 interface Step {
   id?: string;
@@ -11,7 +12,7 @@ interface Step {
 }
 
 interface Workflow {
-  jobs: Record<string, { steps: Step[]; "timeout-minutes"?: number }>;
+  jobs: Record<string, { steps: Step[]; needs?: string[]; permissions?: Record<string, string>; if?: string; "timeout-minutes"?: number }>;
 }
 
 async function workflow(): Promise<Workflow> {
@@ -39,6 +40,7 @@ for (const [job, kind] of [
     expect(retry?.["timeout-minutes"]).toBe(10);
     expect(first?.uses).toBe(retry?.uses);
     if (kind === "upload") {
+      expect(first?.with?.["retention-days"]).toBe(1);
       expect(first?.with?.["compression-level"]).toBe(0);
       expect(first?.with?.["if-no-files-found"]).toBe("error");
       expect(retry?.with).toEqual({ ...first?.with, overwrite: true });
@@ -47,6 +49,46 @@ for (const [job, kind] of [
     }
   });
 }
+
+test("only a successful publication starts cleanup with artifact deletion permissions", async () => {
+  const jobs = (await workflow()).jobs;
+  const cleanup = jobs["cleanup"];
+  expect(cleanup?.needs).toEqual(["release"]);
+  expect(cleanup?.if).toBeUndefined();
+  expect(cleanup?.permissions).toEqual({ contents: "read", actions: "write" });
+  expect(cleanup?.steps.at(-1)?.run).toBe('bun scripts/release-artifact-cleanup.ts "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"');
+  expect(jobs["release"]?.permissions).toEqual({ contents: "write" });
+});
+
+test("cleanup lists only the current run and deletes the returned release artifact IDs", () => {
+  const calls: string[][] = [];
+  cleanupReleaseArtifacts("owner/repo", "42", (args) => {
+    calls.push(args);
+    return calls.length === 1 ? "12\n34\n" : "";
+  });
+  expect(calls).toEqual([
+    [
+      "api",
+      "--paginate",
+      "repos/owner/repo/actions/runs/42/artifacts?per_page=100",
+      "--jq",
+      '.artifacts[] | select(.name == "release-assets" or (.name | startswith("cli-") or startswith("desktop-"))) | .id',
+    ],
+    ["api", "--method", "DELETE", "repos/owner/repo/actions/artifacts/12"],
+    ["api", "--method", "DELETE", "repos/owner/repo/actions/artifacts/34"],
+  ]);
+});
+
+test("cleanup never deletes anything when the list is empty or malformed", () => {
+  const calls: string[][] = [];
+  const run = (args: string[]) => {
+    calls.push(args);
+    return calls.length === 1 ? "" : "12\ninvalid\n";
+  };
+  cleanupReleaseArtifacts("owner/repo", "42", run);
+  expect(() => cleanupReleaseArtifacts("owner/repo", "42", run)).toThrow("Invalid release artifact ID");
+  expect(calls.map((args) => args[1])).toEqual(["--paginate", "--paginate"]);
+});
 
 test("artifact retries never repeat signing, publication, tests or startup smoke", async () => {
   const jobs = (await workflow()).jobs;
