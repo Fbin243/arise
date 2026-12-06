@@ -1,0 +1,4 @@
+- `bun test` (before each fix): keyed replay dropped diagnostics and the CLI suite ran in the parallel phase. [request-replay-before.txt](request-replay-before.txt), [ci-subprocess-before.txt](ci-subprocess-before.txt)
+- `bun test --isolate --coverage` (rebased phase regression, CLI suites including binary, and request/routing/event-bus tests): 101 passed. [ci-subprocess-after.txt](ci-subprocess-after.txt)
+- `bun run check:fast`: lint, format, and typecheck passed; 267 smoke tests passed. [check-fast.txt](check-fast.txt)
+- `bun run forbidden-paths`: passed. [forbidden-paths.txt](forbidden-paths.txt)
