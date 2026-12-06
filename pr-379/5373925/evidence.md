@@ -1,0 +1,4 @@
+- `bun x playwright test browser/logs.spec.ts --browser=chromium --output=reports/browser`: 2 passed; the short newest row had zero viewport intersection before the fix in both fixtures. See `{before,after}-latest-row-regression.txt`.
+- Isolated branch preview and `chrome-iso`, 390×844: Enter revealed the full newest row and returned focus to the log. See `{before,after}-390x844-logs-latest-row.png` and `{before,after}-latest-row-preview.txt`.
+- `bun test --timeout 60000` (performance boundaries and PageFind): 29 passed; `dashboard-regressions.txt`.
+- `bun run check:fast` (267 passed), `bun run build`, and `bun run forbidden-paths`: passed; `check-fast.txt`, `dashboard-build.txt`, `forbidden-paths.txt`.

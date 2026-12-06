@@ -1,0 +1,151 @@
+Command: python3 /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T//arise-logs-mobile-evidence.py after
+Command: python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+Output: [REDACTED]
+Exit code: 0
+
+Update available: 1.14.0 -> 1.15.0
+Run `npm install chrome-devtools-mcp@latest` to update.
+
+chrome-devtools-mcp exposes content of the browser instance to the MCP clients allowing them to inspect,
+debug, and modify any data in the browser or DevTools.
+Avoid sharing sensitive or personal information that you do not want to share with MCP clients.
+Performance tools may send trace URLs to the Google CrUX API to fetch real-user experience data. To disable, run with --no-performance-crux.
+chrome-iso list_pages {}
+## Pages
+1: about:blank [selected]
+chrome-iso navigate_page {"url": "[REDACTED LOGIN URL]", "pageId": 1}
+Successfully navigated to [REDACTED LOGIN URL].
+## Pages
+1: Quests · Arise (http://127.0.0.1:7950/) [selected]
+chrome-iso evaluate_script {"function": "() => localStorage.setItem('arise.pageSize','25')", "pageId": 1}
+Script ran on page and returned:
+```json
+undefined
+```
+chrome-iso emulate {"viewport": "390x844x1,mobile,touch", "pageId": 1}
+Emulation configured successfully
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+chrome-iso navigate_page {"url": "http://127.0.0.1:7950/#/logs", "pageId": 1}
+Successfully navigated to http://127.0.0.1:7950/#/logs.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+## Pages
+1: Logs · Arise (http://127.0.0.1:7950/#/logs) [selected]
+chrome-iso wait_for {"text": ["Search logs"], "pageId": 1}
+Element matching one of ["Search logs"] found.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+## Latest page snapshot
+uid=1_0 RootWebArea "Logs · Arise" url="http://127.0.0.1:7950/#/logs"
+  uid=1_1 button "Skip to content"
+  uid=1_2 complementary
+    uid=1_3 link "ARISE" url="http://127.0.0.1:7950/#/quests"
+    uid=1_5 button "Collapse sidebar" expandable expanded
+    uid=1_6 navigation "Main"
+      uid=1_7 link "Quests" url="http://127.0.0.1:7950/#/quests"
+      uid=1_9 link "Pipelines" url="http://127.0.0.1:7950/#/pipelines"
+      uid=1_11 link "Triggers" url="http://127.0.0.1:7950/#/triggers"
+      uid=1_13 link "Cron" url="http://127.0.0.1:7950/#/cron"
+      uid=1_15 link "Webhooks" url="http://127.0.0.1:7950/#/webhooks"
+      uid=1_17 link "Channels" url="http://127.0.0.1:7950/#/channels"
+      uid=1_19 link "Routes" url="http://127.0.0.1:7950/#/routes"
+      uid=1_21 link "Agents" url="http://127.0.0.1:7950/#/agents"
+      uid=1_23 link "Skills" url="http://127.0.0.1:7950/#/skills"
+      uid=1_25 link "MCP" url="http://127.0.0.1:7950/#/mcps"
+      uid=1_27 link "Guardrails" url="http://127.0.0.1:7950/#/guardrails"
+      uid=1_29 link "Extensions" url="http://127.0.0.1:7950/#/extensions"
+      uid=1_31 link "Analytics" url="http://127.0.0.1:7950/#/analytics"
+      uid=1_33 link "Logs" url="http://127.0.0.1:7950/#/logs"
+      uid=1_35 link "Config" url="http://127.0.0.1:7950/#/config"
+      uid=1_37 link "Keys" url="http://127.0.0.1:7950/#/keys"
+      uid=1_39 link "Preferences" url="http://127.0.0.1:7950/#/settings"
+  uid=1_41 banner
+    uid=1_42 combobox "Project" expandable haspopup="listbox" value="All projects"
+    uid=1_43 "user (~/.arise)"
+    uid=1_44 button "Arise daemon version: v1.5.11" description="Running Arise daemon version" expandable haspopup="dialog"
+    uid=1_45 button "Health checks" description="System Online · Checks needing attention: 1" expandable haspopup="dialog"
+    uid=1_46 button "Open command palette"
+    uid=1_47 button "Models"
+    uid=1_48 button "Show usage" expandable
+    uid=1_49 button "Stop all"
+    uid=1_50 button "Restart"
+  uid=1_51 main
+    uid=1_52 heading "LOGS" level="1"
+    uid=1_53 "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/6de5bc7f3e/home/logs/daemon.log"
+    uid=1_54 combobox "Min level" expandable haspopup="listbox" value="info"
+    uid=1_55 "Live tail"
+    uid=1_56 radio "LIVE" checked
+    uid=1_57 radio "PAUSED"
+    uid=1_58 search "Search logs"
+      uid=1_59 searchbox "Search logs"
+      uid=1_60 status atomic live="polite" relevant="additions text"
+        uid=1_61 "32 total"
+    uid=1_62 log "Log entries"
+      uid=1_63 "8:24:45 PM"
+      uid=1_64 "WARN"
+      uid=1_65 "automatic registry reload"
+      uid=1_66 " "
+      uid=1_67 "{"source":"disk","files":["config.yaml"],"applied":true,"problems":["agent router needs a model: set model in config.yaml","agent ci-fixer needs a model: set model in config.yaml","agent implementer needs a model: set model in config.yaml","agent planner needs a model: set model in config.yaml","agent researcher needs a model: set model in config.yaml","agent reviewer needs a model: set model in config.yaml"],"problemCount":6}"
+      uid=1_68 "8:24:46 PM"
+      uid=1_69 "INFO"
+      uid=1_70 "registries reloaded"
+      uid=1_71 "8:24:46 PM"
+      uid=1_72 "WARN"
+      uid=1_73 "automatic registry reload"
+      uid=1_74 " "
+      uid=1_75 "{"source":"disk","files":["config.yaml"],"applied":true,"problems":["agent router needs a model: set model in config.yaml","agent ci-fixer needs a model: set model in config.yaml","agent implementer needs a model: set model in config.yaml","agent planner needs a model: set model in config.yaml","agent researcher needs a model: set model in config.yaml","agent reviewer needs a model: set model in config.yaml"],"problemCount":6}"
+      uid=1_76 "8:24:47 PM"
+      uid=1_77 "INFO"
+      uid=1_78 "registries reloaded"
+      uid=1_79 "8:24:47 PM"
+      uid=1_80 "WARN"
+      uid=1_81 "automatic registry reload"
+      uid=1_82 " "
+      uid=1_83 "{"source":"disk","files":["config.yaml"],"applied":true,"problems":["agent router needs a model: set model in config.yaml","agent ci-fixer needs a model: set model in config.yaml","agent implementer needs a model: set model in config.yaml","agent planner needs a model: set model in config.yaml","agent researcher needs a model: set model in config.yaml","agent reviewer needs a model: set model in config.yaml"],"problemCount":6}"
+      uid=1_84 "8:24:48 PM"
+      uid=1_85 "INFO"
+      uid=1_86 "registries reloaded"
+      uid=1_87 "8:24:48 PM"
+      uid=1_88 "WARN"
+      uid=1_89 "automatic registry reload"
+      uid=1_90 " "
+      uid=1_91 "{"source":"disk","files":["config.yaml"],"applied":true,"problems":["agent router needs a model: set model in config.yaml","agent ci-fixer needs a model: set model in config.yaml","agent implementer needs a model: set model in config.yaml","agent planner needs a model: set model in config.yaml","agent researcher needs a model: set model in config.yaml","agent reviewer needs a model: set model in config.yaml"],"problemCount":6}"
+    uid=1_92 status atomic live="polite" relevant="additions text"
+      uid=1_93 "26–32 of 32"
+    uid=1_94 combobox "Rows per page" expandable haspopup="listbox" value="25 / page"
+    uid=1_95 navigation "Pagination"
+      uid=1_96 button "Previous page"
+      uid=1_97 button "Page 1"
+      uid=1_98 button "Page 2"
+      uid=1_99 button "Next page" disableable disabled
+  uid=1_100 generic live="polite" relevant="additions text"
+
+chrome-iso evaluate_script {"function": "async () => {\n      for(let i=0;i<100 && !document.querySelector('input[aria-label=\"Search logs\"]');i++) await new Promise(resolve=>setTimeout(resolve,100));\n      const input = document.querySelector('input[aria-label=\"Search logs\"]');\n      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'automatic registry reload');\n      input.dispatchEvent(new Event('input', {bubbles:true}));\n      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));\n      const log = document.querySelector('[role=log]');\n      const rows = log.querySelectorAll('[data-nav-item]').length;\n      if (!rows || document.querySelector('[aria-label=\"Log entries pagination\"]') || log.scrollHeight <= log.clientHeight) throw Error(JSON.stringify({rows,height:log.clientHeight,scrollHeight:log.scrollHeight}));\n      log.focus({preventScroll:true});\n      window.evidenceOffset = window.scrollY;\n      log.scrollTop = Math.max(0, log.scrollTop-180);\n      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));\n      return {rows, scrollY:window.scrollY, scrollTop:log.scrollTop, scrollHeight:log.scrollHeight};\n    }", "pageId": 1}
+Script ran on page and returned:
+```json
+{"rows":8,"scrollY":0,"scrollTop":838,"scrollHeight":1640}
+```
+chrome-iso evaluate_script {"function": "() => {\n      const log = document.querySelector('[role=log]');\n      const jump = [...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Jump to latest');\n      const rect=jump.getBoundingClientRect();\n      if(log.contains(jump) || window.scrollY!==window.evidenceOffset) throw Error('Unexpected scroll or button placement');\n      return {visible:rect.top>=0 && rect.bottom<=innerHeight && rect.left>=0 && rect.right<=innerWidth, top:rect.top, bottom:rect.bottom, height:innerHeight, scrollY:window.scrollY};\n    }", "pageId": 1}
+Script ran on page and returned:
+```json
+{"visible":true,"top":810.125,"bottom":835.7734375,"height":844,"scrollY":0}
+```
+chrome-iso take_screenshot {"filePath": "/Users/lap15223/.arise/worktrees/arise/arise_logs-return-to-live-tail-84564aa0/.arise-evidence/after-390x844-logs-single-page.png", "pageId": 1}
+Took a screenshot of the current page's viewport.
+Saved screenshot to /Users/lap15223/.arise/worktrees/arise/arise_logs-return-to-live-tail-84564aa0/.arise-evidence/after-390x844-logs-single-page.png.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+chrome-iso press_key {"key": "Tab", "pageId": 1}
+Successfully pressed key: Tab
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+chrome-iso evaluate_script {"function": "() => {const label=document.activeElement.textContent.trim(); if(label!=='Jump to latest') throw Error(label); return label;}", "pageId": 1}
+Script ran on page and returned:
+```json
+"Jump to latest"
+```
+chrome-iso press_key {"key": "Enter", "pageId": 1}
+Successfully pressed key: Enter
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+chrome-iso evaluate_script {"function": "() => {\n        const log=document.querySelector('[role=log]');\n        const result={focused:document.activeElement===log,bottom:Math.abs(log.scrollHeight-log.clientHeight-log.scrollTop)<=1,unchangedPageScroll:window.scrollY===window.evidenceOffset};\n        if (!Object.values(result).every(Boolean)) throw Error(JSON.stringify(result));\n        return result;\n      }", "pageId": 1}
+Script ran on page and returned:
+```json
+{"focused":true,"bottom":true,"unchangedPageScroll":true}
+```
+Exit code: 0
