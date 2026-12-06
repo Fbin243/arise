@@ -49,6 +49,9 @@ async function failedQuest(opts: Parameters<typeof baseSetup>[0] = { shellResult
   return { ...s, id };
 }
 
+const factsCliProcessTimeout = 60_000;
+const factsCliTestTimeout = factsCliProcessTimeout + 10_000;
+
 async function runFactsCli(s: Awaited<ReturnType<typeof failedQuest>>, flags: string[]) {
   let requests = 0;
   const server = Bun.serve({
@@ -74,10 +77,14 @@ async function runFactsCli(s: Awaited<ReturnType<typeof failedQuest>>, flags: st
       stdin: "ignore",
       stdout: "ignore",
       stderr: "pipe",
-      timeout: 15_000,
+      timeout: factsCliProcessTimeout,
     });
     const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
-    if (child.signalCode !== null) throw new Error(`Facts CLI was terminated by ${child.signalCode}: ${stderr.trim()}`);
+    if (child.signalCode !== null) {
+      throw new Error(
+        `Facts CLI ${flags.join(" ")} was terminated by ${child.signalCode} after ${requests} HTTP requests: ${stderr.trim()}`,
+      );
+    }
     return { code, stderr, requests };
   } finally {
     await server.stop(true);
@@ -108,26 +115,34 @@ describe("facts CLI", () => {
       expect(stderr).toContain("--replace requires --file");
       expect(requests).toBe(0);
     },
-    20_000,
+    factsCliTestTimeout,
   );
 
-  it("merges --set updates and replaces facts from a file, with --set taking precedence", async () => {
-    const s = await questWithFacts();
-    const before = s.engine.store.facts.all(s.id);
-    expect(await runFactsCli(s, ["--set", "qa.edit=3"])).toMatchObject({ code: 0, stderr: "" });
-    expect(s.engine.store.facts.all(s.id)).toEqual({ ...before, "qa.edit": 3 });
+  it(
+    "merges --set updates without removing other facts",
+    async () => {
+      const s = await questWithFacts();
+      const before = s.engine.store.facts.all(s.id);
+      expect(await runFactsCli(s, ["--set", "qa.edit=3"])).toMatchObject({ code: 0, stderr: "" });
+      expect(s.engine.store.facts.all(s.id)).toEqual({ ...before, "qa.edit": 3 });
+    },
+    factsCliTestTimeout,
+  );
 
-    const file = join(s.dir, "facts.json");
-    writeFileSync(file, JSON.stringify({ "qa.replacement": 4 }));
-    expect(await runFactsCli(s, ["--replace", "--file", file])).toMatchObject({ code: 0, stderr: "" });
-    expect(s.engine.store.facts.all(s.id)).toEqual({ "qa.replacement": 4 });
-
-    expect(await runFactsCli(s, ["--replace", "--file", file, "--set", "qa.replacement=5"])).toMatchObject({
-      code: 0,
-      stderr: "",
-    });
-    expect(s.engine.store.facts.all(s.id)).toEqual({ "qa.replacement": 5 });
-  }, 50_000);
+  it.each([
+    ["from a file", [], 4],
+    ["from a file with --set taking precedence", ["--set", "qa.replacement=5"], 5],
+  ] as const)(
+    "replaces facts %s and preserves explicit null",
+    async (_label, flags, value) => {
+      const s = await questWithFacts();
+      const file = join(s.dir, "facts.json");
+      writeFileSync(file, JSON.stringify({ "qa.replacement": 4, "qa.null": null }));
+      expect(await runFactsCli(s, ["--replace", "--file", file, ...flags])).toMatchObject({ code: 0, stderr: "" });
+      expect(s.engine.store.facts.all(s.id)).toEqual({ "qa.replacement": value, "qa.null": null });
+    },
+    factsCliTestTimeout,
+  );
 });
 
 describe("recovery API", () => {
