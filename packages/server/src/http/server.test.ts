@@ -98,8 +98,8 @@ describe("api", () => {
     expect({ status: response.status, body: await response.json() }).toEqual({ status: 400, body: { error } });
   });
 
-  it("creates a quest, parks it on the approval step and exposes detail", async () => {
-    const { app, rt, engine } = setup();
+  it("completes an approved quest and rejects a replay without changing its detail or deliveries", async () => {
+    const { app, rt, engine, fake } = setup();
     const r = await app.request("/api/requests", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -125,20 +125,30 @@ describe("api", () => {
       body: JSON.stringify({ choice: "answer", note: "x" }),
     });
     expect(bad.status).toBeGreaterThanOrEqual(400);
-    expect(
-      (
-        await app.request(`/api/quests/${id}/decide`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ choice: "approve" }),
-        })
-      ).status,
-    ).toBe(200);
+    const decision = {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ choice: "approve" }),
+    };
+    const approve = await app.request(`/api/quests/${id}/decide`, decision);
+    expect({ status: approve.status, body: await approve.json() }).toEqual({ status: 200, body: { ok: true } });
     await rt.dispatcher.idle();
-    const detail = (await (await app.request(`/api/quests/${id}`)).json()) as { stage: string; events: unknown[]; lane: string };
-    expect(detail.stage).toBe("done");
-    expect(detail.lane).toBe("done");
-    expect(detail.events.length).toBeGreaterThan(3);
+    const detail = (await (await app.request(`/api/quests/${id}`)).json()) as NonNullable<ReturnType<typeof engine.queries.detail>>;
+    expect(detail).toMatchObject({ stage: "done", lane: "done" });
+    expect(detail.events.filter((event) => event.kind === "approved")).toEqual([expect.objectContaining({ detail: "gate" })]);
+    expect(detail.steps.map((step) => step.attempts)).toEqual([1, 1, 1]);
+    const deliveries = structuredClone(fake.notes);
+    expect(deliveries).toContainEqual(expect.objectContaining({ text: "shipped" }));
+
+    const replay = await app.request(`/api/quests/${id}/decide`, decision);
+    expect({ status: replay.status, body: await replay.json() }).toEqual({
+      status: 409,
+      body: { error: "Quest is already complete and no longer awaiting approval." },
+    });
+    await rt.dispatcher.idle();
+    expect(await (await app.request(`/api/quests/${id}`)).json()).toEqual(detail);
+    expect(fake.notes).toEqual(deliveries);
+
     const list = (await (await app.request("/api/quests")).json()) as unknown[];
     expect(list).toHaveLength(1);
     expect(engine.queries.view(engine.store.quests.must(id)).lane).toBe("done");
