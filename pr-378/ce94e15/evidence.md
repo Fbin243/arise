@@ -1,0 +1,4 @@
+- Targeted Bun regressions: the no-error Offline case failed before the fix; 14 passed after, including filtered tail and 2,000-entry batching (`before-offline-regression.txt`, `after-regressions.txt`).
+- `bun run check:fast`: 267 passed. Dashboard build and `bun run forbidden-paths` passed (`check-fast.txt`, `dashboard-build.txt`, `forbidden-paths.txt`).
+- Isolated Chrome MCP Offline/Online alone at 1440×900, 1024×700, and 390×844: Offline → Reconnecting… → Live delivery active, with older rows retained and new logs delivered (`before-*-offline-still-active.png`, `after-*-offline.png`, `after-*-delivery-active.png`, `before-offline-browser.txt`, `after-offline-browser.txt`).
+- Isolated preview API seeded 25 matching rows on both revisions; tail returned a cursor (`before-preview-api.txt`, `after-preview-api.txt`).
