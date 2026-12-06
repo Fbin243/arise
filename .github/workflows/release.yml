@@ -135,7 +135,7 @@ jobs:
           path: release/*.tar.gz
           compression-level: 0
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
       - name: retry CLI artifact upload
         if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -146,7 +146,7 @@ jobs:
           compression-level: 0
           overwrite: true
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
   desktop:
     needs: verify
     runs-on: ${{ matrix.os }}
@@ -246,7 +246,7 @@ jobs:
           path: release/*
           compression-level: 0
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
       - name: retry desktop artifact upload
         if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -257,7 +257,7 @@ jobs:
           compression-level: 0
           overwrite: true
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
   checksums:
     needs: [verify, cli, desktop]
     environment: release-signing
@@ -316,7 +316,7 @@ jobs:
           path: release/*
           compression-level: 0
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
       - name: retry signed artifact upload
         if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -327,7 +327,7 @@ jobs:
           compression-level: 0
           overwrite: true
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
   provenance:
     needs: [verify, checksums]
     if: github.event.repository.private == false
@@ -388,3 +388,21 @@ jobs:
             *-*) flag="--prerelease" ;;
           esac
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md $flag release/*
+  cleanup:
+    needs: [release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: delete temporary release artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/release-artifact-cleanup.ts "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"

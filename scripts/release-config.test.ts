@@ -191,21 +191,20 @@ for (const [file, jobName] of [
   ["ci.yml", "desktop-check"],
   ["release.yml", "desktop"],
 ] as const) {
-  test(`${file} confines Rust setup and caching to hosted runners`, async () => {
+  test(`${file} confines Rust setup to hosted runners and keeps cache downloads out of desktop CI`, async () => {
     const text = await Bun.file(new URL(`../.github/workflows/${file}`, import.meta.url)).text();
     const workflow = Bun.YAML.parse(text) as Workflow;
     const caches = Object.values(workflow.jobs).flatMap((job) => job.steps.filter((step) => step.uses?.startsWith("Swatinem/rust-cache@")));
-    expect(caches.length).toBeGreaterThan(0);
-    for (const cache of caches) {
-      expect(cache.if).toBe("runner.environment == 'github-hosted'");
-    }
     const steps = workflow.jobs[jobName]?.steps ?? [];
     expect(steps.find((step) => step.uses?.startsWith("dtolnay/rust-toolchain@"))?.if).toBe("runner.environment == 'github-hosted'");
     const existing = steps.find((step) => step.name === "existing rust toolchain");
     if (file === "ci.yml") {
+      expect(caches).toHaveLength(0);
       expect(existing?.if).toBe("runner.environment != 'github-hosted'");
       expect(existing?.run?.trim().split("\n")).toEqual(["cargo --version", "cargo clippy --version", "cargo fmt --version"]);
     } else {
+      expect(caches).toHaveLength(1);
+      expect(caches[0]?.if).toBe("runner.environment == 'github-hosted'");
       expect(existing).toBeUndefined();
     }
   });
