@@ -24,6 +24,16 @@ const fieldsCache = new WeakMap<LogEntry, string>();
 const identities = new WeakMap<LogEntry, number>();
 let nextIdentity = 0;
 
+const deliveryLabels = {
+  connecting: "Connecting…",
+  reconnecting: "Reconnecting…",
+  disconnected: "Disconnected",
+  active: "Live delivery active",
+  paused: "Paused",
+};
+type DeliveryStatus = keyof typeof deliveryLabels;
+type ConnectionStatus = Exclude<DeliveryStatus, "paused">;
+
 function fieldsOf(entry: LogEntry): string {
   const known = fieldsCache.get(entry);
   if (known !== undefined) return known;
@@ -77,10 +87,12 @@ function mergeLogs(current: LogEntry[], incoming: LogEntry[]): LogEntry[] {
   return added.length === 0 ? current : [...current, ...added].slice(-KEEP);
 }
 
-function useTail(level: LogLevel, live: boolean, snapshot: LogsView): LogEntry[] {
+function useTail(level: LogLevel, live: boolean, snapshot: LogsView) {
   const [entries, setEntries] = useState<LogEntry[]>(() => snapshot.entries.slice(-KEEP));
+  const [connection, setConnection] = useState<ConnectionStatus>("connecting");
   const cursor = useRef(snapshot.cursor);
   useEffect(() => {
+    setConnection("connecting");
     if (!live) return;
     const params = new URLSearchParams({ level });
     if (cursor.current !== undefined) params.set("cursor", cursor.current);
@@ -95,11 +107,17 @@ function useTail(level: LogLevel, live: boolean, snapshot: LogsView): LogEntry[]
       batch.push(entry);
     });
     es.addEventListener("ready", (ev) => {
-      if (!closed && ev instanceof MessageEvent && ev.lastEventId) cursor.current = ev.lastEventId;
+      if (closed || !(ev instanceof MessageEvent)) return;
+      if (ev.lastEventId) cursor.current = ev.lastEventId;
+      setConnection("active");
+    });
+    es.addEventListener("error", () => {
+      if (closed) return;
+      setConnection(es.readyState === EventSource.CLOSED ? "disconnected" : "reconnecting");
     });
     return () => { closed = true; batch.flush(); es.close(); };
   }, [level, live]);
-  return entries;
+  return { entries, connection };
 }
 
 export const LogLine = memo(function LogLine({ entry: e, id, find }: { entry: LogEntry; id?: string; find?: Record<string, string | undefined> }) {
@@ -138,7 +156,7 @@ interface LogControls {
   resume: () => void;
 }
 
-function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }) {
+const LogView = memo(function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }) {
   const { text, setText, live, resume } = controls;
   const { entries, total, following, startReview, follow } = useLogHistory(tail, text);
   const viewport = useRef<HTMLDivElement>(null);
@@ -200,13 +218,17 @@ function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }
       </div>
     </div>
   </>;
+});
+
+function TailStatus({ status }: { status: DeliveryStatus }) {
+  return <p role="status" aria-live="polite" className="text-sm text-muted">{deliveryLabels[status]}</p>;
 }
 
 export function LogsPage() {
   const [level, setLevel] = useState<LogLevel>("info");
   const [live, setLive] = useState(true);
   const [text, setText] = useState("");
-  const controls = { text, setText, live, resume: () => setLive(true) };
+  const controls = useMemo(() => ({ text, setText, live, resume: () => setLive(true) }), [text, live]);
   const query = useQuery({
     queryKey: ["logs", level],
     queryFn: async () => ({ level, snapshot: await api.logs(level, 300, true) }),
@@ -214,6 +236,9 @@ export function LogsPage() {
     staleTime: "static",
     gcTime: 0,
   });
+  const waiting = level !== query.data?.level;
+  const pendingStatus = query.isError ? "disconnected" : "connecting";
+  const override = live ? undefined : "paused";
   return (
     <PageLayout>
       <PageTitle
@@ -232,20 +257,24 @@ export function LogsPage() {
         }
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
+      {!query.data && <TailStatus status={override ?? pendingStatus} />}
       <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
-        {query.data && <LogTail key={query.data.level} level={query.data.level} stream={live && level === query.data.level}
+        {query.data && <LogTail key={query.data.level} level={query.data.level} statusOverride={override ?? (waiting ? pendingStatus : undefined)}
           snapshot={query.data.snapshot} controls={controls} />}
       </Reveal>
     </PageLayout>
   );
 }
 
-function LogTail({ level, stream, snapshot, controls }: {
+function LogTail({ level, statusOverride, snapshot, controls }: {
   level: LogLevel;
-  stream: boolean;
+  statusOverride: DeliveryStatus | undefined;
   snapshot: LogsView;
   controls: LogControls;
 }) {
-  const tail = useTail(level, stream, snapshot);
-  return <LogView tail={tail} controls={controls} />;
+  const { entries: tail, connection } = useTail(level, statusOverride === undefined, snapshot);
+  return <>
+    <TailStatus status={statusOverride ?? connection} />
+    <LogView tail={tail} controls={controls} />
+  </>;
 }
