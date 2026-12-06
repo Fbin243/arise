@@ -1,0 +1,4 @@
+- `bun test --ci`: 37 passed across the verifier’s four files; 105 passed across 12 related files with `--parallel=1 --no-isolate`. `after-related-suite.txt`, `prototype-regression.txt`, `before-regression.txt`.
+- `bun run check:fast` (267 passed) and `bun run forbidden-paths` passed after the test-fixture fix. Dashboard build passed for the production change. `local-checks.txt`, `build.txt`.
+- Chrome ISO, normal motion, 1440×900 / 1024×768 / 390×844: Board, Sessions, detail return, and Escape passed. `before-browser.txt`, `after-browser.txt`, `{before,after}-preview.txt`.
+- Before/after screenshots: `{before,after}-{1440x900,1024x768,390x844}-sessions-new-quest.png`. Before: Sessions stayed selected with no prompt. After: Board opened with the prompt focused.

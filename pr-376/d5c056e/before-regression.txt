@@ -1,0 +1,39 @@
+$ bun test packages/dashboard/src/pages/QuestsPage.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/QuestsPage.test.tsx:
+159 | test("palette New quest closes and focuses the existing Board prompt without losing the draft", async () => {
+160 |   const { container } = await render(true);
+161 |   const prompt = required<HTMLInputElement>(container, promptSelector);
+162 |   await type(prompt, "Keep this draft");
+163 |   const palette = await pickNewQuest(container);
+164 |   expect(palette.open).toBe(false);
+                             ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-sessions-new-quest-353627a3/packages/dashboard/src/pages/QuestsPage.test.tsx:164:24)
+(fail) palette New quest closes and focuses the existing Board prompt without losing the draft [291.82ms]
+147 |   await act(async () => required(palette, '[role="option"]').click());
+148 |   return palette;
+149 | }
+150 | 
+151 | function expectFocusedBoard(container: HTMLElement) {
+152 |   expect(toggle(container, "Board")?.getAttribute("aria-pressed")).toBe("true");
+                                                                         ^
+error: expect(received).toBe(expected)
+
+Expected: "true"
+Received: "false"
+
+      at expectFocusedBoard (/Users/lap15223/.arise/worktrees/arise/arise_fix-sessions-new-quest-353627a3/packages/dashboard/src/pages/QuestsPage.test.tsx:152:68)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-sessions-new-quest-353627a3/packages/dashboard/src/pages/QuestsPage.test.tsx:176:18)
+(fail) palette New quest switches Sessions to Board and submits through the focused prompt [210.63ms]
+
+ 1 pass
+ 2 fail
+ 12 expect() calls
+Ran 3 tests across 1 file. [3.75s]
+Exit code: 1
