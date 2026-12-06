@@ -39,13 +39,12 @@ import {
   type MatchState,
 } from "./keymap";
 
-const PROMPT_SELECTOR = "[data-shortcut-target='quest-prompt']";
-
 export interface KeymapHandlers {
   onHelp: () => void;
   onCloseHelp: () => void;
   onPalette: () => void;
   onModels: () => void;
+  onNewQuest: () => void;
 }
 
 export interface Hint {
@@ -56,19 +55,6 @@ export interface Hint {
 export function go(tab: Tab, id: string | null = null): void {
   navigate(tab, id);
   focusMain();
-}
-
-export function focusPrompt(): void {
-  const existing = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
-  if (existing) {
-    existing.focus();
-    return;
-  }
-  navigate("quests");
-  window.setTimeout(() => {
-    const found = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
-    found?.focus();
-  }, 80);
 }
 
 function back(): void {
@@ -87,7 +73,7 @@ function run(id: ActionId, handlers: KeymapHandlers): void {
   }
   switch (id) {
     case "focusPrompt":
-      focusPrompt();
+      handlers.onNewQuest();
       return;
     case "help":
       handlers.onHelp();
@@ -173,10 +159,10 @@ function scrollPage(direction: 1 | -1): void {
   else window.scrollBy({ top });
 }
 
-export function runCommand(command: PaletteCommand, handlers: Pick<KeymapHandlers, "onHelp" | "onModels">): void {
+export function runCommand(command: PaletteCommand, handlers: Pick<KeymapHandlers, "onHelp" | "onModels" | "onNewQuest">): void {
   switch (command) {
     case "newQuest":
-      focusPrompt();
+      handlers.onNewQuest();
       return;
     case "models":
       handlers.onModels();
@@ -287,11 +273,11 @@ export function useKeymap(handlers: KeymapHandlers): Hint[] | null {
   const timer = useRef<number | null>(null);
   const [hint, setHint] = useState<Hint[] | null>(null);
   const { keymapEnabled, keymap } = settings;
-  const { onHelp, onCloseHelp, onPalette, onModels } = handlers;
+  const { onHelp, onCloseHelp, onPalette, onModels, onNewQuest } = handlers;
   useEffect(() => {
     if (!keymapEnabled) return;
     const active = effectiveKeymap(keymap);
-    const machine: Machine = { state, timer, setHint, handlers: { onHelp, onCloseHelp, onPalette, onModels } };
+    const machine: Machine = { state, timer, setHint, handlers: { onHelp, onCloseHelp, onPalette, onModels, onNewQuest } };
     const onKey = (event: KeyboardEvent) => onChord(machine, event, active);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -299,6 +285,6 @@ export function useKeymap(handlers: KeymapHandlers): Hint[] | null {
       state.current = IDLE;
       clearHint(machine);
     };
-  }, [keymapEnabled, keymap, onHelp, onCloseHelp, onPalette, onModels]);
+  }, [keymapEnabled, keymap, onHelp, onCloseHelp, onPalette, onModels, onNewQuest]);
   return hint;
 }

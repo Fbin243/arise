@@ -4,7 +4,10 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
+import { navigate } from "../router";
 import { ScopeProvider } from "../scope";
+import { Shell } from "../Shell";
+import { useRoute } from "../use-route";
 import { QuestsPage } from "./QuestsPage";
 
 const window = new Window({ url: "http://quests.test" });
@@ -14,6 +17,8 @@ for (const [key, value] of Object.entries({
   document: window.document,
   navigator: window.navigator,
   Event: window.Event,
+  KeyboardEvent: window.KeyboardEvent,
+  Node: window.Node,
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   MutationObserver: window.MutationObserver,
@@ -50,17 +55,33 @@ function session(index: number) {
   };
 }
 
-async function render() {
+function QuestScreen({ withShell }: { withShell: boolean }) {
+  const route = useRoute();
+  const page = route.tab === "quests" ? <QuestsPage route={route} /> : <h1>Settings</h1>;
+  return withShell ? <Shell route={route}>{page}</Shell> : page;
+}
+
+async function render(withShell = false) {
   const paths: string[] = [];
+  const requests: unknown[] = [];
   setHttpClient(
-    createApiClient("http://quests.test", async (input) => {
-      const url = new URL(String(input));
+    createApiClient("http://quests.test", async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
       paths.push(url.pathname);
+      if (url.pathname === "/api/requests" && request.method === "POST") {
+        requests.push(await request.json());
+        return Response.json({ ok: true });
+      }
       if (url.pathname === "/api/sessions") return Response.json(Array.from({ length: 1000 }, (_, index) => session(index)));
-      return Response.json([]);
+      if (url.pathname === "/api/health/doctor") return Response.json({ checks: [] });
+      if (url.pathname.startsWith("/api/quests/")) return Response.json({ error: "Missing quest" }, { status: 404 });
+      if (["/api/repos", "/api/providers", "/api/quests"].includes(url.pathname)) return Response.json([]);
+      return Response.json({ items: [] });
     }),
   );
   window.localStorage.clear();
+  window.history.replaceState(null, "", "#/quests?test=home");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const container = document.createElement("div");
   document.body.append(container);
@@ -74,7 +95,7 @@ async function render() {
     root.render(
       <QueryClientProvider client={client}>
         <ScopeProvider>
-          <QuestsPage route={{ tab: "quests", id: null }} />
+          <QuestScreen withShell={withShell} />
         </ScopeProvider>
       </QueryClientProvider>,
     ),
@@ -82,7 +103,7 @@ async function render() {
   await act(async () => {
     await Bun.sleep(30);
   });
-  return { container, paths };
+  return { container, paths, requests };
 }
 
 function toggle(container: HTMLElement, name: string): HTMLButtonElement | undefined {
@@ -105,4 +126,100 @@ test("the board view never queries sessions; the sessions view windows 1000 of t
   await act(async () => toggle(container, "Board")?.click());
   expect(container.querySelector('input[aria-label="Search sessions"]')).toBeNull();
   expect(container.querySelector('input[aria-label="Search quests"]') ?? container.textContent).toBeTruthy();
+});
+
+function required<T extends HTMLElement>(container: ParentNode, selector: string): T {
+  const element = container.querySelector<T>(selector);
+  if (element === null) throw new Error(`Missing ${selector}`);
+  return element;
+}
+
+const promptSelector = 'input[aria-label="Quest prompt"]';
+
+function type(input: HTMLInputElement, text: string) {
+  return act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function pickNewQuest(container: HTMLElement) {
+  await act(async () => required(container, 'button[aria-label="Open command palette"]').click());
+  const palette = required<HTMLDialogElement>(container, 'dialog[open][aria-label="Command palette"]');
+  await type(required<HTMLInputElement>(palette, '[role="combobox"]'), "New quest");
+  await act(async () => required(palette, '[role="option"]').click());
+  return palette;
+}
+
+function expectFocusedBoard(container: HTMLElement) {
+  expect(toggle(container, "Board")?.getAttribute("aria-pressed")).toBe("true");
+  const prompt = required<HTMLInputElement>(container, promptSelector);
+  expect(prompt.checkVisibility()).toBe(true);
+  expect(document.activeElement).toBe(prompt);
+  return prompt;
+}
+
+test("palette New quest closes and focuses the existing Board prompt without losing the draft", async () => {
+  const { container } = await render(true);
+  const prompt = required<HTMLInputElement>(container, promptSelector);
+  await type(prompt, "Keep this draft");
+  const palette = await pickNewQuest(container);
+  expect(palette.open).toBe(false);
+  expect(expectFocusedBoard(container)).toBe(prompt);
+  expect(prompt.value).toBe("Keep this draft");
+  expect(window.location.hash).toBe("#/quests?test=home");
+});
+
+test("palette New quest switches Sessions to Board and submits through the focused prompt", async () => {
+  const { container, requests } = await render(true);
+  await act(async () => toggle(container, "Sessions")?.click());
+  expect(toggle(container, "Sessions")?.getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector(promptSelector)).toBeNull();
+  const palette = await pickNewQuest(container);
+  const prompt = expectFocusedBoard(container);
+  expect(palette.open).toBe(false);
+  expect(window.location.hash).toBe("#/quests?test=home");
+  await type(prompt, "Investigate the missing composer");
+  const submit = required(container, 'button[type="submit"]');
+  await act(async () => {
+    submit.focus();
+    submit.click();
+  });
+  expect(requests).toEqual([{ text: "Investigate the missing composer", source: "http" }]);
+  expect(document.activeElement).toBe(submit);
+});
+
+async function goTo(tab: "quests" | "settings", id?: string) {
+  await act(async () => {
+    navigate(tab, id);
+    window.dispatchEvent(new window.Event("hashchange"));
+  });
+}
+
+test("the focus-prompt shortcut opens Board from Sessions, then normal navigation leaves focus alone", async () => {
+  const { container } = await render(true);
+  const sessions = toggle(container, "Sessions");
+  await act(async () => {
+    sessions?.click();
+    sessions?.focus();
+  });
+  expect(container.querySelector(promptSelector)).toBeNull();
+  await act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true })));
+  expectFocusedBoard(container);
+  await goTo("settings");
+  expect(container.querySelector(promptSelector)).toBeNull();
+  await goTo("quests");
+  expect(toggle(container, "Board")?.getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement).not.toBe(required(container, promptSelector));
+});
+
+test("palette New quest navigates back from quest detail and keeps focus on the prompt", async () => {
+  const { container } = await render(true);
+  await goTo("quests", "existing");
+  expect(container.querySelector(promptSelector)).toBeNull();
+  const palette = await pickNewQuest(container);
+  await act(async () => window.dispatchEvent(new window.Event("hashchange")));
+  expect(window.location.hash).toBe("#/quests");
+  expect(palette.open).toBe(false);
+  expectFocusedBoard(container);
 });

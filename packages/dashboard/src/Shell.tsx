@@ -10,7 +10,7 @@ import { scopeLabel } from "./components/RegistryEditor";
 import { enterPage, stepSidebar } from "./list-nav";
 import { NAV, navTabOf } from "./nav";
 import { repositoryOptions } from "./repository-options";
-import { buildHash, type Route } from "./router";
+import { buildHash, navigate, parseHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settings-store";
 import { useListMemory } from "./use-list-memory";
@@ -30,6 +30,7 @@ import { IconButton } from "./components/IconButton";
 import { IconTooltip } from "./components/IconTooltip";
 import { PageFindScope } from "./components/PageFind";
 import type { PaletteEntry } from "./palette";
+import { QuestComposerRequest } from "./quest-composer-request";
 import { label, tab, tabOff, tabOn, tabs } from "./ui";
 
 function Mark() {
@@ -221,6 +222,13 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const [helpOpen, setHelpOpen] = useState(false);
   const { sidebarCollapsed } = useSettings();
   const [palette, setPalette] = useState<{ returnFocus: HTMLElement | null } | null>(null);
+  const [composerRequested, setComposerRequested] = useState(false);
+  const clearComposerRequest = useCallback(() => setComposerRequested(false), []);
+  const openComposer = useCallback(() => {
+    setComposerRequested(true);
+    const current = parseHash(window.location.hash);
+    if (current.tab !== "quests" || current.id !== null) navigate("quests");
+  }, []);
   const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
   const openPalette = useCallback(() => {
@@ -228,14 +236,14 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     setPalette({ returnFocus: focused instanceof HTMLElement ? focused : null });
   }, []);
   const openModels = useCallback(() => setAccountsOpen(true), []);
-  const hint = useKeymap({ onHelp: toggleHelp, onCloseHelp: closeHelp, onPalette: openPalette, onModels: openModels });
-  useListMemory(route);
+  const hint = useKeymap({ onHelp: toggleHelp, onCloseHelp: closeHelp, onPalette: openPalette, onModels: openModels, onNewQuest: openComposer });
+  useListMemory(route, composerRequested);
   const pick = (entry: PaletteEntry) => {
     if (entry.target.kind === "tab") {
       go(entry.target.tab, entry.target.id);
       return;
     }
-    runCommand(entry.target.command, { onHelp: toggleHelp, onModels: openModels });
+    runCommand(entry.target.command, { onHelp: toggleHelp, onModels: openModels, onNewQuest: openComposer });
   };
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 5000 });
   const stopped = health.data?.stop === true;
@@ -290,7 +298,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </header>
         <ScopeBanner />
         <main id="main" data-nav-page={route.tab} tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
-          <div key={route.tab} className="motion-fade">{children}</div>
+          <QuestComposerRequest.Provider value={composerRequested ? clearComposerRequest : null}>
+            <div key={route.tab} className="motion-fade">{children}</div>
+          </QuestComposerRequest.Provider>
         </main>
       </div>
       {hint !== null && <WhichKey hint={hint} />}

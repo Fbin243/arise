@@ -171,6 +171,7 @@ export function CommandPalette({ returnFocus, onClose, onPick }: {
   };
   const pick = (entry: PaletteEntry | undefined) => {
     if (entry === undefined) return;
+    if (entry.target.kind === "command" && entry.target.command === "newQuest") ref.current?.close();
     onClose();
     onPick(entry);
   };

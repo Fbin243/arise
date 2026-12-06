@@ -265,9 +265,25 @@ test("acquisition errors retain both original and uncertain-close errors without
 
 test("unknown or network filesystem types fail before creating a reservation", () => {
   const f = fixture();
-  const acquire = createFileMutex({ ...mutexIo, filesystem: () => 0x6969 });
+  const acquire = createFileMutex({ ...mutexIo, filesystemSupported: () => false });
   expect(() => acquire(f.path)).toThrow("filesystem is unsupported");
   expect(existsSync(f.path)).toBe(false);
+});
+
+test.skipIf(process.platform !== "darwin")("the macOS filesystem probe accepts local APFS and rejects devfs", () => {
+  const f = fixture();
+  expect(mutexIo.filesystemSupported(f.root)).toBe(true);
+  expect(mutexIo.filesystemSupported("/dev")).toBe(false);
+});
+
+test("the macOS filesystem probe fails closed when the path cannot be inspected", () => {
+  const f = fixture();
+  expect(mutexIo.filesystemSupported(join(f.root, "missing"), "darwin")).toBe(false);
+});
+
+test.skipIf(process.platform !== "darwin")("the Linux filesystem probe rejects macOS filesystem IDs", () => {
+  const f = fixture();
+  expect(mutexIo.filesystemSupported(f.root, "linux")).toBe(false);
 });
 
 test("worker-thread calls refuse before opening descriptors shared with another runtime context", () => {

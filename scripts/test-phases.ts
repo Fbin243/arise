@@ -18,6 +18,8 @@ const subprocessFiles = [
   "packages/adapters/src/script-runner.test.ts",
   "packages/builtins/src/git/links.test.ts",
   "packages/builtins/src/git/repo.test.ts",
+  "packages/builtins/src/git/workdir-history.test.ts",
+  "packages/builtins/src/git/workdir.test.ts",
   "packages/cli/src/json-cli.test.ts",
   "packages/dashboard/src/pages/ConfigPage.test.tsx",
   "packages/dashboard/src/pages/NewQuest.test.tsx",

@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { spawnSync } from "node:child_process";
 import {
   type BigIntStats,
   closeSync,
@@ -19,7 +20,7 @@ export interface MutexIo {
   close: (fd: number) => void;
   database: (path: string) => Database;
   closeDatabase: (raw: Database) => void;
-  filesystem: (path: string) => number;
+  filesystemSupported: (path: string, platform?: NodeJS.Platform) => boolean;
   mainThread: () => boolean;
 }
 
@@ -28,7 +29,7 @@ export const mutexIo: MutexIo = {
   close: closeSync,
   database: (path) => new Database(path, { readwrite: true, create: false, strict: true }),
   closeDatabase: (raw) => raw.close(true),
-  filesystem: (path) => statfsSync(path).type,
+  filesystemSupported: localFilesystem,
   mainThread: () => isMainThread,
 };
 
@@ -59,12 +60,12 @@ function regular(stat: BigIntStats): void {
     throw new Error("mutex file must be a bounded private owned regular file");
 }
 
-function localFilesystem(type: number): boolean {
-  switch (process.platform) {
+function localFilesystem(path: string, platform = process.platform): boolean {
+  switch (platform) {
     case "darwin":
-      return type === 26;
+      return spawnSync("/bin/df", ["-l", "-T", "apfs", path], { stdio: "ignore", timeout: 5000 }).status === 0;
     case "linux":
-      return [0xef53, 0x794c7630, 0x01021994, 0x58465342, 0x9123683e].includes(type);
+      return [0xef53, 0x794c7630, 0x01021994, 0x58465342, 0x9123683e].includes(statfsSync(path).type);
     default:
       return false;
   }
@@ -76,7 +77,7 @@ function parentOf(path: string, io: MutexIo): BigIntStats {
   const parent = lstatSync(dirname(path), { bigint: true });
   if (!parent.isDirectory() || parent.uid !== BigInt(process.getuid?.() ?? -1) || (parent.mode & 0o022n) !== 0n)
     throw new Error("mutex parent must be owned and not writable by others");
-  if (!localFilesystem(io.filesystem(dirname(path)))) throw new Error("mutex filesystem is unsupported");
+  if (!io.filesystemSupported(dirname(path))) throw new Error("mutex filesystem is unsupported");
   return parent;
 }
 
