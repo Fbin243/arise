@@ -1,0 +1,4 @@
+- `bun test --isolate` with a 16s CLI startup delay reproduced SIGTERM; after the fix, 42 targeted tests passed with coverage (`ci-47573066083-{before,after}.txt`).
+- `bun run check:fast` — 267 passed; `bun run forbidden-paths` passed (`ci-47573066083-check-fast.txt`, `ci-47573066083-forbidden-paths.txt`).
+- `bun run test:browser` — 2 passed (`current-head-browser.txt`); original null-loss reproduction in `browser-before.txt`.
+- Branch preview — CLI/API before and after (`api-cli-{before,after}.txt`) and Facts editor screenshots (`{before,after}-{1440x900,390x844}-null-fact.png`).

@@ -1,0 +1,9 @@
+$ bun test --ci --parallel=4 --timeout 60000 ./tests/agent-onboarding-source.test.ts ./tests/agent-registry-semantics.test.ts ./tests/agent-config-input.test.ts ./tests/agent-nested-input.test.ts ./tests/agent-cli-parity.test.ts ./tests/agent-routing-semantics.test.ts
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 29 pass
+ 0 fail
+ 413 expect() calls
+Ran 29 tests across 6 files. [12.54s]
+
+Exit status: 0
