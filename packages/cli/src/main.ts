@@ -53,8 +53,7 @@ const compiled = Bun.main.startsWith("/$bunfs");
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {
-  if (jsonMode()) return prefix;
-  return (await client.questIdentity(prefix)).id;
+  return (await startup.client.questIdentity(prefix)).id;
 }
 
 function currentRepo(): string | undefined {
