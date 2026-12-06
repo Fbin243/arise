@@ -1,0 +1,4 @@
+- `bun test` (palette, search navigation, quest freshness): 3 expected regressions before; all 39 passed after, including the 10,002-entry ranking fixture (`tests-before.txt`, `tests-after.txt`).
+- `bun run check:fast`: passed, including all 267 smoke tests (`check-fast.txt`).
+- `bun run build` and `bun run forbidden-paths`: both passed (`build.txt`, `forbidden-paths.txt`).
+- Isolated preview in Chrome via Playwright: no match before; one result with full ID and two-Enter navigation after (`preview-before.txt`, `preview-after.txt`, `{before,after}-{1440x900,390x844}-palette-full-quest-id.png`).

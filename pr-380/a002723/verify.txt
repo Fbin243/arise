@@ -1,0 +1,55 @@
+$ bun run check:fast   # commit 11566781
+exit 0
+(pass) settings validation > drops unknown, invalid and conflicting keymap overrides [0.13ms]
+(pass) settings validation > upgrades legacy shortcut settings to the keymap [0.07ms]
+(pass) settings validation > flags an unsupported version
+(pass) settings validation > resets removed action ids instead of migrating overrides [0.03ms]
+(pass) settings import and export > imports an exported file [0.05ms]
+(pass) settings import and export > rejects invalid JSON, wrong shapes and unknown content [0.02ms]
+
+packages/dashboard/src/time.test.ts:
+(pass) time formatting > maps formats to hour cycle options [0.03ms]
+(pass) time formatting > renders the 24 hour clock and the 12 hour clock differently [0.83ms]
+(pass) time formatting > includes the year in schedules and the date in date times [0.15ms]
+(pass) time formatting > defaults to the stored time format [0.15ms]
+
+packages/dashboard/src/model-options.test.ts:
+(pass) model options keep provider groups sorted and preserve nested model ids [2.47ms]
+(pass) model families merge visually without rewriting actual runtime references [0.04ms]
+
+packages/dashboard/src/rank.test.ts:
+(pass) rankOf > ranks model tiers [0.09ms]
+(pass) rankOf > returns null for unknown or empty models
+
+ 267 pass
+ 0 fail
+ 1034 expect() calls
+Ran 267 tests across 47 files. [1212.00ms]
+
+$ bun test packages/dashboard/src/components/search-navigation.test.tsx packages/dashboard/src/palette.test.ts
+exit 0
+(pass) registry search focuses its own result rather than another list and Enter does not preview or submit [23.10ms]
+(pass) provider browsing exposes keyboard rows after Enter from the search field [25.16ms]
+(pass) model search uses the same edit-to-results handoff and displays OpenAI groups [23.31ms]
+(pass) search with no visible rows leaves edit mode safely without focusing unrelated page content [22.03ms]
+(pass) queued opening scroll does not dismiss a searchable dropdown, but scrolling its anchor still closes it [24.30ms]
+
+packages/dashboard/src/palette.test.ts:
+(pass) palette > keeps existing results for empty queries [0.01ms]
+(pass) palette > keeps existing results for whitespace only queries [0.02ms]
+(pass) palette > keeps existing results for ordinary text queries [0.05ms]
+(pass) palette > keeps existing results for ID prefix with a text match queries [0.02ms]
+(pass) palette > keeps existing results for ID prefix without a text match queries [0.02ms]
+(pass) palette > keeps existing results for unknown ID queries [0.01ms]
+(pass) palette > keeps existing results for wrong ID case queries [0.01ms]
+(pass) palette > keeps existing results for interior whitespace queries [0.01ms]
+(pass) palette > promotes the exact quest once and counts it toward the result limit [7.56ms]
+(pass) palette > shows the keys of a page [0.02ms]
+(pass) palette > prefix matches rank before substring matches [0.01ms]
+(pass) palette > items are searchable only with a query [0.05ms]
+(pass) palette > hint text still matches
+
+ 27 pass
+ 0 fail
+ 133 expect() calls
+Ran 27 tests across 2 files. [2.59s]
