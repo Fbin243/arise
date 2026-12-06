@@ -142,6 +142,7 @@ function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }
   const { text, setText, live, resume } = controls;
   const { entries, total, following, startReview, follow } = useLogHistory(tail, text);
   const viewport = useRef<HTMLDivElement>(null);
+  const logEnd = useRef<HTMLDivElement>(null);
   const focusAfterJump = useRef(false);
   const finding = usePageFindQuery().trim() !== "";
   const paging = usePaging(entries, "Log entries", "", logText);
@@ -160,6 +161,7 @@ function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }
     if (live && focusAfterJump.current) {
       focusAfterJump.current = false;
       element.focus({ preventScroll: true });
+      logEnd.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
   }, [paging.rows, following, finding, lastPage, page, onPage, live]);
   const jump = () => {
@@ -185,6 +187,7 @@ function LogView({ tail, controls }: { tail: LogEntry[]; controls: LogControls }
       role="log" aria-label="Log entries" aria-live="off" tabIndex={0}>
         {paging.rows.map((entry) => <LogLine key={identity(entry)} id={identity(entry)} entry={entry} find={paging.findProps(entry)} />)}
         {entries.length === 0 && <EmptyState title={total === 0 ? "No log entries" : "No matching log entries"} />}
+        <div ref={logEnd} aria-hidden="true" />
       </div>
       <div className={`flex flex-wrap items-start gap-x-4 ${showJump ? "max-sm:sticky max-sm:bottom-[env(safe-area-inset-bottom)] max-sm:z-10" : ""} ${hasPager ? "max-sm:bg-panel" : "max-sm:justify-end"}`}>
         {showJump && <button type="button" className={`${ghostButton} mt-3 max-sm:mb-3 max-sm:bg-panel ${hasPager ? "" : "max-sm:shadow-lg"}`} onClick={jump}>Jump to latest</button>}

@@ -406,7 +406,7 @@ test("jumping from log history restores following across page boundaries", async
   const log = required<HTMLElement>(container, "[role=log]");
   const page = () => required(container, '[aria-current="page"]').textContent;
   expect(page()).toBe("2");
-  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-49");
+  expect(Array.from(log.querySelectorAll("[data-nav-item]")).at(-1)?.getAttribute("data-nav-item")).toBe("file-49");
   await act(async () => required<HTMLElement>(container, '[aria-label="Previous page"]').click());
   const rows = log.textContent;
   await act(async () => history.emit("Entry 50"));
@@ -416,12 +416,12 @@ test("jumping from log history restores following across page boundaries", async
   expect(Source.instances[0]?.closed).toBe(false);
   await act(async () => jumpToLatest(container));
   expect(page()).toBe("2");
-  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-50");
+  expect(Array.from(log.querySelectorAll("[data-nav-item]")).at(-1)?.getAttribute("data-nav-item")).toBe("file-50");
   expect(document.activeElement).toBe(log);
   await act(async () => history.emit("Entry 51"));
   await flush();
   expect(page()).toBe("3");
-  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-51");
+  expect(Array.from(log.querySelectorAll("[data-nav-item]")).at(-1)?.getAttribute("data-nav-item")).toBe("file-51");
 });
 
 test("scrolling up on a single log page keeps the review stable until jumping", async () => {
@@ -455,7 +455,7 @@ test("log bursts retain one thousand entries with bounded DOM and preserve pause
   await flush();
   const log = required<HTMLElement>(container, "[role=log]");
   expect(log.querySelectorAll("[data-nav-item]")).toHaveLength(25);
-  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-1999");
+  expect(Array.from(log.querySelectorAll("[data-nav-item]")).at(-1)?.getAttribute("data-nav-item")).toBe("file-1999");
   expect(log.textContent).toContain("Entry 1999");
   expect(container.textContent).toContain("of 1000");
   await act(async () => required<HTMLButtonElement>(container, '[aria-label="Previous page"]').click());
@@ -469,7 +469,7 @@ test("log bursts retain one thousand entries with bounded DOM and preserve pause
   expect(source.closed).toBe(true);
   expect(log.querySelectorAll("[data-nav-item]")).toHaveLength(25);
   await act(async () => jumpToLatest(container));
-  expect(log.lastElementChild?.getAttribute("data-nav-item")).toBe("file-2000");
+  expect(Array.from(log.querySelectorAll("[data-nav-item]")).at(-1)?.getAttribute("data-nav-item")).toBe("file-2000");
   expect(container.textContent).toContain("of 1000");
 });
 

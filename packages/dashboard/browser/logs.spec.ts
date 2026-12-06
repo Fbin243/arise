@@ -29,7 +29,7 @@ async function openLogs(page: Page, entryCount: number, pageSize: number) {
         id: String(index),
         ts: 100,
         level: "info",
-        msg: `Entry ${index}: ${"A long log message that wraps on mobile. ".repeat(12)}`,
+        msg: index === entryCount - 1 ? "Newest entry" : `Entry ${index}: ${"A long log message that wraps on mobile. ".repeat(12)}`,
         fields: {},
       }));
       return route.fulfill({ json: { entries, cursor: String(entryCount - 1), path: "fixture.jsonl" } });
@@ -72,11 +72,12 @@ for (const { label, entryCount, pageSize, visibleCount, pagerCount } of [
 
     await page.keyboard.press("Tab");
     await expect(jump).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageOffset);
     await page.keyboard.press("Enter");
     await expect(log).toBeFocused();
     await expect(jump).toBeHidden();
     await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1);
     await expect(rows.last()).toHaveAttribute("data-nav-item", `file-${entryCount - 1}`);
-    expect(await page.evaluate(() => window.scrollY)).toBe(pageOffset);
+    await expect(rows.last()).toBeInViewport({ ratio: 1 });
   });
 }
