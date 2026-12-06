@@ -1,0 +1,4 @@
+- `bun run check:fast` (267 passed), `bun run build`, and `bun run forbidden-paths` passed: `check-fast.txt`, `build.txt`, `forbidden-paths.txt`.
+- `bun test --isolate` (164 related tests passed) and targeted Chromium (7 passed): `related-tests.txt`, `chromium.txt`. The board regression failed on the missing request before the fix: `board-before.txt`.
+- Preview API replay passed: `api-before.txt` shows the list omitted the request; `api-after.txt` shows it while pending, then `null` after approval. The open board refreshed and kept the quest.
+- Isolated Chrome preview screenshots: `before-1440x900-approval-card.png`, `after-1440x900-approval-card.png`; `before-1024x700-approval-card.png`, `after-1024x700-approval-card.png`; `before-390x844-approval-card.png`, `after-390x844-approval-card.png`.
