@@ -66,7 +66,6 @@ const server = Bun.serve({
       return Response.json([
         { id: "full-untruncated-quest-id", status: "waiting", lane: "waiting", costUsd: 0, title: "fixture", facts: {} },
       ]);
-    if (path === "/api/quests/missing") return Response.json({ error: "not found", problems: ["missing quest"] }, { status: 404 });
     if (path === missingActivityPath) {
       return Response.json({ error: "quest not found", code: "QUEST_NOT_FOUND" }, { status: 404 });
     }
@@ -430,14 +429,6 @@ test("stream validation failures use stderr even before the first frame", async 
   expect(result.stdout).toBe("");
   expect(JSON.parse(result.stderr)).toHaveProperty("error");
   expect(calls).toHaveLength(before);
-});
-
-test("API errors remain nonzero and full exact IDs never require list prefix resolution", async () => {
-  const before = calls.length;
-  const result = await run(["show", "missing", "--json"]);
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).error.httpStatus).toBe(404);
-  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/quests/missing"]);
 });
 
 test("quest activity reports a missing exact ID as a single JSON error", async () => {

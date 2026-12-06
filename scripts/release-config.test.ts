@@ -113,7 +113,16 @@ test("the primary CI gate preserves every full-check coverage and schema command
     expect(steps[index]?.if).toBeUndefined();
     previous = index;
   }
-  expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
+  const checkout = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+  const coverageBase = steps.findIndex((step) => step.name === "Set diff coverage base");
+  expect(steps[checkout]?.with?.["fetch-depth"]).toBe(2);
+  expect(steps[checkout]?.if).toBeUndefined();
+  expect(coverageBase).toBeGreaterThan(checkout);
+  expect(coverageBase).toBeLessThan(steps.findIndex((step) => step.run === "bun run coverage:diff"));
+  expect(steps[coverageBase]?.if).toBeUndefined();
+  expect(steps[coverageBase]?.run).toBe(
+    `git update-ref refs/remotes/origin/main '\${{ github.event_name == 'pull_request' && 'HEAD^1' || 'HEAD' }}'`,
+  );
 });
 
 test("only macOS CI confirms isolated slow starts without raising its startup limit", async () => {

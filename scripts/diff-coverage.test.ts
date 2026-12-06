@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { addedLines, coverageBase, isMeasured, measureDiff } from "./diff-coverage.js";
 import { parseLcov } from "./lcov.js";
 
@@ -64,6 +65,32 @@ describe("coverageBase", () => {
       run(["checkout", "--orphan", "unrelated"]);
       run(["commit", "--allow-empty", "-m", "unrelated"]);
       expect(() => coverageBase(root)).toThrow("no merge base");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the tested main revision from a depth-two CI checkout", () => {
+    const { root, run } = repository();
+    try {
+      run(["branch", "main"]);
+      writeFileSync(join(root, "fixture.txt"), "feature\n");
+      run(["add", "fixture.txt"]);
+      run(["commit", "-m", "feature"]);
+      run(["checkout", "main"]);
+      run(["commit", "--allow-empty", "-m", "main"]);
+      const base = run(["rev-parse", "HEAD"]);
+      run(["merge", "--no-ff", "--no-edit", "feature"]);
+      const checkout = join(root, "checkout");
+      run(["clone", "--depth=2", "--branch=main", pathToFileURL(root).href, checkout]);
+
+      expect(run(["-C", checkout, "rev-parse", "--is-shallow-repository"])).toBe("true");
+      run(["-C", checkout, "update-ref", "refs/remotes/origin/main", "HEAD^1"]);
+      expect(coverageBase(checkout)).toBe(base);
+      expect(run(["-C", checkout, "diff", "--name-only", coverageBase(checkout), "HEAD"])).toBe("fixture.txt");
+
+      run(["-C", checkout, "update-ref", "refs/remotes/origin/main", "HEAD"]);
+      expect(coverageBase(checkout)).toBe(run(["rev-parse", "HEAD"]));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
