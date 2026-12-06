@@ -35,6 +35,7 @@ import { daemonControlCommands, doctorExtraCommands, extrasCommands } from "./su
 import { eventCommand } from "./stream-command.js";
 import { upgradeCommand } from "./upgrade-command.js";
 import { dialogueCommand } from "./page-command.js";
+import { validateCommandOptions } from "./option-validation.js";
 
 function initialClient(): { client: AriseApi; error?: unknown } {
   try {
@@ -81,7 +82,8 @@ function parseLabels(text: string | undefined): Record<string, string> {
   return Object.fromEntries(pairs);
 }
 
-function selectedQuestCommand(prompt: string, rawArgs: string[]): SubCommandsDef[string] | undefined {
+function selectedQuestCommand(prompt: string | undefined, rawArgs: string[]): SubCommandsDef[string] | undefined {
+  if (prompt === undefined || !Object.hasOwn(namedQuestCommands, prompt)) return;
   if (rawArgs[0] !== prompt && rawArgs.includes("--")) return;
   return namedQuestCommands[prompt];
 }
@@ -482,6 +484,7 @@ export async function runCli(raw: string[] = process.argv.slice(2)): Promise<voi
       return;
     }
     await runOutput(normalized.json, async () => {
+      await validateCommandOptions(main, normalized.args, { command: quest, select: selectedQuestCommand });
       if (startup.error !== undefined) throw startup.error;
       if (normalized.deprecated) console.error("pack config --json <object> is deprecated; use --config-json or --config-file");
       if (normalized.args.length === 0) await runMain(main, { rawArgs: normalized.args });
