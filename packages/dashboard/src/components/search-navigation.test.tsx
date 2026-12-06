@@ -43,7 +43,7 @@ afterAll(async () => {
 });
 
 function Shortcuts({ children }: { children: ReactNode }) {
-  useKeymap({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined });
+  useKeymap({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined, onNewQuest: () => undefined });
   return children;
 }
 

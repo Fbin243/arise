@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { inSidebar, itemIdOf, rememberItem, restoreItem } from "./list-nav";
 import type { Route } from "./router";
 
-export function useListMemory(route: Route): void {
+export function useListMemory(route: Route, suppressRestoration: boolean): void {
   const previous = useRef<Route>(route);
   const current = useRef<Route>(route);
   current.current = route;
@@ -18,6 +18,6 @@ export function useListMemory(route: Route): void {
   useEffect(() => {
     const before = previous.current;
     previous.current = route;
-    if (route.id === null && before.id !== null && before.tab === route.tab && !inSidebar()) restoreItem(route.tab);
-  }, [route]);
+    if (!suppressRestoration && route.id === null && before.id !== null && before.tab === route.tab && !inSidebar()) restoreItem(route.tab);
+  }, [route, suppressRestoration]);
 }

@@ -1,11 +1,12 @@
 import { IconButton } from "../components/IconButton";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Lane, Quest } from "../api";
 import { matchesQuery } from "../filter";
 import { asRecord, asString } from "../json";
 import { LANES } from "../lanes";
 import { questListOptions, useQuestFallback } from "../quest-queries";
+import { QuestComposerRequest } from "../quest-composer-request";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
 import { EmptyState, ErrorState } from "../components/EmptyState";
@@ -75,11 +76,20 @@ function SessionsView({ view, onView }: ViewProps) {
 let rememberedView: QuestView = "board";
 
 function QuestsHome() {
-  const [view, setView] = useState<QuestView>(rememberedView);
+  const completeComposerRequest = useContext(QuestComposerRequest);
+  const [selectedView, setView] = useState<QuestView>(rememberedView);
+  const view = completeComposerRequest === null ? selectedView : "board";
   const change = (next: QuestView) => {
     rememberedView = next;
     setView(next);
   };
+  useLayoutEffect(() => {
+    if (completeComposerRequest === null) return;
+    rememberedView = "board";
+    setView("board");
+    document.querySelector<HTMLInputElement>("[data-shortcut-target='quest-prompt']")?.focus();
+    completeComposerRequest();
+  }, [completeComposerRequest]);
   return view === "sessions" ? <SessionsView view={view} onView={change} /> : <QuestList view={view} onView={change} />;
 }
 

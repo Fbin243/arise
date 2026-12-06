@@ -39,25 +39,26 @@ afterAll(async () => {
   }
 });
 
-function Harness({ route }: { route: Route }) {
-  useListMemory(route);
+function Harness({ route, suppressRestoration }: { route: Route; suppressRestoration: boolean }) {
+  useListMemory(route, suppressRestoration);
   return <>
     <nav aria-label="Main"><a href="#/agents" aria-current="page">Agents</a></nav>
     <main id="main" tabIndex={-1} data-nav-page={route.tab}>
       <button type="button" data-nav-item="one">One</button>
       <button type="button" data-nav-item="two">Two</button>
+      <input aria-label="Quest prompt" />
     </main>
     <div><button type="button" data-nav-item="outside">Outside list</button></div>
   </>;
 }
 
-async function render(route: Route) {
+async function render(route: Route, suppressRestoration = false) {
   if (!root) {
     const container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
   }
-  await act(() => root?.render(<Harness route={route} />));
+  await act(() => root?.render(<Harness route={route} suppressRestoration={suppressRestoration} />));
 }
 
 function element(selector: string) {
@@ -85,4 +86,16 @@ test("closing a preview via its sidebar link does not move focus back into the o
   await Bun.sleep(80);
   expect(document.activeElement).toBe(element("nav a"));
   expect(recallItem("agents")).toBe("two");
+});
+
+test("an explicit composer request skips list restoration even after the request clears", async () => {
+  const home = { tab: "quests", id: null } as const;
+  await render({ tab: "quests", id: "one" });
+  await act(() => element('[data-nav-item="one"]').focus());
+  const prompt = element('[aria-label="Quest prompt"]');
+  await act(() => prompt.focus());
+  await render(home, true);
+  expect(document.activeElement).toBe(prompt);
+  await render(home);
+  expect(document.activeElement).toBe(prompt);
 });
