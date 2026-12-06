@@ -28,6 +28,7 @@ const deliveryLabels = {
   connecting: "Connecting…",
   reconnecting: "Reconnecting…",
   disconnected: "Disconnected",
+  offline: "Offline",
   active: "Live delivery active",
   paused: "Paused",
 };
@@ -94,28 +95,55 @@ function useTail(level: LogLevel, live: boolean, snapshot: LogsView) {
   useEffect(() => {
     setConnection("connecting");
     if (!live) return;
-    const params = new URLSearchParams({ level });
-    if (cursor.current !== undefined) params.set("cursor", cursor.current);
-    const es = new EventSource(`/api/logs/stream?${params}`);
-    let closed = false;
+    let offline = !window.navigator.onLine;
+    let source: EventSource | undefined;
     const batch = frameBatch<LogEntry>((incoming) => setEntries((current) => mergeLogs(current, incoming)), undefined, KEEP);
-    es.addEventListener("log", (ev) => {
-      if (closed || !(ev instanceof MessageEvent) || typeof ev.data !== "string") return;
-      const entry = parseLogEvent(ev.data);
-      if (entry === null) return;
-      if (entry.id !== undefined) cursor.current = entry.id;
-      batch.push(entry);
-    });
-    es.addEventListener("ready", (ev) => {
-      if (closed || !(ev instanceof MessageEvent)) return;
-      if (ev.lastEventId) cursor.current = ev.lastEventId;
-      setConnection("active");
-    });
-    es.addEventListener("error", () => {
-      if (closed) return;
-      setConnection(es.readyState === EventSource.CLOSED ? "disconnected" : "reconnecting");
-    });
-    return () => { closed = true; batch.flush(); es.close(); };
+    function connect() {
+      const params = new URLSearchParams({ level });
+      if (cursor.current !== undefined) params.set("cursor", cursor.current);
+      const es = new EventSource(`/api/logs/stream?${params}`);
+      source = es;
+      es.addEventListener("log", (ev) => {
+        if (source !== es || !(ev instanceof MessageEvent) || typeof ev.data !== "string") return;
+        const entry = parseLogEvent(ev.data);
+        if (entry === null) return;
+        if (entry.id !== undefined) cursor.current = entry.id;
+        batch.push(entry);
+      });
+      es.addEventListener("ready", (ev) => {
+        if (source !== es || !(ev instanceof MessageEvent)) return;
+        if (ev.lastEventId) cursor.current = ev.lastEventId;
+        if (!offline) setConnection("active");
+      });
+      es.addEventListener("error", () => {
+        if (source !== es || offline) return;
+        setConnection(es.readyState === EventSource.CLOSED ? "disconnected" : "reconnecting");
+      });
+    }
+    function onOffline() {
+      offline = true;
+      setConnection("offline");
+    }
+    function onOnline() {
+      if (!offline) return;
+      offline = false;
+      setConnection("reconnecting");
+      if (source?.readyState === EventSource.CONNECTING) return;
+      source?.close();
+      connect();
+    }
+    if (offline) setConnection("offline");
+    connect();
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      const closing = source;
+      source = undefined;
+      batch.flush();
+      closing?.close();
+    };
   }, [level, live]);
   return { entries, connection };
 }

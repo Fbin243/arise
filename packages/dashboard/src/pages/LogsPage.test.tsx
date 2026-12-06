@@ -18,6 +18,7 @@ class Source extends window.EventTarget {
   constructor(readonly url: string) { super(); Source.instances.push(this); }
   close() { this.readyState = Source.CLOSED; }
   ready(cursor: string) {
+    this.readyState = Source.OPEN;
     this.dispatchEvent(new window.MessageEvent("ready", { lastEventId: cursor }));
   }
   error(readyState: number) {
@@ -111,6 +112,13 @@ test("log delivery reconnects without resetting the selected Live mode, search, 
   expect(search.value).toBe("Entry");
   expect(live.checked).toBe(true);
   expect(Source.instances).toEqual([source]);
+  await act(async () => window.dispatchEvent(new window.Event("offline")));
+  expect(status.textContent).toBe("Offline");
+  await act(async () => source.error(Source.CONNECTING));
+  expect(status.textContent).toBe("Offline");
+  await act(async () => window.dispatchEvent(new window.Event("online")));
+  expect(status.textContent).toBe("Reconnecting…");
+  expect(Source.instances).toEqual([source]);
   await act(async () => source.ready("62"));
   expect(status.textContent).toBe("Live delivery active");
   await act(async () => source.log(63));
@@ -153,4 +161,36 @@ test("changing level waits for its snapshot and pause ignores obsolete stream ca
   await act(async () => required<HTMLInputElement>(container, 'input[value="live"]').click());
   expect(latestSource().url).toBe("/api/logs/stream?level=warn&cursor=21");
   expect(required(container, '[role="status"]').textContent).toBe("Connecting…");
+});
+
+test("browser offline without a source error requires a new ready while preserving older logs", async () => {
+  const container = await render(async () => Response.json({ entries: Array.from({ length: 60 }, (_, index) => entry(index + 1)), cursor: "60" }));
+  const source = latestSource();
+  const status = required(container, '[role="status"]');
+  const live = required<HTMLInputElement>(container, 'input[value="live"]');
+  const log = required(container, '[role="log"]');
+  await act(async () => source.ready("61"));
+  await act(async () => required<HTMLElement>(container, '[aria-label="Previous page"]').click());
+  const history = log.textContent;
+  await act(async () => window.dispatchEvent(new window.Event("offline")));
+  expect(status.textContent).toBe("Offline");
+  expect(live.checked).toBe(true);
+  expect(log.textContent).toBe(history);
+  expect(source.readyState).toBe(Source.OPEN);
+  await act(async () => source.ready("62"));
+  expect(status.textContent).toBe("Offline");
+  await act(async () => window.dispatchEvent(new window.Event("online")));
+  expect(source.readyState).toBe(Source.CLOSED);
+  const replacement = latestSource();
+  expect(replacement.url).toBe("/api/logs/stream?level=info&cursor=62");
+  expect(status.textContent).toBe("Reconnecting…");
+  await act(async () => source.ready("obsolete"));
+  expect(status.textContent).toBe("Reconnecting…");
+  await act(async () => { replacement.ready("63"); replacement.log(64); });
+  await settle();
+  expect(status.textContent).toBe("Live delivery active");
+  expect(live.checked).toBe(true);
+  expect(log.textContent).toBe(history);
+  await act(async () => required<HTMLElement>(container, '[aria-label="Next page"]').click());
+  expect(log.textContent).toContain("Entry 64");
 });
