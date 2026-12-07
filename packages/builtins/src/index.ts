@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import type { Module } from "@arise/sdk";
 import { code } from "./code/index.js";
+import { doctor } from "./doctor/module.js";
 import { repo } from "./git/module.js";
 import { lazyClientFactory } from "./github/client.js";
 import { createGithubModule, githubService } from "./github/index.js";
@@ -22,6 +23,7 @@ export function builtinModules(github: ClientFactory = lazyClientFactory(), asse
     { def: router, assets: resolve(assetsDir, "router") },
     { def: repo, assets: "" },
     { def: code, assets: resolve(assetsDir, "code") },
+    { def: doctor, assets: "" },
     { def: createGithubModule(github), assets: resolve(assetsDir, "github"), service: githubService(github) },
     { def: telegram, assets: "", service: telegramService },
   ];
@@ -56,4 +58,5 @@ export type {
 } from "./git/workdir-types.js";
 export type { BuiltinService, ServiceHandle } from "./service.js";
 export { resolveGithubToken } from "./github/token.js";
+export { DoctorConfigSchema } from "./doctor/config.js";
 export { parsePlanReply } from "./code/plan-protocol.js";

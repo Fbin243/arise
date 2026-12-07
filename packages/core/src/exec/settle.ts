@@ -102,6 +102,9 @@ function apply(s: Settling, event: StepEvent): Promise<boolean> {
   const { d, questId, step } = s;
   const ctx = transitionCtx(d, questId, step);
   const applied = d.life.machine.step(questId, step.id, event, ctx);
+  if (event.type === "outcome" && (event.kind === "fail" || event.kind === "revise")) {
+    d.life.event(questId, `step.${event.kind}`, JSON.stringify({ step: step.id, detail: event.detail.slice(0, 4000) }));
+  }
   countRetry(s, event, applied);
   return drain(s, applied);
 }

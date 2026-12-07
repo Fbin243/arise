@@ -4,6 +4,7 @@ import type { AutomationService } from "./automation-service.js";
 import type { ConfigRuntime } from "./config-runtime.js";
 import { type CheckStatus, type DoctorContext, type DoctorReport, runDoctor } from "./doctor.js";
 import { type Kernel, runtimeScopeOf } from "./kernel.js";
+import { scanQuestHealth } from "./quest-health.js";
 
 export interface WatchdogSummary {
   findings: number;
@@ -17,6 +18,7 @@ function errorText(e: unknown): string {
 }
 
 export class RecoveryService {
+  diagnose: ((id: string) => Promise<unknown>) | undefined;
   private last: CheckStatus = "ok";
   private report: DoctorReport | undefined;
 
@@ -90,6 +92,7 @@ export class RecoveryService {
       }
     }
     const watchers = await this.watcherChanges(now);
+    await this.scanHealth(now);
     const report = await this.doctor(now);
     this.report = report;
     if (report.status === "fail" && this.last !== "fail") {
@@ -101,6 +104,21 @@ export class RecoveryService {
     }
     this.last = report.status;
     return { findings, advanced, watchers, doctor: report.status };
+  }
+
+  private async scanHealth(now: number): Promise<void> {
+    for (const id of await scanQuestHealth(this.k, this.config, now)) {
+      try {
+        await this.diagnose?.(id);
+      } catch (error) {
+        const detail = errorText(error);
+        const key = `doctor-error:${id}:${detail}`;
+        if (!this.k.store.events.byKey("arise.doctor.error", key)) {
+          this.k.bus.emit("arise.doctor.error", { quest: id, detail }, { key, source: "quest-doctor" });
+          this.k.life.event(id, "doctor.error", detail);
+        }
+      }
+    }
   }
 
   private async tell(questId: string, kind: "failed" | "info" | "needs_human", title: string, text: string): Promise<void> {

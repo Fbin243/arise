@@ -2,6 +2,7 @@ import { type QuestRow, type Store, type StepFacts, displayOf, parsePause } from
 import { z } from "zod";
 import { planView } from "./plan-view.js";
 import type { questSteps } from "./quest-steps.js";
+import { questHealth } from "./quest-health.js";
 
 const RouteFactSchema = z.object({
   by: z.enum(["explicit", "channel", "static", "script", "llm"]),
@@ -26,6 +27,7 @@ function progressOf(steps: StepList, q: QuestRow) {
 export function questView(store: Store, factsOf: FactsOf, steps: StepList, q: QuestRow) {
   const display = displayOf(store, q.id, factsOf(q));
   const facts = store.facts.all(q.id);
+  const health = questHealth(store, q);
   return {
     id: q.id,
     repoId: q.repo_id,
@@ -36,7 +38,8 @@ export function questView(store: Store, factsOf: FactsOf, steps: StepList, q: Qu
     stage: q.stage,
     activity: q.activity,
     status: display.status,
-    lane: display.lane,
+    lane: health?.stuck.length ? ("needs_you" as const) : display.lane,
+    ...(health === null ? {} : { doctor: health }),
     needsHumanReason: q.needs_human_reason,
     pause: parsePause(store.stepState.pause(q.id)) ?? null,
     progress: progressOf(steps, q),

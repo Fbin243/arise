@@ -27,6 +27,8 @@ import { QuestQueries } from "./quest-queries.js";
 import { RequestService } from "./requests.js";
 import { MaintenanceGate } from "./maintenance.js";
 import { RecoveryService } from "./recovery-service.js";
+import { doctorRuntime } from "./doctor-runtime.js";
+import { startQuestDoctor } from "./quest-doctor.js";
 import { bindStepChat } from "./step-chat.js";
 
 export type { RepoRuntime } from "./config-runtime.js";
@@ -79,6 +81,7 @@ export class QuestService {
     );
     this.queries = new QuestQueries(this.kernel, this.config);
     this.recovery = new RecoveryService(this.kernel, this.config, this.automation, doctor);
+    this.recovery.diagnose = (id) => startQuestDoctor(this, id);
     this.automation.wire(this);
     this.maintenance = new MaintenanceGate({
       pause: () => this.automation.pause(),
@@ -100,6 +103,7 @@ export class QuestService {
         for (const fn of [...this.repoListeners]) await fn(path);
       },
     });
+    for (const runtime of this.kernel.runtimes.list()) this.kernel.runtimes.register(doctorRuntime(this, runtime));
     bindStepChat(this);
   }
 
@@ -145,6 +149,10 @@ export class QuestService {
 
   get ports(): EnginePorts {
     return this.kernel.options.ports;
+  }
+
+  get doctorTranscript() {
+    return this.kernel.options.doctorTranscript;
   }
 
   get home(): string | null {

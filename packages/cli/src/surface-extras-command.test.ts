@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AriseApi } from "./api.js";
 import { runOutput } from "./output.js";
+import { questDispatchCommands } from "./quest-surface-command.js";
 import {
   daemonControlCommands,
   doctorExtraCommands,
@@ -42,6 +43,7 @@ const command = defineCommand({
     route: defineCommand({ subCommands: routeExtraCommands(client) }),
     daemon: defineCommand({ subCommands: daemonControlCommands(client) }),
     doctor: defineCommand({ subCommands: doctorExtraCommands(client) }),
+    quest: defineCommand({ subCommands: questDispatchCommands(client) }),
   },
 });
 let log: ReturnType<typeof spyOn<typeof console, "log">>;
@@ -169,6 +171,8 @@ test("explicit pipeline run sends complete repo prompt facts with exact encoded 
 for (const [rawArgs, operation, path, method] of [
   [["daemon", "restart"], "daemon_restart", "/restart", "POST"],
   [["doctor", "scan"], "doctor_scan", "/health/doctor/scan", "POST"],
+  [["doctor", "quests"], "doctor_quests", "/health/doctor/quests", "GET"],
+  [["quest", "doctor", "q1"], "quest_doctor", "/quests/q1/doctor", "POST"],
   [["doctor", "get"], "doctor_get", "/health/doctor", "GET"],
   [["doctor", "get", "--cached"], "doctor_get", "/health/doctor?cached=1", "GET"],
 ] as const) {

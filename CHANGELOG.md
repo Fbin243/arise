@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Stopped or rejected quests move to a separate Terminated lane on the board, the quest list filter and the CLI instead of mixing with completed quests, and raise no alerts.
+- Quest Doctor detects repeated failures, revision cycles, event silence and old human waits using the existing watchdog. Dashboard, CLI and MCP expose evidence and a bounded doctor child with explicit solution approval and short-lived parent-scoped recovery tools. Direct filesystem/YAML repair is intentionally denied.
 - Discuss with a pipeline step's existing agent through the dashboard, HTTP, CLI or MCP without revising or advancing the quest. Apply refreshes structured outputs while approval remains waiting.
 
 ### Fixed

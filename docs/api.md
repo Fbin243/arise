@@ -99,6 +99,9 @@ Expect `{"ok": true, "stop": false}` when global STOP is clear. A minimal health
 - `GET /api/events`: SSE `ready`, `change`, `activity`, `ping`. Change events carry CDC batches; activity events carry agent activity.
 - `GET /api/health/doctor`: `{ status, at, checks }`; `?cached=1` prefers the latest report.
 - `POST /api/health/doctor/scan`: run watchdog checks now.
+- `GET /api/health/doctor/quests`: detected quest evidence and gate reminders.
+- `POST /api/quests/:id/doctor`: start or reuse a scoped doctor child; `GET` reads reports.
+- `POST /api/quests/:id/doctor/decide`: approve `{child, solution}` or re-diagnose with `{child, feedback}`. See [Quest Doctor](quest-doctor.md).
 - `GET /api/metrics`: `{ families }`; `?format=prometheus` returns Prometheus text. `arise_routes_total{route,tier,outcome}` counts request resolutions (`outcome` is `routed` or `rejected`).
 
 ## Reviewed upgrades

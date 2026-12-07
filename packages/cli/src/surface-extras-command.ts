@@ -113,6 +113,13 @@ export function daemonControlCommands(client: AriseApi): SubCommandsDef {
 export function doctorExtraCommands(client: AriseApi): SubCommandsDef {
   const doctor = client.hc.api.health.doctor;
   return {
+    quests: defineCommand({
+      meta: { name: "quests", description: "List detected stuck quests and gate reminders" },
+      async run({ args }) {
+        argumentsOf(args, []);
+        result(await unwrap(doctor.quests.$get()));
+      },
+    }),
     get: defineCommand({
       meta: { name: "get", description: "Read doctor report; even cached requests may probe runtime if no report exists" },
       args: { cached: { type: "boolean", description: "Prefer cached report" } },

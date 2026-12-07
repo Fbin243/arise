@@ -19,6 +19,9 @@ describe("TransitionsRepo", () => {
       ["a", "ready", "running", "start", 2],
     ]);
     expect(rows[0]?.id).toBeLessThan(rows[1]?.id ?? 0);
+    expect(store.transitions.recent(questId, 1)).toEqual(rows.slice(-1));
+    expect(store.transitions.recent(questId, 10)).toEqual(rows);
+    expect(store.transitions.recent("other", 10)).toEqual([]);
   });
 
   it("reads the log from a watermark and reports the latest id", () => {

@@ -5,7 +5,7 @@ test("builtins export define* contributions without an Integration wrapper", () 
   const modules = builtinModules(() => {
     throw new Error("unused");
   });
-  expect(modules.map((m) => m.def.id)).toEqual(["router", "repo", "code", "github", "telegram"]);
+  expect(modules.map((m) => m.def.id)).toEqual(["router", "repo", "code", "doctor", "github", "telegram"]);
   expect(modules.find((m) => m.def.id === "code")?.def.actions?.map((a) => a.id)).toEqual(["code.plan", "code.verify"]);
   expect(modules.find((m) => m.def.id === "github")?.def.actions?.map((a) => a.id)).toEqual(["github.open-pr", "github.merge"]);
   expect(modules.find((m) => m.def.id === "router")?.def.actions?.map((a) => a.id)).toEqual(["router.route"]);

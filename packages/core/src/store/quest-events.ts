@@ -78,4 +78,18 @@ export class QuestEventsRepo {
   questIdOf(eventId: string): string | undefined {
     return this.db.get(this.db.qb.selectFrom("quest_events").select("quest_id").where("id", "=", eventId))?.quest_id;
   }
+
+  recent(questId: string, limit: number): QuestEventRow[] {
+    return this.db
+      .all(
+        this.db.qb
+          .selectFrom("quest_events")
+          .select(["id", "kind", "detail", "ts"])
+          .where("quest_id", "=", questId)
+          .orderBy("ts", "desc")
+          .orderBy(sql`rowid`, "desc")
+          .limit(limit),
+      )
+      .reverse();
+  }
 }

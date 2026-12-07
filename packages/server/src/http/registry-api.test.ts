@@ -126,7 +126,8 @@ describe("integrations api", () => {
     const r = await ctx.call("GET", "/integrations");
     const list = r.data["items"] as { id: string; source: string; status: string; steps: string[]; problems: string[] }[];
     const byId = Object.fromEntries(list.map((e) => [e.id, e]));
-    expect(Object.keys(byId).sort()).toEqual(["code", "github", "repo", "router", "telegram"]);
+    expect(Object.keys(byId).sort()).toEqual(["code", "doctor", "github", "repo", "router", "telegram"]);
+    expect(byId["doctor"]).toMatchObject({ status: "active", steps: [] });
     expect(byId["code"]).toMatchObject({ status: "active", steps: ["code.plan", "code.verify"] });
     expect(byId["github"]).toMatchObject({ status: "active", steps: ["github.open-pr", "github.merge"] });
     expect(byId["telegram"]?.status).toBe("invalid");

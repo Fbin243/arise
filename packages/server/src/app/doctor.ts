@@ -3,6 +3,7 @@ import { OPENCODE_UNAVAILABLE } from "@arise/adapters";
 import { evaluateHealth, parsePause, probeRuntimes, scanQuests } from "@arise/core";
 import type { RuntimeScope, Store, WatchService } from "@arise/core";
 import type { ConfigRuntime } from "./config-runtime.js";
+import { healthFindings } from "./quest-health.js";
 
 export interface DoctorScope {
   store: Store;
@@ -95,6 +96,9 @@ function quests(scope: DoctorScope, now: number): DoctorCheck[] {
   for (const rt of scope.config.repos.values()) {
     const { findings } = scanQuests({ store: scope.store, config: rt.config, pipeline: rt.pipeline, repoId: rt.id, now, dry: true });
     for (const f of findings) (f.kind === "stuck" ? stuck : old).push(`${f.questId.slice(0, 8)} ${f.detail}`);
+  }
+  for (const item of healthFindings(scope.store)) {
+    stuck.push(...item.stuck.map((f) => `${item.quest.slice(0, 8)} ${f.detail}`));
   }
   const quota = scope.store.stepState.pausedQuests().filter((r) => parsePause(r.pause)?.reason === "quota").length;
   const out: DoctorCheck[] = [];

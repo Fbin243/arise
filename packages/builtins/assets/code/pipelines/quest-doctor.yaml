@@ -1,0 +1,65 @@
+description: Diagnose a stuck parent, obtain explicit solution approval, apply scoped recovery and check progress.
+limits:
+  maxLoops: 3
+  maxMinutes: 10
+  maxCostUsd: 1
+steps:
+  - id: diagnose
+    uses: agent
+    with:
+      agent: quest-doctor
+      prompt: "Read the parent through arise_quest_get and arise_quest_timeline. Diagnose the root cause and return the structured report. Feedback from the human: {{ doctor.feedback }}"
+      outputs:
+        type: object
+        additionalProperties: false
+        required: [health, root_cause, evidence, solutions]
+        properties:
+          health: { type: string }
+          root_cause: { type: string }
+          evidence:
+            type: array
+            items: { type: string }
+          solutions:
+            type: array
+            maxItems: 5
+            items:
+              type: object
+              additionalProperties: false
+              required: [id, summary, actions, risk]
+              properties:
+                id: { type: string }
+                summary: { type: string }
+                risk: { type: string }
+                actions:
+                  type: array
+                  maxItems: 5
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [kind]
+                    properties:
+                      kind: { enum: [retry, unpause, resume] }
+                      step: { type: string }
+                      text: { type: string }
+  - id: approval
+    uses: approval
+    needs: [diagnose]
+    with:
+      message: Choose a doctor solution on the parent quest. Generic approval cannot authorize recovery actions.
+    on:
+      revise:
+        goto: diagnose
+      fail:
+        goto: diagnose
+  - id: fix
+    uses: agent
+    needs: [approval]
+    with:
+      agent: quest-doctor
+      prompt: "Call arise_doctor_apply once. It executes only the human-approved solution; report the outcome without taking other actions."
+  - id: verify
+    uses: agent
+    needs: [fix]
+    with:
+      agent: quest-doctor
+      prompt: "Read the parent through arise_quest_get. Determine whether it resumed or advanced compared with the report. Do not claim recovery merely because an action was accepted. If it remains blocked, report that explicitly."

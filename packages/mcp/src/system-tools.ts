@@ -20,6 +20,7 @@ export function registerSystemTools(ctx: ToolContext): void {
     run: (a) => unwrap(c.health.doctor.$get({ query: a.cached === undefined ? {} : { cached: a.cached ? "1" : "0" } })),
   });
   register(ctx, { name: "arise_doctor_scan", operation: "doctor_scan", shape: {}, run: () => unwrap(c.health.doctor.scan.$post()) });
+  register(ctx, { name: "arise_doctor_quests", operation: "doctor_quests", shape: {}, run: () => unwrap(c.health.doctor.quests.$get()) });
   register(ctx, {
     name: "arise_metrics_get",
     operation: "metrics_get",

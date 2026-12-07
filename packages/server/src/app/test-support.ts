@@ -54,6 +54,7 @@ export function setup(
     onRegistriesReload?: ServiceOptions["onRegistriesReload"];
     staticHandler?: HttpDeps["staticHandler"];
     repo?: ServiceOptions["ports"]["repo"];
+    doctorTranscript?: ServiceOptions["doctorTranscript"];
     dbPath?: string;
     modules?: ServiceOptions["modules"];
   } = {},
@@ -81,9 +82,10 @@ export function setup(
     home,
     env: createEnv(readProcessEnv()),
     runtimes: () => fake.runtimeRegistry,
+    ...(hooks.doctorTranscript === undefined ? {} : { doctorTranscript: hooks.doctorTranscript }),
+    ...(hooks.modules === undefined ? {} : { modules: hooks.modules }),
     ...(telemetry === undefined ? {} : { telemetry }),
     ...(onRegistriesReload === undefined ? {} : { onRegistriesReload }),
-    ...(hooks.modules === undefined ? {} : { modules: hooks.modules }),
   });
   const rt = engine.config.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);

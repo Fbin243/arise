@@ -28,6 +28,7 @@ import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
 import { PromptArea } from "../components/PromptArea";
 import { WorkdirBrowser } from "../components/changes/WorkdirBrowser";
+import { QuestDoctor } from "../components/QuestDoctor";
 import { StepChat } from "../StepChat";
 import {
   actions,
@@ -284,6 +285,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
         <ActionBar quest={data} flags={flags} lock={lock} hasDecision={decision !== null} />
       )} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
+      <QuestDoctor quest={data} />
       <StepChat id={data.id} terminal={data.lane === "done"} />
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
