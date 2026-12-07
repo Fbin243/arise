@@ -4,10 +4,31 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.5.21] - 2026-12-07
+
+### Summary
+
+Upgrade snapshots keep only essential Arise application state, and update reviews keep the version, progress and installation consent visible without expanding long release notes or technical details.
+
 ### Fixed
 
 - The update panel keeps the version, progress and installation consent together. Release notes, verification fields, backup details and operation history expand on demand, remain searchable and no longer fill the initial view.
 - Upgrade snapshots now contain only Arise-owned application state, not OpenCode data, browser profiles, discovery source copies, caches, logs or workdirs. Rollback leaves excluded data in place and retains support for older whole-home snapshots.
+- Replaying a rejected request preserves its route diagnostics.
+- The command palette finds quests by their full ID.
+
+### Upgrade notes
+
+- Database snapshots remain required for migration rollback. New snapshots preserve excluded runtime and browser data in place rather than backing up or restoring it; older snapshots retain their original restore scope.
+- Older installed updaters still use their own backup implementation. Publishing or downloading this release does not change an older updater already running on the machine.
+- Backup size depends on the application's retained state. The narrower scope does not establish the cause of an earlier backup failure or guarantee compatibility of external runtimes.
+
+### References
+
+- [#364](https://github.com/Fbin243/arise/pull/364): retain route diagnostics when replaying a rejected request.
+- [#380](https://github.com/Fbin243/arise/pull/380): find quests by full ID in the command palette.
+- [#382](https://github.com/Fbin243/arise/pull/382): narrow upgrade backups and compact update reviews.
+- [Full changes](https://github.com/Fbin243/arise/compare/v1.5.20...v1.5.21)
 
 ## [1.5.20] - 2026-12-06
 
