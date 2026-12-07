@@ -795,6 +795,14 @@ export interface ReconcileReport {
     error?: string;
 }
 export declare function reconcileProcesses(root: string, options?: ReconcileOptions): Promise<ReconcileReport>;
+// ---- process-settle.d.ts ----
+import { probeProcessGroup } from "./process-identity.js";
+interface SettleClock {
+    now(): number;
+    sleep(ms: number): Promise<unknown>;
+}
+export declare function settleProcessGroup(groupId: number, observe?: typeof probeProcessGroup, time?: SettleClock): Promise<void>;
+export {};
 // ---- process-supervisor.d.ts ----
 import { type ProcessIdentity } from "./process-identity.js";
 import { type ProcessRecord } from "./process-ledger.js";

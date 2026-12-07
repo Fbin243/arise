@@ -4,6 +4,7 @@ import { z } from "zod";
 import { probeProcess, probeProcessGroup, type ProcessIdentity } from "./process-identity.js";
 import { openProcessLedger, type ProcessRecord } from "./process-ledger.js";
 import { inheritedEnvironment, processSupervisorArgv } from "./process-supervisor.js";
+import { settleProcessGroup } from "./process-settle.js";
 
 export interface ManagedProcessOptions {
   cwd?: string | undefined;
@@ -147,10 +148,13 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
     root,
     owner,
   });
-  const exited = child.exited.then((code) => {
+  const exited = child.exited.then(async (code) => {
     exitCode = state.completed ?? code;
     if (!state.started) ready.reject(new Error("process supervisor exited before execution"));
-    if (!state.detached) forget(root, state.entry);
+    if (!state.detached && state.entry !== undefined) {
+      await settleProcessGroup(state.entry.process.groupId);
+      forget(root, state.entry);
+    }
     return exitCode;
   });
   try {

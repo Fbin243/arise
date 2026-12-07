@@ -35,6 +35,31 @@ test("managed execution preserves input, environment, output and exit codes, the
   }
 });
 
+test("normal completion confirms that TERM-resistant descendants have left the process group", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
+  const marker = join(root, "descendant");
+  const ledger = join(root, "ledger");
+  const child = await spawnManaged(["sh", "-c", 'sh -c \'trap "" TERM; echo $$ > "$MARKER"; exec sleep 60\' & cat >/dev/null'], {
+    root: ledger,
+    env: { PATH: "/usr/bin:/bin", MARKER: marker },
+  });
+  try {
+    await until(() => existsSync(marker));
+    const descendant = Number(readFileSync(marker, "utf8").trim());
+    expect(Number.isSafeInteger(descendant) && descendant > 1).toBe(true);
+    await child.stdin.end();
+    const [code] = await Promise.all([child.exited, child.stdout.pipeTo(new WritableStream()), child.stderr.pipeTo(new WritableStream())]);
+    expect(code).toBe(0);
+    expect(exited(descendant)).toBe(true);
+    expect(probeProcessGroup(child.pid)).toBe("empty");
+    expect(openProcessLedger(ledger).read()).toEqual([]);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await child.exited;
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15000);
+
 test("commands receive the actual supervisor identity instead of inherited parent bindings", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
   try {
