@@ -107,7 +107,7 @@ function PaletteSearch({ search, query, activeId, onQuery }: {
   return <input ref={search} type="text" role="combobox" aria-expanded="true" aria-controls="palette-list"
     aria-autocomplete="list" aria-activedescendant={activeId}
     aria-label="Go to a page, run an action, or find an item"
-    placeholder="Type to search pages, actions, quests, agents…"
+    placeholder="Search full quest IDs, pages, actions, items…"
     value={query} onChange={(e) => onQuery(e.target.value)}
     className="w-full border-0 border-b border-line bg-transparent px-4 py-3 text-base text-fg outline-none placeholder:text-muted" />;
 }
@@ -120,6 +120,8 @@ function PaletteResults({ shown, index, results, setActive, pick }: ResultsProps
     {shown.map((entry, i) => {
       const heading = entry.group !== lastGroup;
       lastGroup = entry.group;
+      const { target } = entry;
+      const questId = target.kind === "tab" && target.tab === "quests" ? target.id : null;
       return <Fragment key={entry.key}>
         {heading && <div aria-hidden="true" className="px-3 pt-2 pb-1 font-display text-2xs font-semibold tracking-[0.16em] text-muted uppercase">{entry.group}</div>}
         <div id={`palette-${String(i)}`} ref={(el) => { if (i === index) el?.scrollIntoView({ block: "nearest" }); }}
@@ -128,6 +130,7 @@ function PaletteResults({ shown, index, results, setActive, pick }: ResultsProps
           className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-md ${i === index ? "bg-panel-2 text-fg outline outline-1 outline-accent" : ""}`}>
           <span className="min-w-0 wrap-anywhere">{entry.label}
             {entry.hint !== "" && <span className="ml-2 text-xs text-muted">{entry.hint}</span>}
+            {questId !== null && <span className="block wrap-anywhere text-xs text-muted">{questId}</span>}
           </span>
           {entry.keys.length > 0 && <KeyList keys={entry.keys} />}
         </div>
