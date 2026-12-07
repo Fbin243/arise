@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +47,16 @@ async function failedQuest(opts: Parameters<typeof baseSetup>[0] = { shellResult
   const id = await s.engine.commands.start(s.rt.name, "ship it", { pipeline: "flow" });
   await s.rt.dispatcher.idle();
   return { ...s, id };
+}
+
+function retrySnapshot({ engine, id }: Pick<Awaited<ReturnType<typeof failedQuest>>, "engine" | "id">) {
+  const { store } = engine;
+  return {
+    quest: store.quests.must(id),
+    steps: store.steps.list(id),
+    stepState: store.stepState.list(id),
+    timeline: store.questEvents.list(id),
+  };
 }
 
 const factsCliProcessTimeout = 60_000;
@@ -168,11 +178,74 @@ describe("recovery API", () => {
     expect(s.fake.notes.filter((n) => n.text === "one")).toHaveLength(1);
   });
 
-  it("skips, retries and goes to steps and records timeline events", async () => {
+  it("returns 404 when retrying an unknown step on an unfinished quest", async () => {
+    const s = await failedQuest();
+    const before = retrySnapshot(s);
+    expect(before.quest.completed).toBe(0);
+    const response = await s.api("POST", `/quests/${s.id}/steps/zzz/retry`);
+    expect(retrySnapshot(s)).toEqual(before);
+    expect(response).toEqual({ status: 404, json: { error: "unknown step zzz" } });
+  });
+
+  it("returns 409 when retrying while a step is running", async () => {
+    const s = setup();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    s.fake.ports.shell.run = async () => {
+      entered.resolve();
+      await release.promise;
+      return { ok: true, summary: "all green", results: [] };
+    };
+    const id = await s.engine.commands.start(s.rt.name, "ship it", { pipeline: "flow" });
+    try {
+      await entered.promise;
+      expect(s.engine.store.stepState.state(id, "b")).toBe("running");
+      const before = retrySnapshot({ engine: s.engine, id });
+      const response = await s.api("POST", `/quests/${id}/steps/b/retry`);
+      expect(retrySnapshot({ engine: s.engine, id })).toEqual(before);
+      expect(response).toEqual({ status: 409, json: { error: "quest is running a step; interrupt it first" } });
+    } finally {
+      release.resolve();
+      await s.rt.dispatcher.idle();
+    }
+  });
+
+  it("returns 409 when retrying with a pending agent conversation", async () => {
+    const s = await failedQuest();
+    s.engine.store.stepState.setMark(s.id, "@quest", "chat.pending", 1);
+    const before = retrySnapshot(s);
+    const response = await s.api("POST", `/quests/${s.id}/steps/b/retry`);
+    expect(retrySnapshot(s)).toEqual(before);
+    expect(response).toEqual({ status: 409, json: { error: "agent conversation is pending; wait before reopening steps" } });
+  });
+
+  it("returns 200 when retrying a failed step that then succeeds", async () => {
+    const s = await failedQuest();
+    expect(s.engine.store.stepState.state(s.id, "b")).toBe("failed");
+    expect(await s.api("POST", `/quests/${s.id}/steps/b/retry`)).toEqual({ status: 200, json: { ok: true } });
+    await s.rt.dispatcher.idle();
+    expect(s.engine.store.stepState.state(s.id, "b")).toBe("succeeded");
+    expect(s.engine.store.quests.must(s.id).completed).toBe(1);
+    expect(s.engine.store.questEvents.list(s.id)).toContainEqual(expect.objectContaining({ kind: "retry_step", detail: "b" }));
+  });
+
+  it("keeps unexpected retry errors on the 500 handler", async () => {
+    const s = await failedQuest();
+    const retry = spyOn(s.rt.dispatcher.controls, "retryStep").mockImplementation(() => {
+      throw new Error("retry failed unexpectedly");
+    });
+    try {
+      expect(await s.api("POST", `/quests/${s.id}/steps/b/retry`)).toEqual({
+        status: 500,
+        json: { error: "retry failed unexpectedly" },
+      });
+    } finally {
+      retry.mockRestore();
+    }
+  });
+
+  it("skips a step and records a timeline event", async () => {
     const s = await failedQuest({ shellResults: [false] });
-    const unknownStep = await s.api("POST", `/quests/${s.id}/steps/zzz/retry`);
-    expect(unknownStep.status).toBe(500);
-    expect(unknownStep.json).toEqual({ error: "unknown step zzz" });
     expect((await s.api("POST", `/quests/${s.id}/steps/b/skip`, { reason: "verified manually" })).status).toBe(200);
     await s.rt.dispatcher.idle();
     expect(s.engine.store.quests.must(s.id).completed).toBe(1);
@@ -251,12 +324,13 @@ describe("recovery API", () => {
     ]);
   });
 
-  it("refuses controls on a finished quest", async () => {
+  it("returns 409 when retrying an existing step on a finished quest", async () => {
     const s = await failedQuest({ shellResults: [true] });
-    expect(s.engine.store.quests.must(s.id).completed).toBe(1);
-    const r = await s.api("POST", `/quests/${s.id}/steps/a/retry`);
-    expect(r.status).toBe(500);
-    expect(r.json).toEqual({ error: "quest is already finished" });
+    const before = retrySnapshot(s);
+    expect(before.quest.completed).toBe(1);
+    const response = await s.api("POST", `/quests/${s.id}/steps/a/retry`);
+    expect(retrySnapshot(s)).toEqual(before);
+    expect(response).toEqual({ status: 409, json: { error: "quest is already finished" } });
   });
 
   it("exposes pause state and step progress in the quest detail", async () => {

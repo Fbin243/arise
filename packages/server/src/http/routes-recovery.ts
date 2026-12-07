@@ -1,4 +1,4 @@
-import { ReservedFactKeyError } from "@arise/core";
+import { ReservedFactKeyError, StepOpenError } from "@arise/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { QuestService } from "../app/quest-service.js";
@@ -47,7 +47,12 @@ export function recoveryRoutes(d: RecoveryRouteDeps) {
       },
     )
     .post("/quests/:id/steps/:step/retry", guard, (c) => {
-      controls(c.req.param("id")).retryStep(c.req.param("id"), c.req.param("step"));
+      try {
+        controls(c.req.param("id")).retryStep(c.req.param("id"), c.req.param("step"));
+      } catch (error) {
+        if (!(error instanceof StepOpenError)) throw error;
+        return c.json({ error: error.message }, error.kind === "unknown_step" ? 404 : 409);
+      }
       return c.json({ ok: true });
     })
     .post("/quests/:id/steps/:step/skip", valid("json", reason), (c) => {

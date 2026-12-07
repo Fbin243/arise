@@ -1,4 +1,5 @@
 import { describe, expect, it, spyOn } from "bun:test";
+import { StepOpenError } from "./controls.js";
 import { parsePause } from "./policy.js";
 import { BUILD, setup } from "./test-support.js";
 
@@ -23,11 +24,22 @@ describe("QuestControls", () => {
 
   it("rejects unknown steps and finished quests", async () => {
     const { t, controls } = await rig();
-    expect(() => controls.retryStep(t.questId, "ghost")).toThrow("unknown step ghost");
+    const retryUnknown = () => controls.retryStep(t.questId, "ghost");
+    expect(retryUnknown).toThrow(StepOpenError);
+    expect(retryUnknown).toThrow(expect.objectContaining({ kind: "unknown_step", message: "unknown step ghost" }));
     t.store.quests.patch(t.questId, { completed: 1 });
-    expect(() => controls.retryStep(t.questId, "build")).toThrow("quest is already finished");
+    expect(retryUnknown).toThrow(expect.objectContaining({ kind: "state_conflict", message: "quest is already finished" }));
     expect(() => controls.pause(t.questId)).toThrow("quest is already finished");
     expect(() => controls.unpause(t.questId)).toThrow("quest is already finished");
+  });
+
+  it("checks for a pending conversation before checking whether the quest is finished", async () => {
+    const { t, controls } = await rig();
+    t.store.quests.patch(t.questId, { completed: 1 });
+    t.store.stepState.setMark(t.questId, "@quest", "chat.pending", 1);
+    expect(() => controls.retryStep(t.questId, "build")).toThrow(
+      expect.objectContaining({ kind: "state_conflict", message: "agent conversation is pending; wait before reopening steps" }),
+    );
   });
 
   it("skips a step with a reason or a default note", async () => {
@@ -84,7 +96,9 @@ describe("QuestControls", () => {
   it("still refuses retry and skip while a step is running", async () => {
     const t = setup({ pipelineYaml: BUILD });
     expect(t.dispatcher.busy(t.questId)).toBe(true);
-    expect(() => t.dispatcher.controls.retryStep(t.questId, "build")).toThrow("interrupt it first");
+    expect(() => t.dispatcher.controls.retryStep(t.questId, "ghost")).toThrow(
+      expect.objectContaining({ kind: "state_conflict", message: "quest is running a step; interrupt it first" }),
+    );
     expect(() => t.dispatcher.controls.skipStep(t.questId, "build", "")).toThrow("interrupt it first");
     await t.dispatcher.idle();
   });
