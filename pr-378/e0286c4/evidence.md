@@ -1,0 +1,4 @@
+- `git rebase origin/main` resolved the LogsPage conflict with #253. Rebased head `ce3cae16` passed `git merge-tree --write-tree origin/main HEAD` (`pr-378-logs-rebase.txt`).
+- Targeted Bun log regressions: 29 passed, including frozen history, Jump to latest after reconnect, and bounded batching (`pr-378-logs-before-tests.txt`, `pr-378-logs-after-tests.txt`).
+- `bun run check:fast`: 267 passed. `bun run forbidden-paths` and the commit hook passed (`pr-378-logs-check-fast.txt`, `pr-378-logs-forbidden-paths.txt`, `pr-378-logs-commit.txt`).
+- Isolated preview + Chrome CDP at 1440×900, 1024×700 and 390×844: main showed no delivery status; rebased branch showed Offline, retained history on reconnect, and returned to the live tail on Jump (`pr-378-logs-{before,after}-browser.txt`, `before-*-rebase-offline-no-status.png`, `after-*-rebase-{offline-history,jump-to-latest}.png`).
