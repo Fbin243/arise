@@ -2,6 +2,12 @@ export const surfaceTransportExceptions = [
   {
     listener: "daemon",
     method: "GET",
+    path: "/api/janitor/events",
+    reason: "Dashboard janitor report stream; automation reads janitor_status or observes arise.janitor.completed events",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
     path: "/api/quests/:id/workdir/watch",
     reason: "Browser filesystem invalidation stream; automation reads changes, tree and diff explicitly",
   },

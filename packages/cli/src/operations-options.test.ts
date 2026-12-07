@@ -93,14 +93,14 @@ test("analytics forwards every actual server filter without inventing constraint
 
 test("janitor commands use only explicit HTTP operations and preserve bounded reports", async () => {
   response = () => Response.json({ scope: "processes", dryRun: true, totalActions: 1000, truncated: true, actions: [] });
-  for (const child of ["status", "dry-run", "run"]) {
-    await runOutput(true, () => runCommand(command, { rawArgs: ["system", "janitor", child] }));
+  for (const rawArgs of [["janitor"], ["janitor", "--dry-run"], ["janitor", "status"], ["janitor", "run"]]) {
+    await runOutput(true, () => runCommand(command, { rawArgs }));
   }
-  expect(calls.map((url) => url.pathname)).toEqual(["/api/janitor", "/api/janitor/dry-run", "/api/janitor/run"]);
-  expect(methods).toEqual(["GET", "POST", "POST"]);
+  expect(calls.map((url) => url.pathname)).toEqual(["/api/janitor", "/api/janitor/dry-run", "/api/janitor", "/api/janitor/run"]);
+  expect(methods).toEqual(["GET", "POST", "GET", "POST"]);
   expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ data: { scope: "processes", totalActions: 1000 } });
   response = () => Response.json({ error: "ownership reconciliation already running" }, { status: 409 });
-  await runOutput(true, () => runCommand(command, { rawArgs: ["system", "janitor", "run"] }));
+  await runOutput(true, () => runCommand(command, { rawArgs: ["janitor", "run"] }));
   expect(process.exitCode).toBe(1);
   expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ error: { httpStatus: 409 } });
 });

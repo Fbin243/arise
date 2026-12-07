@@ -6,7 +6,6 @@ export const systemSurface = {
   janitor_status: op("GET", "/api/janitor", "R"),
   janitor_dry_run: op("POST", "/api/janitor/dry-run", "N"),
   janitor_run: op("POST", "/api/janitor/run", "D"),
-  janitor_events: op("GET", "/api/janitor/events", "R"),
   system_stop: op("POST", "/api/stop", "W"),
   system_resume: op("POST", "/api/resume", "D"),
   daemon_restart: op("POST", "/api/restart", "D"),

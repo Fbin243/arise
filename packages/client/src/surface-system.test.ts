@@ -5,5 +5,9 @@ test("janitor discovery distinguishes status, non-mutating preview and destructi
   expect(systemSurface.janitor_status).toEqual({ method: "GET", path: "/api/janitor", risk: "R" });
   expect(systemSurface.janitor_dry_run).toEqual({ method: "POST", path: "/api/janitor/dry-run", risk: "N" });
   expect(systemSurface.janitor_run).toEqual({ method: "POST", path: "/api/janitor/run", risk: "D" });
-  expect(systemSurface.janitor_events).toEqual({ method: "GET", path: "/api/janitor/events", risk: "R" });
+  expect(Object.keys(systemSurface).filter((name) => name.startsWith("janitor_"))).toEqual([
+    "janitor_status",
+    "janitor_dry_run",
+    "janitor_run",
+  ]);
 });
