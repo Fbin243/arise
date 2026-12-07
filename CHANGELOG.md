@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - Quest Details keeps the outer window fixed while quest content, file previews and the explorer scroll independently, including stacked layouts. Screen-reader labels no longer escape the quest scroll container.
+- Saving quest work no longer fails with "paths are ignored by one of your .gitignore files" when the project's own `.gitignore` lists `.arise-evidence`. Evidence files are still never committed.
 
 ## [1.5.21] - 2026-12-07
 
