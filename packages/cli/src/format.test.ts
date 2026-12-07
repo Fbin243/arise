@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ModuleView } from "./api.js";
-import { formatIntegration } from "./format.js";
+import { formatIntegration, formatQuestLine } from "./format.js";
 
 function view(over: Partial<ModuleView>): ModuleView {
   return {
@@ -36,4 +36,19 @@ describe("formatIntegration", () => {
       "  conflict: packs.arise/code.enabled=false overrides modules.code.enabled=true",
     ]);
   });
+});
+
+it("labels stopped quests separately from successfully completed quests", () => {
+  const quest = {
+    id: "quest-id",
+    title: "Stopped work",
+    status: "terminated",
+    lane: "terminated" as const,
+    costUsd: 0,
+    needsHumanReason: null,
+    facts: {},
+  };
+  expect(formatQuestLine(quest)).toContain("Terminated");
+  expect(formatQuestLine(quest)).not.toContain("Done");
+  expect(formatQuestLine({ ...quest, status: "done", lane: "done" })).toContain("Done");
 });

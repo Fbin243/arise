@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
-import { setHttpClient } from "../api";
+import { setHttpClient, type Quest } from "../api";
 import { navigate } from "../router";
 import { ScopeProvider } from "../scope";
 import { Shell } from "../Shell";
@@ -61,7 +61,7 @@ function QuestScreen({ withShell }: { withShell: boolean }) {
   return withShell ? <Shell route={route}>{page}</Shell> : page;
 }
 
-async function render(withShell = false) {
+async function render(withShell = false, quests: Quest[] = []) {
   const paths: string[] = [];
   const requests: unknown[] = [];
   setHttpClient(
@@ -74,9 +74,10 @@ async function render(withShell = false) {
         return Response.json({ ok: true });
       }
       if (url.pathname === "/api/sessions") return Response.json(Array.from({ length: 1000 }, (_, index) => session(index)));
+      if (url.pathname === "/api/quests") return Response.json(quests);
       if (url.pathname === "/api/health/doctor") return Response.json({ checks: [] });
       if (url.pathname.startsWith("/api/quests/")) return Response.json({ error: "Missing quest" }, { status: 404 });
-      if (["/api/repos", "/api/providers", "/api/quests"].includes(url.pathname)) return Response.json([]);
+      if (["/api/repos", "/api/providers"].includes(url.pathname)) return Response.json([]);
       return Response.json({ items: [] });
     }),
   );
@@ -222,4 +223,28 @@ test("palette New quest navigates back from quest detail and keeps focus on the 
   expect(window.location.hash).toBe("#/quests");
   expect(palette.open).toBe(false);
   expectFocusedBoard(container);
+});
+
+test("the terminated lane filter keeps stopped history searchable without showing successful quests", async () => {
+  const stopped: Quest = {
+    id: "stopped", repoId: null, title: "Stopped task", branch: null, slug: "stopped", stage: "work",
+    activity: "idle", status: "terminated", lane: "terminated", needsHumanReason: null, worktree: null,
+    pause: null, progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: 0, updatedAt: 0,
+  };
+  const { container } = await render(false, [stopped, { ...stopped, id: "finished", title: "Finished task", status: "done", lane: "done" }]);
+  expect(container.querySelector('[data-nav-item="stopped"]')).not.toBeNull();
+  expect(container.querySelector('[data-nav-item="finished"]')).not.toBeNull();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Lane"]')?.click());
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.querySelector("span:last-child")?.textContent === "Terminated");
+  expect(option).toBeDefined();
+  await act(async () => option?.click());
+  expect(container.querySelector('[data-nav-item="stopped"]')).not.toBeNull();
+  expect(container.querySelector('[data-nav-item="finished"]')).toBeNull();
+  const search = container.querySelector<HTMLInputElement>('input[aria-label="Search quests"]');
+  if (!search) throw new Error("Missing quest search");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(search, "missing");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(container.textContent).toContain("No matching quests");
 });

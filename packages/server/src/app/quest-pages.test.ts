@@ -64,7 +64,11 @@ test("derives fresh lifecycle display and does no enrichment for nonmatching win
   store.quests.patch("q-0000", { completed: 1 });
   store.quests.patch("q-0001", { terminated: 1 });
   store.quests.patch("q-0002", { needs_human: 1, needs_human_reason: "input" });
-  expect(questSummaries(store, { limit: 3 }).items.map((row) => row.status)).toEqual(["done", "terminated", "needs_input"]);
+  expect(questSummaries(store, { limit: 3 }).items.map((row) => [row.status, row.lane])).toEqual([
+    ["done", "done"],
+    ["terminated", "terminated"],
+    ["needs_input", "needs_you"],
+  ]);
   store.quests.patch("q-0000", { completed: 0, activity: "active" });
   expect(questSummaries(store, { limit: 1 }).items[0]?.status).toBe("working");
   const hint = spyOn(store.stepState, "hint");

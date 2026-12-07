@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formatDuration, groupByLane, isNaming, stageIndex, timeAgo, toneOf } from "./lanes";
+import { formatDuration, groupByLane, isNaming, LANES, stageIndex, timeAgo, toneOf } from "./lanes";
 import type { Quest } from "./api";
 
 const q = (over: Partial<Quest>): Quest => ({
@@ -32,6 +32,17 @@ describe("lanes", () => {
     const g = groupByLane([q({ id: "a", updatedAt: 1 }), q({ id: "b", updatedAt: 5 }), q({ id: "c", lane: "done" })]);
     expect(g.working.map((x) => x.id)).toEqual(["b", "a"]);
     expect(g.done).toHaveLength(1);
+  });
+  it("keeps stopped history separate from successful quests and sorts it newest first", () => {
+    const grouped = groupByLane([
+      q({ id: "stopped-old", lane: "terminated", status: "terminated", updatedAt: 1 }),
+      q({ id: "finished", lane: "done", status: "done", updatedAt: 2 }),
+      q({ id: "stopped-new", lane: "terminated", status: "terminated", updatedAt: 3 }),
+    ]);
+    expect(grouped.terminated.map((quest) => quest.id)).toEqual(["stopped-new", "stopped-old"]);
+    expect(grouped.done.map((quest) => quest.id)).toEqual(["finished"]);
+    expect(LANES.at(-1)).toEqual({ id: "terminated", title: "Terminated" });
+    expect(groupByLane([]).terminated).toEqual([]);
   });
   it("formats durations", () => {
     expect(formatDuration(5000)).toBe("5s");
