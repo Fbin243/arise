@@ -55,6 +55,28 @@ describe("checkFile", () => {
     expect(messages("packages/core/src/a.test.ts", `p.catch(() => {});\nexpect(1).toBe(1);`)).toEqual([]);
   });
 
+  it("forbids raw child process spawning outside the managed process helpers", () => {
+    const message = "spawn child processes through the @arise/sdk managed process helpers";
+    for (const src of [
+      'const p = Bun.spawn(["git"]);',
+      'const p = Bun.spawnSync(["git"]);',
+      "await Bun.$`git status`;",
+      'import { execa } from "execa";',
+      'import { spawn } from "node:child_process";',
+      'import { spawn } from "child_process";',
+      'const m = await import("execa");',
+    ]) {
+      expect(messages("packages/adapters/src/a.ts", src)).toEqual([message]);
+      expect(messages("packages/builtins/src/a.ts", src)).toEqual([message]);
+    }
+    expect(messages("packages/sdk/src/managed-process.ts", 'const p = Bun.spawn(["x"]);')).toEqual([]);
+    expect(messages("packages/sdk/src/process-supervisor.ts", 'const p = Bun.spawn(["x"]);')).toEqual([]);
+    expect(messages("packages/sdk/src/process-query.ts", 'const p = Bun.spawnSync(["x"]);')).toEqual([]);
+    expect(messages("packages/sdk/src/other.ts", 'const p = Bun.spawnSync(["x"]);')).toEqual([message]);
+    expect(messages("packages/adapters/src/a.test.ts", 'const p = Bun.spawn(["x"]);')).toEqual([]);
+    expect(messages("scripts/a.ts", 'const p = Bun.spawn(["x"]);')).toEqual([]);
+  });
+
   it("forbids reporters that discard the error with void", () => {
     expect(messages("packages/core/src/a.ts", "ignoreFailure(p, (message) => { void message; });")).toHaveLength(1);
     expect(messages("packages/core/src/a.ts", "fallbackValue(p, 0, (err) => void err);")).toHaveLength(1);

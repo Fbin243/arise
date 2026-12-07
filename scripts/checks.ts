@@ -40,6 +40,13 @@ const voidParam =
 const controlWrite =
   /\bfacts\.(?:set|remove)\(\s*(?:[^,()"'`]+,\s*)?(["'`])(?:(?:pause|hint|rerun)\1|(?:retry|resume|quota|loops|wait|session|remind|alert)\.)/g;
 
+const rawSpawn = /\bBun\.(?:spawn(?:Sync)?|\$)|["'](?:node:)?child_process["']|["']execa["']/g;
+const spawnHelpers = new Set([
+  "packages/sdk/src/managed-process.ts",
+  "packages/sdk/src/process-supervisor.ts",
+  "packages/sdk/src/process-query.ts",
+]);
+
 const fsmDir = "packages/core/src/fsm/";
 const fsmWrite = /\bstepState\.(?:setCounter|clearCounters|clearAllCounters|setPause|clearPause|setRerun|setState|bumpLoop)\(/g;
 
@@ -111,6 +118,8 @@ function checkSource(file: string, src: string): Violation[] {
     ...matchesOf(file, src, voidParam, "do not discard a reported error with `void`; handle or report it"),
   ];
   if (!file.startsWith(storeDir)) out.push(...matchesOf(file, src, castNever, "`as never` is not allowed"));
+  if (!spawnHelpers.has(file))
+    out.push(...matchesOf(file, src, rawSpawn, "spawn child processes through the @arise/sdk managed process helpers"));
   if (pkg === "core" || pkg === "sdk") {
     for (const hit of gitSymbolHits(file, src)) {
       out.push({ file, line: hit.line, message: `git term "${hit.term}" does not belong in ${pkg}` });
