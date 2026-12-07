@@ -97,14 +97,25 @@ function QuestsHome() {
 const openQuest = (id: string) => navigate("quests", id);
 const questText = (quest: Quest) => [quest.id.slice(0, 8), quest.title, quest.branch, quest.status, quest.stage, quest.needsHumanReason, `$${quest.costUsd.toFixed(2)}`].join("\n");
 
-function readQuestSearch(): string {
-  return asString(asRecord(window.history.state)["questSearch"]);
+interface QuestFilters {
+  query: string;
+  lane: LaneFilter;
 }
 
-function useQuestSearch() {
-  const [query, setQuery] = useState(readQuestSearch);
+const DEFAULT_FILTERS: QuestFilters = { query: "", lane: "all" };
+
+function readQuestFilters(state: unknown): QuestFilters {
+  const saved = asRecord(state);
+  return {
+    query: asString(saved["questSearch"]),
+    lane: LANE_FILTERS.find((lane) => lane === saved["questLane"]) ?? DEFAULT_FILTERS.lane,
+  };
+}
+
+function useQuestFilters() {
+  const [filters, setFilters] = useState(() => readQuestFilters(window.history.state));
   useEffect(() => {
-    const sync = () => setQuery(readQuestSearch());
+    const sync = () => setFilters(readQuestFilters(window.history.state));
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
     return () => {
@@ -112,21 +123,28 @@ function useQuestSearch() {
       window.removeEventListener("hashchange", sync);
     };
   }, []);
-  function save(value: string) {
-    setQuery(value);
+  function save(update: Partial<QuestFilters>) {
     const state = { ...asRecord(window.history.state) };
-    if (value === "") delete state["questSearch"];
-    else state["questSearch"] = value;
+    const next = { ...readQuestFilters(state), ...update };
+    if (next.query === DEFAULT_FILTERS.query) delete state["questSearch"];
+    else state["questSearch"] = next.query;
+    if (next.lane === DEFAULT_FILTERS.lane) delete state["questLane"];
+    else state["questLane"] = next.lane;
     window.history.replaceState(state, "");
+    setFilters(next);
   }
-  return [query, save] as const;
+  return {
+    ...filters,
+    setQuery: (query: string) => save({ query }),
+    setLane: (lane: LaneFilter) => save({ lane }),
+    clearFilters: () => save(DEFAULT_FILTERS),
+  };
 }
 
 function QuestList({ view, onView }: ViewProps) {
   const { scope } = useScope();
   const quests = useQuery({ ...questListOptions, ...useQuestFallback() });
-  const [query, setQuery] = useQuestSearch();
-  const [lane, setLane] = useState<LaneFilter>("all");
+  const { query, lane, setQuery, setLane, clearFilters } = useQuestFilters();
   const all = quests.data ?? [];
   const scoped = useMemo(() => scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo), [all, scope.repo]);
   const list = useMemo(() => scoped.filter(
@@ -168,12 +186,7 @@ function QuestList({ view, onView }: ViewProps) {
       {scoped.length > 0 && list.length === 0 && (
         <EmptyState
           title="No matching quests"
-          action={
-            <IconButton icon="close" label="Clear filters" onClick={() => {
-                setQuery("");
-                setLane("all");
-              }} />
-          }
+          action={<IconButton icon="close" label="Clear filters" onClick={clearFilters} />}
         />
       )}
       <div ref={find.findRef}>
