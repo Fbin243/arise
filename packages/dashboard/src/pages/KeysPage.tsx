@@ -1,5 +1,5 @@
 import { IconButton } from "../components/IconButton";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -13,7 +13,7 @@ import { Pager, usePaging } from "../components/Pager";
 import { matchesQuery } from "../filter";
 import { draftResult } from "../editor-validation";
 import { useToast } from "../components/Toast";
-import { field, fieldLabel, surface, sysWindow } from "../ui";
+import { field, fieldLabel, reason, surface, sysWindow } from "../ui";
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -25,17 +25,11 @@ export function validKeyName(name: string): boolean {
   return NAME.test(name);
 }
 
-function keyProblems(name: string, value: string): string[] {
-  const problems: string[] = [];
-  if (!validKeyName(name.trim())) problems.push("Enter a valid environment variable name.");
-  if (value === "" || value.includes("\n")) problems.push("Enter a non-empty, single-line value.");
-  return problems;
-}
-
 export function KeysPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState("");
+  const nameErrorId = useId();
   const [value, setValue] = useState("");
   const [text, setText] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
@@ -65,7 +59,10 @@ export function KeysPage() {
   });
   const keys = (query.data ?? []).filter((k) => matchesQuery(text, k.name));
   const paging = usePaging(keys, "Keys", text, keyText);
-  const checks = keyProblems(name, value);
+  const nameError = validKeyName(name.trim()) ? undefined : "Enter a valid environment variable name.";
+  const showNameError = name !== "" && nameError !== undefined;
+  const checks = nameError ? [nameError] : [];
+  if (value === "" || value.includes("\n")) checks.push("Enter a non-empty, single-line value.");
   const valid = checks.length === 0;
   return (
     <PageLayout>
@@ -73,7 +70,7 @@ export function KeysPage() {
       <EditorLayout
         heading="Add or update key"
         label="Key editor"
-        className={`${sysWindow} flex flex-wrap items-end gap-3 p-4`}
+        className={`${sysWindow} flex flex-wrap items-start gap-3 p-4`}
         onSubmit={(e) => {
           e.preventDefault();
           if (valid) set.mutate();
@@ -81,16 +78,23 @@ export function KeysPage() {
         save={{ pending: set.isPending, disabled: !valid, saved: set.isSuccess && name === "" && value === "", failed: set.isError }}
         validation={{ inputs: [name, value], check: () => draftResult(checks, "Key name and value format checked.") }}
       >
-        <label className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1.5">
-          <span className={fieldLabel}>Name</span>
-          <input
-            className={`${field} font-mono`}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="GITHUB_TOKEN"
-            autoComplete="off"
-          />
-        </label>
+        <div className="min-w-0 flex-[1_1_12rem]">
+          <label className="flex flex-col gap-1.5">
+            <span className={fieldLabel}>Name</span>
+            <input
+              className={`${field} font-mono`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="GITHUB_TOKEN"
+              autoComplete="off"
+              aria-invalid={showNameError || undefined}
+              aria-describedby={showNameError ? nameErrorId : undefined}
+            />
+          </label>
+          <div id={nameErrorId} aria-live="polite" className={showNameError ? reason : undefined}>
+            {showNameError && nameError}
+          </div>
+        </div>
         <label className="flex min-w-0 flex-[2_1_15rem] flex-col gap-1.5">
           <span className={fieldLabel}>Value</span>
           <input
