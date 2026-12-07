@@ -6,6 +6,7 @@ import type { PipelineDef } from "../registry/schemas/pipeline.js";
 import type { OpenedWorkdir } from "../repo-port.js";
 import { planWorkdir } from "../workdir.js";
 import type { EngineDeps } from "./deps.js";
+import { pendingConversations } from "./agent-continuation.js";
 
 export function scratchRoot(d: EngineDeps): string {
   return join(d.home ?? tmpdir(), d.home === null ? "arise-workspaces" : "workspaces");
@@ -32,6 +33,7 @@ export function startWorkdir(d: EngineDeps, questId: string, def: PipelineDef): 
 }
 
 export async function disposeWorkdir(d: EngineDeps, questId: string): Promise<void> {
+  if (pendingConversations(d.store, questId)) return;
   const q = d.store.quests.get(questId);
   if (q === undefined || q.repo_id !== null || q.workdir === null || d.config.workspace.keep) return;
   if (q.workdir !== join(scratchRoot(d), questId)) return;

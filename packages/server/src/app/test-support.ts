@@ -54,6 +54,8 @@ export function setup(
     onRegistriesReload?: ServiceOptions["onRegistriesReload"];
     staticHandler?: HttpDeps["staticHandler"];
     repo?: ServiceOptions["ports"]["repo"];
+    dbPath?: string;
+    modules?: ServiceOptions["modules"];
   } = {},
 ) {
   const { telemetry, onRegistriesReload, staticHandler } = hooks;
@@ -72,7 +74,7 @@ export function setup(
   mkdirSync(repo, { recursive: true });
   const fake = makeFakePorts(opts);
   const engine = new QuestService({
-    dbPath: ":memory:",
+    dbPath: hooks.dbPath ?? ":memory:",
     ports: { ...fake.ports, repo: hooks.repo ?? fake.ports.repo },
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),
@@ -81,6 +83,7 @@ export function setup(
     runtimes: () => fake.runtimeRegistry,
     ...(telemetry === undefined ? {} : { telemetry }),
     ...(onRegistriesReload === undefined ? {} : { onRegistriesReload }),
+    ...(hooks.modules === undefined ? {} : { modules: hooks.modules }),
   });
   const rt = engine.config.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);

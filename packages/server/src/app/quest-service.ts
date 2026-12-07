@@ -27,6 +27,7 @@ import { QuestQueries } from "./quest-queries.js";
 import { RequestService } from "./requests.js";
 import { MaintenanceGate } from "./maintenance.js";
 import { RecoveryService } from "./recovery-service.js";
+import { bindStepChat } from "./step-chat.js";
 
 export type { RepoRuntime } from "./config-runtime.js";
 export type { ServiceOptions } from "./options.js";
@@ -99,6 +100,7 @@ export class QuestService {
         for (const fn of [...this.repoListeners]) await fn(path);
       },
     });
+    bindStepChat(this);
   }
 
   get packOptions(): NonNullable<ServiceOptions["packs"]> {

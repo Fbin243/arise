@@ -13,6 +13,7 @@ const SUBPROCESS_TESTS = [
   "packages/builtins/src/git/repo.test.ts",
   "packages/builtins/src/git/workdir-history.test.ts",
   "packages/builtins/src/git/workdir.test.ts",
+  "packages/dashboard/src/StepChat.test.tsx",
   "packages/dashboard/src/pages/QuestDetail.test.tsx",
   "packages/dashboard/src/pages/quest-detail-content.test.tsx",
   "packages/server/src/app/quest-crash.test.ts",

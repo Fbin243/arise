@@ -38,7 +38,7 @@ export function budgetReason(d: EngineDeps, questId: string): string | null {
     {
       questCostUsd: d.store.costs.ofQuest(questId),
       dayCostUsd: d.store.costs.since(startOfDay()),
-      questMinutes: q.started_at !== null ? (Date.now() - q.started_at) / MINUTE : 0,
+      questMinutes: q.started_at !== null ? ((q.wait_since ?? Date.now()) - q.started_at) / MINUTE : 0,
       fixLoops: q.fix_loops,
       stopFilePresent: d.stopFileExists(),
     },

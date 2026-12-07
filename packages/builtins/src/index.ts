@@ -56,3 +56,4 @@ export type {
 } from "./git/workdir-types.js";
 export type { BuiltinService, ServiceHandle } from "./service.js";
 export { resolveGithubToken } from "./github/token.js";
+export { parsePlanReply } from "./code/plan-protocol.js";
