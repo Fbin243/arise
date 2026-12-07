@@ -88,6 +88,12 @@ function latestSource() {
   return source;
 }
 
+function jumpToLatest(container: ParentNode) {
+  const button = [...container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Jump to latest");
+  if (!button) throw new Error("Missing Jump to latest");
+  button.click();
+}
+
 test("log delivery reconnects without resetting the selected Live mode, search, or older rows", async () => {
   const container = await render(async () => Response.json({ entries: Array.from({ length: 60 }, (_, index) => entry(index + 1)), cursor: "60" }));
   const source = latestSource();
@@ -124,8 +130,10 @@ test("log delivery reconnects without resetting the selected Live mode, search, 
   await act(async () => source.log(63));
   await settle();
   expect(log.textContent).toBe(history);
-  await act(async () => required<HTMLElement>(container, '[aria-label="Next page"]').click());
+  await act(async () => jumpToLatest(container));
   expect(log.textContent).toContain("Entry 63");
+  expect(search.value).toBe("Entry");
+  expect(Source.instances).toEqual([source]);
   await act(async () => source.error(Source.CLOSED));
   expect(status.textContent).toBe("Disconnected");
   expect(live.checked).toBe(true);
@@ -192,5 +200,9 @@ test("browser offline without a source error requires a new ready while preservi
   expect(live.checked).toBe(true);
   expect(log.textContent).toBe(history);
   await act(async () => required<HTMLElement>(container, '[aria-label="Next page"]').click());
+  expect(log.textContent).toContain("Entry 60");
+  expect(log.textContent).not.toContain("Entry 64");
+  await act(async () => jumpToLatest(container));
   expect(log.textContent).toContain("Entry 64");
+  expect(Source.instances).toEqual([source, replacement]);
 });
