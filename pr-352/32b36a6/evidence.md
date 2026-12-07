@@ -1,0 +1,4 @@
+- `bun run check:fast`: 267 passed (`check-fast-rebase.txt`).
+- `bun test --isolate --timeout 60000` with recovery, cron, requests, and registry-cron: 175 passed (`targeted-rebase.txt`).
+- `bun run forbidden-paths`: passed (`forbidden-paths-rebase.txt`).
+- Cron removal baseline and fix: `{before,after}-cron-regression.txt`, `{before,after}-preview-api.txt`, and `*-cron-history.png`.
