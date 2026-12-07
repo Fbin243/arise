@@ -1,4 +1,4 @@
-import { execa } from "execa";
+import { runManagedCommand } from "@arise/sdk";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { EVIDENCE_DIR } from "../evidence.js";
@@ -161,6 +161,6 @@ export async function listChanges(dir: string, cmp: Comparison, limit: number): 
 
 export async function ignoredOf(dir: string, paths: string[]): Promise<Set<string>> {
   if (paths.length === 0) return new Set();
-  const r = await execa("git", ["check-ignore", "-z", "--stdin"], { cwd: dir, reject: false, input: paths.join("\0") });
+  const r = await runManagedCommand(["git", "check-ignore", "-z", "--stdin"], { cwd: dir, reject: false, input: paths.join("\0") });
   return new Set(tokens(r.stdout));
 }
