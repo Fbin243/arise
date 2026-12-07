@@ -28,13 +28,13 @@ export function parseHint(v: unknown): StatusHint | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const { status, lane } = v as { status?: unknown; lane?: unknown };
   if (typeof status !== "string") return undefined;
-  const lanes: unknown[] = ["needs_you", "working", "waiting", "done"];
+  const lanes: unknown[] = LANE_ORDER;
   return lanes.includes(lane) ? { status, lane: lane as Lane } : undefined;
 }
 
 export function deriveDisplay(f: QuestFacts): Display {
   if (f.completed) return DONE;
-  if (f.terminated) return { status: "terminated", lane: "done" };
+  if (f.terminated) return { status: "terminated", lane: "terminated" };
   if (f.stepsComplete) return DONE;
   if (f.pause !== undefined && !f.needsHuman) return { status: f.pause === "retry" ? "retrying" : "paused", lane: "waiting" };
   if (f.hint?.lane === "needs_you") return f.hint;
@@ -50,4 +50,4 @@ export function deriveStatus(f: QuestFacts): DisplayStatus {
   return deriveDisplay(f).status;
 }
 
-export const LANE_ORDER: Lane[] = ["needs_you", "working", "waiting", "done"];
+export const LANE_ORDER: Lane[] = ["needs_you", "working", "waiting", "done", "terminated"];

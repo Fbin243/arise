@@ -50,6 +50,27 @@ describe("git repo", () => {
     expect((await git.headSha(dir)).length).toBe(40);
   });
 
+  it("commits when the project ignores the evidence directory and never stages evidence", async () => {
+    const { root, repo } = await initRepo();
+    writeFileSync(join(repo, ".gitignore"), ".arise-evidence\n");
+    await execa("git", ["add", "-A"], { cwd: repo });
+    await execa("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "ignore"], { cwd: repo });
+    await execa("git", ["push", "origin", "main"], { cwd: repo });
+    const git = createGitRepo(join(root, "wt"));
+    const { dir } = await open(git, repo);
+    writeFileSync(join(dir, ".arise-evidence", "shot.txt"), "evidence\n");
+    writeFileSync(join(dir, "c.txt"), "three\n");
+    expect(await git.save(dir, "add c")).toBe(true);
+    rmSync(join(dir, ".arise-evidence", ".gitignore"));
+    writeFileSync(join(dir, ".gitignore"), "");
+    writeFileSync(join(dir, "e.txt"), "five\n");
+    expect(await git.save(dir, "add e")).toBe(true);
+    const files = (await execa("git", ["log", "--name-only", "--format=", "-2"], { cwd: dir })).stdout;
+    expect(files).toContain("c.txt");
+    expect(files).toContain("e.txt");
+    expect(files).not.toContain(".arise-evidence");
+  });
+
   it("resolves the base branch from origin/HEAD when it is auto", async () => {
     const { root, repo } = await initRepo();
     await execa("git", ["remote", "set-head", "origin", "main"], { cwd: repo });

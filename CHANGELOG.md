@@ -4,10 +4,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Stopped or rejected quests move to a separate Terminated lane on the board, the quest list filter and the CLI instead of mixing with completed quests, and raise no alerts.
+
 ### Fixed
 
 - Quest Details keeps the outer window fixed while quest content, file previews and the explorer scroll independently, including stacked layouts. Screen-reader labels no longer escape the quest scroll container.
 - Quest logs no longer jitter near the bottom: small manual scrolls are not snapped back to the tail, and the Jump to latest button floats over the log view instead of resizing the page.
+- Saving quest work no longer fails with "paths are ignored by one of your .gitignore files" when the project's own `.gitignore` lists `.arise-evidence`. Evidence files are still never committed.
 
 ## [1.5.21] - 2026-12-07
 

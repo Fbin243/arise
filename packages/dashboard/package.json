@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
     "typecheck": "tsc -p tsconfig.json",
-    "test:browser": "playwright test browser/quest-events.spec.ts browser/quest-detail.spec.ts browser/health-checks.spec.ts browser/command-palette.spec.ts browser/extensions.spec.ts browser/upgrade-layout.spec.ts --browser=chromium --output=reports/browser"
+    "test:browser": "playwright test browser/quest-events.spec.ts browser/quest-detail.spec.ts browser/health-checks.spec.ts browser/command-palette.spec.ts browser/extensions.spec.ts browser/upgrade-layout.spec.ts browser/logs.spec.ts --browser=chromium --output=reports/browser"
   },
   "dependencies": {
     "@arise/client": "workspace:*",
