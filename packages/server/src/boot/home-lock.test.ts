@@ -73,7 +73,8 @@ describe("home lock", () => {
 
   test("acquisition observes its own start identity only once", () => {
     let queries = 0;
-    const acquired = acquireHomeLock(home(), 10, {
+    const dir = home();
+    const acquired = acquireHomeLock(dir, 10, {
       alive: () => true,
       startId: () => {
         queries++;
@@ -81,8 +82,13 @@ describe("home lock", () => {
       },
     });
     expect(acquired.ok).toBe(true);
+    expect("holder" in acquired ? acquired.holder : undefined).toEqual({ pid: 10, startId: "mine" });
     expect(queries).toBe(1);
-    if (acquired.ok) acquired.release();
+    if (acquired.ok) {
+      acquired.holder.startId = "changed";
+      acquired.release();
+    }
+    expect(existsSync(homeLockPath(dir))).toBe(false);
   });
 
   test("legacy macOS start times cannot evict a live owner after identity normalization", () => {

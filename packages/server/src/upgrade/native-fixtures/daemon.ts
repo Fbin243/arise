@@ -15,11 +15,8 @@ const control = vars["NATIVE_CONTROL"] ?? "";
 const home = vars["ARISE_HOME"] ?? "";
 const mode = readFileSync(join(control, "mode"), "utf8");
 
-function record(role: string): void {
-  appendFileSync(
-    join(control, "processes"),
-    `${JSON.stringify({ pid: process.pid, startId: processLockDeps.startId(process.pid), role })}\n`,
-  );
+function record(role: string, startId = processLockDeps.startId(process.pid)): void {
+  appendFileSync(join(control, "processes"), `${JSON.stringify({ pid: process.pid, startId, role })}\n`);
 }
 
 if (process.argv[2] === "orphan") {
@@ -32,8 +29,11 @@ if (process.argv[2] === "orphan") {
 
 async function daemon(): Promise<void> {
   const acquired = acquireHomeLock(home, process.pid);
-  if (!acquired.ok) process.exit(21);
-  record(NATIVE_VERSION);
+  if (!acquired.ok) {
+    process.stderr.write(`native home ownership unavailable: ${JSON.stringify(acquired)}\n`);
+    process.exit(21);
+  }
+  record(NATIVE_VERSION, acquired.holder.startId);
   writeFileSync(join(control, `${NATIVE_VERSION}-input`), readFileSync(join(home, "state", "data.txt"), "utf8"));
   const stop = () => {
     acquired.release();

@@ -30,6 +30,7 @@ export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs =
   const ownership = registerResource(ledger, dir, { kind: "tree" });
   const started = Date.now();
   let timedOut = false;
+  let terminated = true;
   try {
     const childEnv: Record<string, string | undefined> = {
       PATH: env.get("PATH") ?? "",
@@ -42,16 +43,20 @@ export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs =
       cwd: dir,
       env: childEnv,
     });
-    await proc.stdin.end();
+    terminated = false;
     const timer = setTimeout(() => {
       timedOut = true;
       proc.kill();
     }, timeoutMs);
     try {
+      await proc.stdin.end();
       const [stdout, stderr, exitCode] = await Promise.all([
         new Response(proc.stdout).text(),
         new Response(proc.stderr).text(),
-        proc.exited,
+        proc.exited.then((code) => {
+          terminated = true;
+          return code;
+        }),
       ]);
       return {
         ok: exitCode === 0 && !timedOut,
@@ -64,6 +69,11 @@ export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs =
       };
     } finally {
       clearTimeout(timer);
+      if (!terminated) {
+        proc.kill();
+        await proc.exited;
+        terminated = true;
+      }
     }
   } catch (e) {
     return {
@@ -76,6 +86,6 @@ export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs =
       argv,
     };
   } finally {
-    releaseResource(ledger, ownership);
+    if (terminated) releaseResource(ledger, ownership);
   }
 }

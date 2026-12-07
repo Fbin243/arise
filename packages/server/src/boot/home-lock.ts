@@ -21,7 +21,7 @@ interface GuardBlocked {
   conflict: GuardConflict;
 }
 
-export type Acquired = { ok: true; release(): void } | { ok: false; holder: LockHolder } | GuardBlocked;
+export type Acquired = { ok: true; holder: LockHolder; release(): void } | { ok: false; holder: LockHolder } | GuardBlocked;
 
 const HolderSchema = z.strictObject({ pid: z.number().int().positive(), startId: z.string() });
 
@@ -147,6 +147,7 @@ function acquireGuarded(path: string, me: LockHolder, deps: LockDeps): Acquired 
     if (create(path, me)) {
       return {
         ok: true,
+        holder: { ...me },
         release() {
           const holder = readHolder(path);
           if (holder?.pid === me.pid && holder.startId === me.startId) unlinkSync(path);

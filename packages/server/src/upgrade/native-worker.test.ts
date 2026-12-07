@@ -43,7 +43,13 @@ describe("native-host compiled fixtures using the production worker engine", () 
     test(`${mode} stops the native candidate before restoring and booting the old executable`, async () => {
       const fixture = fixtures.create(mode);
       expect(await fixtures.run(fixture)).toBe(0);
-      expect(fixture.journal.projection().outcome).toBe("rolled-back");
+      expect({
+        outcome: fixture.journal.projection().outcome,
+        events: fixture.journal.events().slice(-3),
+        log: readFileSync(join(fixture.plan.home, "logs", "upgrade-native-op.log"), "utf8"),
+      }).toMatchObject({
+        outcome: "rolled-back",
+      });
       expect(data(fixture)).toBe("old-accepted-work");
       expect(readFileSync(join(fixture.control, "old-input"), "utf8")).toBe("original");
       const failed = join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree", "state", "data.txt");
