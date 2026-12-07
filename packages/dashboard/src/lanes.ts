@@ -4,7 +4,7 @@ export const LANES: { id: Lane; title: string }[] = [
   { id: "needs_you", title: "Penalty zone" },
   { id: "working", title: "Hunting" },
   { id: "waiting", title: "Waiting" },
-  { id: "done", title: "Quest done" },
+  { id: "done", title: "Done" },
   { id: "terminated", title: "Terminated" },
 ];
 

@@ -160,7 +160,7 @@ arise quest "Check the local setup" --pipeline first-run
 arise status
 ```
 
-The CLI prints an accepted quest ID; `arise status` should then show **Quest done**. Inspect it with `arise show <id>` or open it in the dashboard. This explicit pipeline does not use the GitHub integration or call an agent, so it can run while those prerequisites are missing. It checks local orchestration, not provider authentication or coding-workflow readiness.
+The CLI prints an accepted quest ID; `arise status` should then show **Done**. Inspect it with `arise show <id>` or open it in the dashboard. This explicit pipeline does not use the GitHub integration or call an agent, so it can run while those prerequisites are missing. It checks local orchestration, not provider authentication or coding-workflow readiness.
 
 ### Run a coding quest
 

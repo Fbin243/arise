@@ -163,6 +163,6 @@ test("restoring search over 10,000 quests keeps the board paged", async () => {
   expect(search(host).value).toBe("refresh archived");
   expect(host.querySelector("search [role=status]")?.textContent).toBe("5000 of 10000");
   expect(mounted()).toHaveLength(LANE_PAGE);
-  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Show more in Quest done"]')?.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Show more in Done"]')?.click());
   expect(mounted()).toHaveLength(LANE_PAGE * 2);
 });

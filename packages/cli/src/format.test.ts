@@ -49,6 +49,6 @@ it("labels stopped quests separately from successfully completed quests", () => 
     facts: {},
   };
   expect(formatQuestLine(quest)).toContain("Terminated");
-  expect(formatQuestLine(quest)).not.toContain("Quest done");
-  expect(formatQuestLine({ ...quest, status: "done", lane: "done" })).toContain("Quest done");
+  expect(formatQuestLine(quest)).not.toContain("Done");
+  expect(formatQuestLine({ ...quest, status: "done", lane: "done" })).toContain("Done");
 });

@@ -45,27 +45,27 @@ export const tabOn = "bg-accent/12 text-accent";
 export const tabOff = "text-muted hover:bg-panel-2 hover:text-fg";
 
 export const laneMark: Record<Lane, string> = {
-  needs_you: "bg-bad",
+  needs_you: "bg-alert",
   working: "bg-accent",
   waiting: "bg-warn",
   done: "bg-ok",
-  terminated: "bg-dim",
+  terminated: "bg-bad",
 };
 
 export const laneText: Record<Lane, string> = {
-  needs_you: "text-bad",
+  needs_you: "text-alert",
   working: "text-accent",
   waiting: "text-warn",
   done: "text-ok",
-  terminated: "text-ok",
+  terminated: "text-bad",
 };
 
 export const cardEdge: Record<Lane, string> = {
-  needs_you: "border-l-bad",
+  needs_you: "border-l-alert",
   working: "border-l-accent",
   waiting: "border-l-warn",
   done: "border-l-ok/60",
-  terminated: "border-l-dim",
+  terminated: "border-l-bad/60",
 };
 
 export const stepTone: Record<"done" | "current" | "todo", string> = {
