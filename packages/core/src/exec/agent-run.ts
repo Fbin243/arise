@@ -33,6 +33,7 @@ export interface AgentScope {
   questId: string;
   stepId: string;
   run: StepRun;
+  sessionId?: string;
 }
 
 export function mustAgent(d: EngineDeps, ref: string): Agent {
@@ -85,14 +86,16 @@ async function talk(s: AgentScope, agent: Agent, first: AgentJob): Promise<Attem
 
 function openConversation(s: AgentScope, agent: Agent, name: string | undefined, held: Set<string>) {
   const { d, questId, run } = s;
-  const sessionId = claimConversation(d, conversationSession(d, questId, agent, name));
+  const requested = s.sessionId ?? conversationSession(d, questId, agent, name);
+  const sessionId = claimConversation(d, requested);
+  if (s.sessionId !== undefined && sessionId === undefined) throw new ConfigError("agent session is busy");
   if (sessionId !== undefined) {
     held.add(sessionId);
     run.sessions.add(sessionId);
   }
   const onSession = (id: string): void => {
     if (id !== sessionId && claimConversation(d, id) !== undefined) held.add(id);
-    rememberConversation(d, questId, agent, { name, sessionId: id });
+    if (s.sessionId === undefined) rememberConversation(d, questId, agent, { name, sessionId: id });
   };
   return { sessionId, onSession };
 }
@@ -109,7 +112,8 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
 async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>): Promise<AgentRunOutput> {
   const { d, questId, run } = s;
   const agent = mustAgent(d, req.agent);
-  guardBudget(d, questId);
+  guardBudget(d, questId, s.sessionId !== undefined);
+  if (s.sessionId === undefined) d.store.stepState.setMark(questId, s.stepId, "agent.conversation", { ...req });
   const guarded = await applyGuardrails({
     d,
     questId,
@@ -122,7 +126,12 @@ async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>):
   outputValidator(parsed.outputSchema);
   if (parsed.agent !== req.agent) throw new ConfigError("guardrails cannot select another agent");
   beginAgentActivity(d, questId);
-  const { sessionId, onSession } = openConversation(s, agent, req.session, held);
+  const conversation = openConversation(s, agent, req.session, held);
+  const sessionId = conversation.sessionId;
+  const onSession = (id: string): void => {
+    conversation.onSession(id);
+    if (s.sessionId === undefined) d.store.stepState.setMark(questId, s.stepId, "agent.conversation", { ...parsed, sessionId: id });
+  };
   const binding = resolveBinding(d, agent, { skills: parsed.skills ?? [], tools: parsed.tools ?? [], mcps: parsed.mcps ?? [] });
   const hint = watchHint(d.cron, questId);
   const system = hint === "" ? binding.system : [binding.system.trim(), hint].filter((x) => x !== "").join("\n\n");
@@ -141,7 +150,7 @@ async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>):
     const { res } = result;
     recordAgentCost(d, questId, s.stepId, { agent: agent.id, result });
     if (run.cancelled) throw new StepCancelled(run.owner);
-    rememberConversation(d, questId, agent, { name: req.session, sessionId: res.sessionId });
+    if (s.sessionId === undefined) rememberConversation(d, questId, agent, { name: req.session, sessionId: res.sessionId });
     await finishAgentActivity(d, questId, agent.id, res);
     const after = await applyGuardrails({
       d,
@@ -153,7 +162,7 @@ async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>):
     });
     if (after.retry !== undefined) {
       parsed.prompt = `${req.prompt}\n\nThe previous output was rejected: ${after.retry}`;
-      guardBudget(d, questId);
+      guardBudget(d, questId, s.sessionId !== undefined);
       continue;
     }
     await afterAgent(d, agentCall(agent, { questId, stepId: s.stepId, directory: questDir(d, questId), checkpoint: parsed.checkpoint }));

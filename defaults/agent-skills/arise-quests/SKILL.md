@@ -25,6 +25,8 @@ Read the [quests reference](references/quests.md). Inspect `arise version`, CLI 
 
 - `arise status` / `arise_status {}` lists quests; `arise show <id>` / `arise_show {id}` details; `arise_logs {id}` is recent quest activity, not daemon logs or guaranteed live follow.
 - `arise message <id> "<text>"` / `arise_message {id,text}` sends guidance; `arise decide <id> <choice>` / `arise_decide {id,choice,note?}` chooses a waiting option.
+- `arise chat send <id> "<text>" --step <step>` / `arise_quest_chat {id,text,step?}` discusses with that step's existing session without revising or advancing. Omitting the step chooses the most recent agent step. `arise chat history <id>` / `arise_quest_chat_history {id,step?,before?}` reads 50-event pages. Ask before provider spend.
+- `arise chat apply <id> --step <step>` / `arise_quest_chat_apply {id,step?}` asks for replacement structured outputs while a gate stays waiting. Apply is not approve; inspect refreshed outputs before asking the user to approve. Running-session messages queue, costs/time count against the quest, and new terminal-quest messages are refused.
 - `arise pause <id>`, `arise unpause <id>`, `arise interrupt <id>`, `arise stop <id>` control work.
 - `arise retry <id>` / `arise_restart {id,fromStart?}` restarts; `arise retry <id> --from-start` repeats the pipeline.
 - `arise facts <id>` reads JSON; `arise facts <id> --file <facts.json>` merges; `--replace` is destructive.

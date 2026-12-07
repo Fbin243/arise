@@ -7,6 +7,7 @@ import type { QuestService } from "../app/quest-service.js";
 import { optionalText, record, requiredText, valid } from "./validate.js";
 import { askAgent, dialogueResult } from "../app/agent-dialogue.js";
 import { requireQuest } from "./quest-guard.js";
+import { chatHistory, submitChat } from "../app/step-chat.js";
 
 export interface QuestRouteDeps {
   engine: QuestService;
@@ -80,6 +81,20 @@ export function questRoutes(d: QuestRouteDeps) {
       return c.json({ id: rt.id, name: rt.name });
     })
     .get("/quests", (c) => c.json(engine.queries.list()))
+    .get(
+      "/quests/:id/chat",
+      valid("query", z.object({ step: optionalText, before: z.coerce.number().int().positive().optional() })),
+      (c) => {
+        const query = c.req.valid("query");
+        return c.json(chatHistory(engine, c.req.param("id"), query.step, query.before));
+      },
+    )
+    .post("/quests/:id/chat", valid("json", z.object({ step: optionalText, text: z.string().trim().min(1).max(16000) })), (c) =>
+      c.json(submitChat(engine, c.req.param("id"), c.req.valid("json")), 202),
+    )
+    .post("/quests/:id/chat/apply", valid("json", z.object({ step: optionalText })), (c) =>
+      c.json(submitChat(engine, c.req.param("id"), { ...c.req.valid("json"), text: "", apply: true }), 202),
+    )
     .post("/requests", valid("json", requestBody), async (c) => {
       const outcome = await engine.requests.submit(requestInput(c.req.valid("json")));
       if (!outcome.ok) return c.json({ error: outcome.error, suggestions: outcome.suggestions, problems: outcome.problems }, 422);

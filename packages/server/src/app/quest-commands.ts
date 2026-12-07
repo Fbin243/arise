@@ -5,6 +5,7 @@ import type { ConfigRuntime } from "./config-runtime.js";
 import { type Kernel, runtimeScopeOf } from "./kernel.js";
 import { type QuestOptions, startQuest } from "./quest-create.js";
 import type { AutomationService } from "./automation-service.js";
+import { HttpError } from "./registry-store.js";
 
 export class QuestCommands {
   constructor(
@@ -24,6 +25,7 @@ export class QuestCommands {
   }
 
   private async signalNow(questId: string, signal: Signal): Promise<void> {
+    if (signal.kind !== "stop") this.requireChatIdle(questId);
     switch (signal.kind) {
       case "decide":
       case "message":
@@ -48,6 +50,7 @@ export class QuestCommands {
   }
 
   private async messageNow(questId: string, text: string): Promise<void> {
+    this.requireChatIdle(questId);
     const row = this.k.store.quests.get(questId);
     if (row === undefined) throw new Error(`unknown quest ${questId}`);
     if (row.needs_human) {
@@ -65,6 +68,7 @@ export class QuestCommands {
   }
 
   resume(questId: string, text: string): void {
+    this.requireChatIdle(questId);
     if (this.automation.blocked) throw new Error("resume is blocked during maintenance");
     this.config.runtimeOf(questId).dispatcher.resume(questId, text);
   }
@@ -89,6 +93,7 @@ export class QuestCommands {
   }
 
   restart(questId: string, opts: { fromStart?: boolean } = {}): void {
+    this.requireChatIdle(questId);
     if (this.automation.blocked) throw new Error("restart is blocked during maintenance");
     this.config.runtimeOf(questId).dispatcher.reArise(questId, opts);
   }
@@ -99,5 +104,10 @@ export class QuestCommands {
 
   controls(questId: string) {
     return this.config.runtimeOf(questId).dispatcher.controls;
+  }
+
+  private requireChatIdle(questId: string): void {
+    const pending = this.k.store.stepState.mark(questId, "@quest", "chat.pending");
+    if (typeof pending === "number" && pending > 0) throw new HttpError(409, "wait for queued agent chat turns before changing the quest");
   }
 }

@@ -41,6 +41,7 @@ import { loadRegistries } from "./registry/validate.js";
 import { required } from "./required.js";
 import { Telemetry } from "./telemetry/telemetry.js";
 import { abortSession, runtimeScope } from "./runtime/sessions.js";
+import { type ContinuationInput, continueAgent, pendingConversations } from "./exec/agent-continuation.js";
 
 const NO_WATCHES: WatchBind = { ensure: () => undefined, drop: () => undefined };
 
@@ -147,6 +148,10 @@ export class QuestExecutor {
 
   interrupt(questId: string, reason: string): number {
     return this.guards.force(questId, reason);
+  }
+
+  converse(questId: string, input: ContinuationInput) {
+    return continueAgent(this.d, questId, { ...input, onInterrupt: (cancel) => this.guards.add(questId, cancel) });
   }
 
   preempt(questId: string, reason: string): number {
@@ -272,6 +277,7 @@ export class QuestExecutor {
   }
 
   async signal(questId: string, signal: StepSignal): Promise<SignalOutcome> {
+    if (pendingConversations(this.d.store, questId)) return { ok: false, error: "agent conversation is pending", rerun: false };
     const def = this.definition(questId);
     const states = statesOf(this.d, questId);
     let error: string | undefined;
@@ -300,6 +306,10 @@ export class QuestExecutor {
   private async round(questId: string, run: LoopRun, first: boolean): Promise<boolean> {
     const { def, plan } = run;
     if (run.epoch !== this.epochOf(questId) || isStopped(this.d, questId)) return false;
+    if (pendingConversations(this.d.store, questId)) {
+      this.d.store.stepState.setMark(questId, "@quest", "chat.yielded", true);
+      return false;
+    }
     if (!first && (await bail(this.d, questId))) return false;
     const batch = readySteps(this.d, questId, def);
     const lead = batch[0];

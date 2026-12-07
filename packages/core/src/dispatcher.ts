@@ -14,6 +14,7 @@ import type { QuestRow } from "./store/quests.js";
 import { QUEST_SCOPE } from "./store/reserved-keys.js";
 import { recordOf } from "./script/protocol.js";
 import { type Hold, enterQuest, keepHolds, leave, leaveQuest } from "./exec/holds.js";
+import { pendingConversations } from "./exec/agent-continuation.js";
 
 export interface DispatcherLimits {
   maxConcurrent: number;
@@ -134,7 +135,9 @@ export class Dispatcher {
 
   private nextStartable(): string | undefined {
     const limits = this.pipeline.engineDeps.config.limits;
-    const at = this.queue.findIndex((id) => this.ledger.blockedBy(this.store, limits, id) === undefined);
+    const at = this.queue.findIndex(
+      (id) => !pendingConversations(this.store, id) && this.ledger.blockedBy(this.store, limits, id) === undefined,
+    );
     const [next] = at < 0 ? [] : this.queue.splice(at, 1);
     return next;
   }
