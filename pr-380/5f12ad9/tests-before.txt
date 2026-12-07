@@ -1,0 +1,74 @@
+$ bun test packages/dashboard/src/palette.test.ts packages/dashboard/src/components/search-navigation.test.tsx packages/dashboard/src/pages/quest-freshness.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/palette.test.ts:
+36 |     ]);
+37 |     const candidates = [exact, ...competitors];
+38 |     const shown = visibleEntries(` \t${id}\n`, fixed, candidates);
+39 | 
+40 |     expect(rank(id, candidates).slice(0, 2).map((entry) => entry.key)).toEqual(["item:agents:competitor", exact.key]);
+41 |     expect(shown[0]).toBe(exact);
+                          ^
+error: expect(received).toBe(expected)
+
+Expected: {
+  key: "item:quests:QID-A1",
+  group: "Items",
+  label: "Review QID-A1",
+  hint: "Quest planning running",
+  keys: [],
+  target: {
+    kind: "tab",
+    tab: "quests",
+    id: "QID-A1",
+  },
+}
+Received: {
+  key: "item:agents:competitor",
+  group: "Items",
+  label: "QID-A1 reviewer",
+  hint: "Agent",
+  keys: [],
+  target: {
+    kind: "tab",
+    tab: "agents",
+    id: "competitor",
+  },
+}
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_palette-quest-id-search-5c027f04/packages/dashboard/src/palette.test.ts:41:22)
+(fail) palette > promotes the exact quest once and counts it toward the result limit [13.01ms]
+
+packages/dashboard/src/components/search-navigation.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+293 |     const input = required<HTMLInputElement>(container, "input");
+294 |     const results = required<HTMLElement>(container, "[role=listbox]");
+295 |     const requestCount = requests.length;
+296 |     expect(requests).toContain("/api/quests");
+297 |     await type(input, ` ${paletteQuest.id} `);
+298 |     expect(results.querySelectorAll("[role=option]")).toHaveLength(1);
+                                                            ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 1
+Received length: 0
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_palette-quest-id-search-5c027f04/packages/dashboard/src/components/search-navigation.test.tsx:298:55)
+(fail) palette resolves only scoped full quest IDs without fetching on input [31.27ms]
+72 |   return container;
+73 | }
+74 | 
+75 | function required<T extends Element>(root: ParentNode, selector: string): T {
+76 |   const element = root.querySelector<T>(selector);
+77 |   if (!element) throw new Error(`Missing ${selector}`);
+                               ^
+error: Missing [aria-selected="true"]
+      at required (/Users/lap15223/.arise/worktrees/arise/arise_palette-quest-id-search-5c027f04/packages/dashboard/src/components/search-navigation.test.tsx:77:27)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_palette-quest-id-search-5c027f04/packages/dashboard/src/components/search-navigation.test.tsx:342:10)
+(fail) palette Enter focuses results before selection, j/k move, h edits and l selects exactly once [31.83ms]
+
+ 36 pass
+ 3 fail
+ 193 expect() calls
+Ran 39 tests across 3 files. [2.54s]
+exit: 1

@@ -1,0 +1,4 @@
+$ NODE_PATH="$PWD/tests/node_modules" bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-377-palette-browser.ts before 90b6ec60-4180-4e1a-a597-ebcc6d2e3a16
+1440x900: full ID returned No matches; .arise-evidence/before-1440x900-palette-full-quest-id.png
+390x844: full ID returned No matches; .arise-evidence/before-390x844-palette-full-quest-id.png
+exit: 0
