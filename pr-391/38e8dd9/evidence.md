@@ -1,0 +1,4 @@
+- `bun test` (ExtensionsPage and logs): 14 passed; the focused regression failed as expected before the fix (`before-regression.txt`, `after-regression.txt`).
+- `bun run check:fast`: passed, including 268 smoke tests (`check-fast.txt`).
+- `bun run forbidden-paths`: passed (`forbidden-paths.txt`).
+- Branch preview + `chrome-iso`: checked 1440×900, 1024×700, and 390×844; six `{before,after}-<viewport>-keys-name.png` screenshots and redacted `before-preview.txt` / `after-preview.txt`.

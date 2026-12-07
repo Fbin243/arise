@@ -1,0 +1,12 @@
+$ bun test packages/dashboard/src/pages/ExtensionsPage.test.tsx packages/dashboard/src/logs.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/ExtensionsPage.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 14 pass
+ 0 fail
+ 99 expect() calls
+Ran 14 tests across 2 files. [24.19s]
+
+Exit code: 0

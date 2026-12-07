@@ -1,0 +1,59 @@
+$ python3 /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/keys-266-preview.py
+{"dir": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/7f0ca72162", "home": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/7f0ca72162/home", "port": 46566, "worktree": "/Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c", "log": "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-preview/7f0ca72162/daemon.log", "pid": 62979, "url": "http://127.0.0.1:46566"}
+Exit code: 0
+$ python3 /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/keys-266-capture.py after /Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/.arise-evidence
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT /api/keys/PREVIEW_TOKEN '{"value":"synthetic-preview"}'
+{"ok":true,"name":"PREVIEW_TOKEN","created":true}
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[redacted login URL]
+Exit code: 0
+$ /Users/lap15223/.npm/_npx/bdd39d12a2040511/node_modules/.bin/chrome-devtools-mcp --isolated --headless --no-usage-statistics --allowUnrestrictedPaths
+navigate_page [redacted login URL]
+navigate_page {"type": "url", "url": "http://127.0.0.1:46566/#/keys"}
+wait_for {"text": ["Add or update key", "PREVIEW_TOKEN"]}
+emulate {"viewport": "1440x900x1"}
+Emulation configured successfully
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1440,"height":900}
+evaluate_script {"function": "() => (async (fixed, width, height) => {\n              const form = document.querySelector('form[aria-label=\"Key editor\"]');\n              const name = form.querySelector('input:not([type=password])');\n              const value = form.querySelector('input[type=password]');\n              const save = form.querySelector('button[type=submit]');\n              const edit = async (field, text) => {\n                field.focus();\n                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text);\n                field.dispatchEvent(new Event('input', {bubbles: true}));\n                await new Promise(requestAnimationFrame);\n              };\n              await edit(name, '');\n              await edit(value, 'test-value');\n              await edit(name, 'bad-name');\n              const description = name.getAttribute('aria-describedby');\n              const error = description && document.getElementById(description);\n              const belowName = !!error && error.getBoundingClientRect().top >= name.getBoundingClientRect().bottom;\n              const visible = !!error && error.checkVisibility() && error.getBoundingClientRect().bottom <= innerHeight\n                && error.getBoundingClientRect().right <= innerWidth;\n              const state = {viewport: [innerWidth, innerHeight], saveDisabled: save.disabled, focusStaysOnName: document.activeElement === name,\n                label: name.labels[0].textContent, invalid: name.getAttribute('aria-invalid'), error: error?.textContent ?? null,\n                belowName, visible};\n              if (innerWidth !== width || innerHeight !== height || !state.saveDisabled || !state.focusStaysOnName || state.label !== 'Name'\n                || (fixed ? state.invalid !== 'true' || state.error !== 'Enter a valid environment variable name.' || !belowName || !visible\n                  : state.invalid !== null || state.error !== null)) throw new Error(JSON.stringify(state));\n              return state;\n            })(true, 1440, 900)"}
+Script ran on page and returned:
+```json
+{"viewport":[1440,900],"saveDisabled":true,"focusStaysOnName":true,"label":"Name","invalid":"true","error":"Enter a valid environment variable name.","belowName":true,"visible":true}
+```
+take_screenshot {"filePath": "/Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/.arise-evidence/after-1440x900-keys-name.png"}
+Took a screenshot of the current page's viewport.
+Saved screenshot to /Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/.arise-evidence/after-1440x900-keys-name.png.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1440,"height":900}
+emulate {"viewport": "1024x700x1"}
+Emulation configured successfully
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1024,"height":700}
+evaluate_script {"function": "() => (async (fixed, width, height) => {\n              const form = document.querySelector('form[aria-label=\"Key editor\"]');\n              const name = form.querySelector('input:not([type=password])');\n              const value = form.querySelector('input[type=password]');\n              const save = form.querySelector('button[type=submit]');\n              const edit = async (field, text) => {\n                field.focus();\n                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text);\n                field.dispatchEvent(new Event('input', {bubbles: true}));\n                await new Promise(requestAnimationFrame);\n              };\n              await edit(name, '');\n              await edit(value, 'test-value');\n              await edit(name, 'bad-name');\n              const description = name.getAttribute('aria-describedby');\n              const error = description && document.getElementById(description);\n              const belowName = !!error && error.getBoundingClientRect().top >= name.getBoundingClientRect().bottom;\n              const visible = !!error && error.checkVisibility() && error.getBoundingClientRect().bottom <= innerHeight\n                && error.getBoundingClientRect().right <= innerWidth;\n              const state = {viewport: [innerWidth, innerHeight], saveDisabled: save.disabled, focusStaysOnName: document.activeElement === name,\n                label: name.labels[0].textContent, invalid: name.getAttribute('aria-invalid'), error: error?.textContent ?? null,\n                belowName, visible};\n              if (innerWidth !== width || innerHeight !== height || !state.saveDisabled || !state.focusStaysOnName || state.label !== 'Name'\n                || (fixed ? state.invalid !== 'true' || state.error !== 'Enter a valid environment variable name.' || !belowName || !visible\n                  : state.invalid !== null || state.error !== null)) throw new Error(JSON.stringify(state));\n              return state;\n            })(true, 1024, 700)"}
+Script ran on page and returned:
+```json
+{"viewport":[1024,700],"saveDisabled":true,"focusStaysOnName":true,"label":"Name","invalid":"true","error":"Enter a valid environment variable name.","belowName":true,"visible":true}
+```
+take_screenshot {"filePath": "/Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/.arise-evidence/after-1024x700-keys-name.png"}
+Took a screenshot of the current page's viewport.
+Saved screenshot to /Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/.arise-evidence/after-1024x700-keys-name.png.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":1024,"height":700}
+emulate {"viewport": "390x844x1"}
+Emulation configured successfully
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":390,"height":844}
+evaluate_script {"function": "() => (async (fixed, width, height) => {\n              const form = document.querySelector('form[aria-label=\"Key editor\"]');\n              const name = form.querySelector('input:not([type=password])');\n              const value = form.querySelector('input[type=password]');\n              const save = form.querySelector('button[type=submit]');\n              const edit = async (field, text) => {\n                field.focus();\n                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text);\n                field.dispatchEvent(new Event('input', {bubbles: true}));\n                await new Promise(requestAnimationFrame);\n              };\n              await edit(name, '');\n              await edit(value, 'test-value');\n              await edit(name, 'bad-name');\n              const description = name.getAttribute('aria-describedby');\n              const error = description && document.getElementById(description);\n              const belowName = !!error && error.getBoundingClientRect().top >= name.getBoundingClientRect().bottom;\n              const visible = !!error && error.checkVisibility() && error.getBoundingClientRect().bottom <= innerHeight\n                && error.getBoundingClientRect().right <= innerWidth;\n              const state = {viewport: [innerWidth, innerHeight], saveDisabled: save.disabled, focusStaysOnName: document.activeElement === name,\n                label: name.labels[0].textContent, invalid: name.getAttribute('aria-invalid'), error: error?.textContent ?? null,\n                belowName, visible};\n              if (innerWidth !== width || innerHeight !== height || !state.saveDisabled || !state.focusStaysOnName || state.label !== 'Name'\n                || (fixed ? state.invalid !== 'true' || state.error !== 'Enter a valid environment variable name.' || !belowName || !visible\n                  : state.invalid !== null || state.error !== null)) throw new Error(JSON.stringify(state));\n              return state;\n            })(true, 390, 844)"}
+Script ran on page and returned:
+```json
+{"viewport":[390,844],"saveDisabled":true,"focusStaysOnName":true,"label":"Name","invalid":"true","error":"Enter a valid environment variable name.","belowName":true,"visible":true}
+```
+take_screenshot {"filePath": "/Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/.arise-evidence/after-390x844-keys-name.png"}
+Took a screenshot of the current page's viewport.
+Saved screenshot to /Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/.arise-evidence/after-390x844-keys-name.png.
+Emulating viewport: {"deviceScaleFactor":1,"isMobile":false,"hasTouch":false,"isLandscape":false,"width":390,"height":844}
+evaluate_script {"function": "async () => {\n              const form = document.querySelector('form[aria-label=\"Key editor\"]');\n              const name = form.querySelector('input:not([type=password])');\n              const description = document.getElementById(name.getAttribute('aria-describedby'));\n              Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(name, ' TOKEN ');\n              name.dispatchEvent(new Event('input', { bubbles: true }));\n              await new Promise(requestAnimationFrame);\n              const cleared = !description.textContent && !name.hasAttribute('aria-invalid') && !name.hasAttribute('aria-describedby');\n              const retained = form.querySelector('input[type=password]').value === 'test-value';\n              const enabled = !form.querySelector('button[type=submit]').disabled;\n              if (!cleared || !retained || !enabled) throw new Error('Corrected name did not recover the form');\n              return {errorCleared: cleared, valueRetained: retained, saveEnabled: enabled};\n            }"}
+Script ran on page and returned:
+```json
+{"errorCleared":true,"valueRetained":true,"saveEnabled":true}
+```
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+Exit code: 0

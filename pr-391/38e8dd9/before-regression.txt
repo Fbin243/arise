@@ -1,0 +1,26 @@
+$ bun test packages/dashboard/src/pages/ExtensionsPage.test.tsx -t Keys shows invalid name drafts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/ExtensionsPage.test.tsx:
+149 |   const message = "Enter a valid environment variable name.";
+150 |   expect(editor.textContent).not.toContain(message);
+151 |   await editField(editor, "bad-name", nameSelector);
+152 |   await editField(editor, "test-value", valueSelector);
+153 |   expect(save.disabled).toBe(true);
+154 |   expect(name.getAttribute("aria-invalid")).toBe("true");
+                                                  ^
+error: expect(received).toBe(expected)
+
+Expected: "true"
+Received: null
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_keys-validation-error-ee875c3c/packages/dashboard/src/pages/ExtensionsPage.test.tsx:154:45)
+(fail) Keys shows invalid name drafts inline and clears the error when corrected [75.88ms]
+
+ 0 pass
+ 10 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [2.61s]
+
+Exit code: 1
