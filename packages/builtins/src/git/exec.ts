@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { EVIDENCE_DIR } from "../evidence.js";
 
-export const WITHOUT_EVIDENCE = ["--", ".", `:(exclude)${EVIDENCE_DIR}`];
+const WITHOUT_EVIDENCE = ["--", ".", `:(exclude)${EVIDENCE_DIR}`];
 
 export function git(cwd: string, args: string[], reject = true) {
   return execa("git", args, { cwd, reject });

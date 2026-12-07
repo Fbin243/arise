@@ -1,5 +1,6 @@
 import { baseRef, resolveBase } from "./base.js";
-import { git, isDirty, WITHOUT_EVIDENCE } from "./exec.js";
+import { EVIDENCE_DIR } from "../evidence.js";
+import { git, isDirty } from "./exec.js";
 import { autoCommit, readGuard } from "./links.js";
 import { refFor, varsOf } from "./naming.js";
 import type { GitRepo } from "./types.js";
@@ -10,7 +11,8 @@ const CONFLICT = { ok: false, reason: "rebase conflict" };
 const DIFF_LIMIT = 200_000;
 
 async function commitAll(dir: string, message: string): Promise<boolean> {
-  await git(dir, ["add", "-A", ...WITHOUT_EVIDENCE]);
+  await git(dir, ["add", "-A", "--", "."]);
+  await git(dir, ["reset", "-q", "--", EVIDENCE_DIR]);
   const staged = await git(dir, ["diff", "--cached", "--quiet"], false);
   if (staged.exitCode === 0) return false;
   const name = (await git(dir, ["config", "--get", "user.name"], false)).stdout.trim();
