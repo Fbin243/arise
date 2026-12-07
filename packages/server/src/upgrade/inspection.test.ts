@@ -100,6 +100,9 @@ describe("inspect", () => {
       drain: { active: { running: 2 }, deadlineMs: 300_000 },
     });
     expect(view.rollback).toContain("committed");
+    expect(view.backup.scope).toContain("Arise database");
+    expect(view.backup.scope).toContain("left in place, not backed up or restored");
+    expect(view.backup.scope).not.toContain("Whole home");
     expect(pinned?.asset.name).toBe("arise-1.1.0-darwin-arm64.tar.gz");
   });
 

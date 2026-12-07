@@ -17,12 +17,12 @@ function fixture() {
   if (owner === undefined) throw new Error("fixture ownership is missing");
   trees.push(owner);
   writeFileSync(join(sim.home, "config.yaml"), "original config");
-  mkdirSync(join(sim.home, "nested"));
-  writeFileSync(join(sim.home, "nested", "a"), "original a");
+  mkdirSync(join(sim.home, "state", "nested"));
+  writeFileSync(join(sim.home, "state", "nested", "a"), "original a");
   const dir = createSnapshot(sim.home, sim.plan.id).dir;
   writeFileSync(join(sim.home, "config.yaml"), "candidate config");
-  writeFileSync(join(sim.home, "nested", "a"), "candidate a");
-  writeFileSync(join(sim.home, "extra"), "candidate extra");
+  writeFileSync(join(sim.home, "state", "nested", "a"), "candidate a");
+  writeFileSync(join(sim.home, "state", "extra"), "candidate extra");
   return { ...sim, dir, failed: join(dir, "failed") };
 }
 
@@ -43,8 +43,8 @@ for (const phase of ["moved-file", "restored-file"] as const) {
     restoreSnapshot(f.home, f.dir, f.failed);
     expect(readFileSync(join(f.home, "config.yaml"), "utf8")).toBe("original config");
     expect(readFileSync(join(f.failed, "tree", "config.yaml"), "utf8")).toBe("candidate config");
-    expect(readFileSync(join(f.failed, "tree", "extra"), "utf8")).toBe("candidate extra");
-    expect(existsSync(join(f.home, "extra"))).toBe(false);
+    expect(readFileSync(join(f.failed, "tree", "state", "extra"), "utf8")).toBe("candidate extra");
+    expect(existsSync(join(f.home, "state", "extra"))).toBe(false);
     expect(verifySnapshot(f.dir)).toEqual([]);
     expect(JSON.parse(readFileSync(join(f.failed, "restore-ledger.json"), "utf8")).phase).toBe("complete");
   });
@@ -61,17 +61,17 @@ test("restores exact original and dangling symlinks without following either tar
   const owner = ownedTree(dirname(other.root), basename(other.root), "restore-test", "fixture");
   if (owner === undefined) throw new Error("fixture ownership is missing");
   trees.push(owner);
-  symlinkSync(first, join(other.home, "link"));
-  symlinkSync(join(f.root, "missing"), join(other.home, "dangling"));
+  symlinkSync(first, join(other.home, "state", "link"));
+  symlinkSync(join(f.root, "missing"), join(other.home, "state", "dangling"));
   const snapshot = createSnapshot(other.home, other.plan.id).dir;
-  unlinkSync(join(other.home, "link"));
-  symlinkSync(second, join(other.home, "link"));
-  symlinkSync(second, join(other.home, "new-link"));
+  unlinkSync(join(other.home, "state", "link"));
+  symlinkSync(second, join(other.home, "state", "link"));
+  symlinkSync(second, join(other.home, "state", "new-link"));
   restoreSnapshot(other.home, snapshot, join(snapshot, "failed"));
-  expect(readlinkSync(join(other.home, "link"))).toBe(first);
-  expect(readlinkSync(join(snapshot, "failed", "tree", "link"))).toBe(second);
-  expect(readlinkSync(join(other.home, "dangling"))).toBe(join(f.root, "missing"));
-  expect(existsSync(join(other.home, "new-link"))).toBe(false);
+  expect(readlinkSync(join(other.home, "state", "link"))).toBe(first);
+  expect(readlinkSync(join(snapshot, "failed", "tree", "state", "link"))).toBe(second);
+  expect(readlinkSync(join(other.home, "state", "dangling"))).toBe(join(f.root, "missing"));
+  expect(existsSync(join(other.home, "state", "new-link"))).toBe(false);
   expect(readFileSync(first, "utf8")).toBe("outside original");
   expect(readFileSync(second, "utf8")).toBe("outside candidate");
 });

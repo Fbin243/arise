@@ -26,6 +26,28 @@ export const BACKUP_EXCLUDES: readonly string[] = [
 
 const MAX_ENTRIES = 2_000_000;
 
+const ESSENTIAL_FILES = ["arise.db", "arise.db-wal", "arise.db-shm", "config.yaml", ".env", "STOP", "packs.lock"];
+const ESSENTIAL_DIRS = [
+  "state",
+  "agents",
+  "skills",
+  "skillfiles",
+  "tools",
+  "mcps",
+  "pipelines",
+  "cron",
+  "webhooks",
+  "channels",
+  "triggers",
+  "watchers",
+  "actions",
+  "events",
+  "guardrails",
+  "scripts",
+  "packs",
+  "quests",
+];
+
 export interface IncludedFile {
   rel: string;
   size: number;
@@ -40,17 +62,19 @@ export interface HomeInventory {
   truncated: boolean;
 }
 
-export function excluded(rel: string): boolean {
-  return (
-    installationControlNames.includes(basename(rel)) || BACKUP_EXCLUDES.some((prefix) => rel === prefix || rel.startsWith(`${prefix}/`))
-  );
+export function excluded(rel: string, schema: 1 | 2 = 2): boolean {
+  if (installationControlNames.includes(basename(rel)) || BACKUP_EXCLUDES.some((prefix) => rel === prefix || rel.startsWith(`${prefix}/`)))
+    return true;
+  if (schema === 1) return false;
+  if (rel === "cron/output" || rel.startsWith("cron/output/")) return true;
+  return !ESSENTIAL_FILES.includes(rel) && !ESSENTIAL_DIRS.some((root) => rel === root || rel.startsWith(`${root}/`));
 }
 
-function visit(root: string, rel: string, inventory: HomeInventory): void {
+function visit(root: string, rel: string, inventory: HomeInventory, schema: 1 | 2): void {
   for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
     const child = rel === "" ? entry.name : `${rel}/${entry.name}`;
     if (installationControlNames.includes(entry.name)) verifyInstallationControl(join(root, child));
-    if (excluded(child)) continue;
+    if (excluded(child, schema)) continue;
     if (inventory.dirs.length + inventory.files.length + inventory.symlinks.length >= MAX_ENTRIES) {
       inventory.truncated = true;
       return;
@@ -59,7 +83,7 @@ function visit(root: string, rel: string, inventory: HomeInventory): void {
     if (stat.isSymbolicLink()) inventory.symlinks.push({ rel: child, target: readlinkSync(join(root, child)) });
     else if (stat.isDirectory()) {
       inventory.dirs.push(child);
-      visit(root, child, inventory);
+      visit(root, child, inventory, schema);
     } else if (stat.isFile()) {
       inventory.files.push({ rel: child, size: stat.size, mode: stat.mode & 0o777 });
       inventory.bytes += stat.size;
@@ -67,8 +91,8 @@ function visit(root: string, rel: string, inventory: HomeInventory): void {
   }
 }
 
-export function inventoryHome(home: string): HomeInventory {
+export function inventoryHome(home: string, schema: 1 | 2 = 2): HomeInventory {
   const inventory: HomeInventory = { dirs: [], files: [], symlinks: [], bytes: 0, truncated: false };
-  visit(home, "", inventory);
+  visit(home, "", inventory, schema);
   return inventory;
 }

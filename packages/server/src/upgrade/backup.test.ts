@@ -116,12 +116,13 @@ describe("createSnapshot", () => {
     expect(readFileSync(join(h, "config.yaml"), "utf8")).toBe("configVersion: 1\n");
   });
 
-  test("captures the database, config, secrets, pack data and private runtime data with a verified manifest", () => {
+  test("captures the database, config, secrets and pack data without private runtime data", () => {
     const h = home();
     const { dir, manifest } = createSnapshot(h, "op1");
     expect(dir).toBe(snapshotDir(h, "op1"));
     const rels = manifest.files.map((f) => f.rel).sort();
-    expect(rels).toEqual([".env", "arise.db", "config.yaml", "opencode/data.db", "packs/lock.json", "state/api-token"]);
+    expect(rels).toEqual([".env", "arise.db", "config.yaml", "packs/lock.json", "state/api-token"]);
+    expect(manifest.schema).toBe(2);
     expect(verifySnapshot(dir)).toEqual([]);
     expect(readManifest(dir).excluded).toContain("backups");
     expect(existsSync(`${dir}.partial`)).toBe(false);
@@ -148,12 +149,13 @@ describe("createSnapshot", () => {
     writeFileSync(join(h, "worktrees", "q", "f"), "x");
     mkdirSync(join(h, "state", "upgrades", "old"), { recursive: true });
     writeFileSync(join(h, "state", "upgrades", "old", "journal.jsonl"), "x");
-    symlinkSync("/etc", join(h, "etc-link"));
+    mkdirSync(join(h, "scripts"));
+    symlinkSync("/etc", join(h, "scripts", "etc-link"));
     createSnapshot(h, "op0");
     const { dir, manifest } = createSnapshot(h, "op1");
     const tree = listTree(join(dir, "tree"));
     expect(tree.some((p) => p.startsWith("worktrees") || p.startsWith("backups") || p.includes("upgrades"))).toBe(false);
-    expect(manifest.symlinks).toEqual([{ rel: "etc-link", target: "/etc" }]);
+    expect(manifest.symlinks).toEqual([{ rel: "scripts/etc-link", target: "/etc" }]);
     expect(manifest.external).toEqual(["/etc"]);
   });
 
@@ -220,18 +222,18 @@ describe("restoreSnapshot", () => {
     const h = home();
     const { dir } = createSnapshot(h, "op1");
     writeFileSync(join(h, "config.yaml"), "changed by candidate\n");
-    writeFileSync(join(h, "new-file"), "from candidate");
+    writeFileSync(join(h, "state", "new-file"), "from candidate");
     writeFileSync(join(h, "arise.db-wal"), "stale wal");
     writeFileSync(join(h, "arise.db-shm"), "stale shm");
     const failed = join(h, "backups", "upgrades", "op1", "failed");
     restoreSnapshot(h, dir, failed);
     expect(readFileSync(join(h, "config.yaml"), "utf8")).toBe("configVersion: 1\n");
-    expect(existsSync(join(h, "new-file"))).toBe(false);
+    expect(existsSync(join(h, "state", "new-file"))).toBe(false);
     expect(existsSync(join(h, "arise.db-wal"))).toBe(false);
     expect(existsSync(join(h, "arise.db-shm"))).toBe(false);
     expect(readFileSync(join(failed, "tree", "config.yaml"), "utf8")).toBe("changed by candidate\n");
     expect(readFileSync(join(failed, "tree", "arise.db-wal"), "utf8")).toBe("stale wal");
-    expect(readFileSync(join(failed, "tree", "new-file"), "utf8")).toBe("from candidate");
+    expect(readFileSync(join(failed, "tree", "state", "new-file"), "utf8")).toBe("from candidate");
     expect(new Store(join(h, "arise.db")).quests.all()).toEqual([]);
     expect(readFileSync(join(h, "state", "api-token"), "utf8")).toBe("tok\n");
   });

@@ -6,7 +6,7 @@ import { checkedPath } from "./path-safety.js";
 
 export function restoredHomeMatches(home: string, snapshot: string): boolean {
   const manifest = readManifest(snapshot);
-  const live = inventoryHome(home);
+  const live = inventoryHome(home, manifest.schema);
   if (live.truncated || live.files.length !== manifest.files.length || live.symlinks.length !== manifest.symlinks.length) return false;
   const dirs = new Set(live.dirs);
   if (manifest.dirs.some((dir) => !dirs.has(dir))) return false;

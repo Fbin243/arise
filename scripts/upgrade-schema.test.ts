@@ -227,7 +227,7 @@ test("signed schema upgrade preserves WAL-only data after a slow worker start", 
   await withFixtureCleanup(
     async () => {
       const quest = await acceptedQuest(daemon, name);
-      writeFileSync(join(daemon.home, "preserved-data"), "before-upgrade");
+      writeFileSync(join(daemon.home, "state", "preserved-data"), "before-upgrade");
       walEvidence(daemon, name, quest);
       id = await apply(daemon);
       const events = await outcome(daemon, id, "committed");
@@ -248,7 +248,7 @@ test("signed schema upgrade preserves WAL-only data after a slow worker start", 
         buildId: products.target.asset.buildId,
       });
       expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
-      expect(readFileSync(join(daemon.home, "preserved-data"), "utf8")).toBe("before-upgrade");
+      expect(readFileSync(join(daemon.home, "state", "preserved-data"), "utf8")).toBe("before-upgrade");
       expect(await (await fetch(daemon.url)).text()).toContain('<div id="root">');
       expect(await (await daemon.call("/upgrade/readiness")).json()).toMatchObject({ phase: "running", integrity: "ok" });
       expect(project(events).warnings).toEqual([]);
@@ -262,7 +262,7 @@ test("signed schema upgrade preserves WAL-only data after a slow worker start", 
   );
 }, 240_000);
 
-test("signed candidate precommit health refusal restores real old binary and whole-home data with failed evidence", async () => {
+test("signed candidate precommit health refusal restores real old binary and application state with failed evidence", async () => {
   const name = "rollback";
   const daemon = await start(name);
   let id: string | undefined;
@@ -270,7 +270,7 @@ test("signed candidate precommit health refusal restores real old binary and who
   await withFixtureCleanup(
     async () => {
       const quest = await acceptedQuest(daemon, "before-rollback");
-      writeFileSync(join(daemon.home, "preserved-data"), "before-rollback");
+      writeFileSync(join(daemon.home, "state", "preserved-data"), "before-rollback");
       writeFileSync(products.fault, "candidate-only");
       id = await apply(daemon);
       const events = await outcome(daemon, id, "rolled-back");
@@ -280,11 +280,11 @@ test("signed candidate precommit health refusal restores real old binary and who
       expect(events.some((event) => event.type === "committed")).toBe(false);
       expect(digest(daemon.dest)).toBe(products.old.asset.binarySha256);
       expect(await (await daemon.call("/version")).json()).toMatchObject({ productVersion: "0.9.0" });
-      expect(readFileSync(join(daemon.home, "preserved-data"), "utf8")).toBe("before-rollback");
+      expect(readFileSync(join(daemon.home, "state", "preserved-data"), "utf8")).toBe("before-rollback");
       expect(await (await daemon.call(`/quests/${quest}`)).json()).toMatchObject({ id: quest, facts: { result: "before-rollback" } });
       expect(existsSync(join(daemon.home, "backups/upgrades", id, "failed"))).toBe(true);
-      expect(existsSync(join(daemon.home, "candidate-mutation"))).toBe(false);
-      expect(readFileSync(join(daemon.home, "backups/upgrades", id, "failed/tree/candidate-mutation"), "utf8")).toBe(
+      expect(existsSync(join(daemon.home, "state", "candidate-mutation"))).toBe(false);
+      expect(readFileSync(join(daemon.home, "backups/upgrades", id, "failed/tree/state/candidate-mutation"), "utf8")).toBe(
         "fixture-candidate-state",
       );
     },

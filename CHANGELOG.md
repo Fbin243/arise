@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- The update panel keeps the version, progress and installation consent together. Release notes, verification fields, backup details and operation history expand on demand, remain searchable and no longer fill the initial view.
+- Upgrade snapshots now contain only Arise-owned application state, not OpenCode data, browser profiles, discovery source copies, caches, logs or workdirs. Rollback leaves excluded data in place and retains support for older whole-home snapshots.
+
 ## [1.5.20] - 2026-12-06
 
 ### Summary

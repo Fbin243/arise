@@ -87,7 +87,7 @@ async function waitForVersion(container: ParentNode, label: string) {
 }
 
 async function click(container: ParentNode, label: string, twice = false) {
-  const element = required(findButton(container, label));
+  const element = required(findButton(container, label) ?? [...container.querySelectorAll("summary")].find((node) => node.textContent === label));
   await act(async () => { element.click(); if (twice) element.click(); });
   await tick();
 }
@@ -144,7 +144,8 @@ test("Shell has one version button, keyboard focus returns on Escape, and Settin
   await click(header, "v1.1.0");
   const dialog = required(container.querySelector('[role="dialog"]'));
   expect(trigger.getAttribute("aria-controls")).toBe(dialog.id);
-  expect(document.activeElement?.textContent).toBe("Daemon version: v1.1.0");
+  expect(document.activeElement?.textContent).toBe("Arise updates");
+  await click(dialog, "Installation details");
   expect(dialog.textContent).toContain("/fixture/arise");
   expect(dialog.textContent).toContain("Automatically check for updates");
   expect(dialog.textContent).toContain("always requires confirmation");
@@ -288,12 +289,14 @@ test("review double click submits once, stores only operation id and refuses wro
   await click(container, "v1.1.0");
   await click(container, "Upgrade");
   expect(container.textContent).toContain("Save unsaved drafts");
+  await click(container, "Backup and recovery details");
   expect(container.textContent).toContain("Whole home");
   await click(container, "Confirm upgrade", true);
   await click(container, "v1.1.0");
   expect(apply).toBe(1);
   expect(browser.localStorage.length).toBe(1);
   expect(operationId()).toBe("operation-fixture");
+  await click(required(banner(container)), "Operation history");
   expect(banner(container)?.textContent).toContain("operation-fixture");
   await click(container, "Verify running build");
   expect(banner(container)?.textContent).toContain("does not match");

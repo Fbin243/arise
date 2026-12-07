@@ -23,7 +23,7 @@ import { parseSnapshotManifest } from "./snapshot-safety.js";
 import { type RestoreDeps, restoreWithLedger } from "./restore-files.js";
 
 export interface SnapshotManifest {
-  schema: 1;
+  schema: 1 | 2;
   id: string;
   createdAt: number;
   excluded: readonly string[];
@@ -96,7 +96,7 @@ function manifestOf(home: string, tree: string, id: string, now: number): Snapsh
   const inventory = inventoryHome(tree);
   const live = inventoryHome(home);
   return {
-    schema: 1,
+    schema: 2,
     id,
     createdAt: now,
     excluded: BACKUP_EXCLUDES,
