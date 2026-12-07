@@ -6,6 +6,7 @@ import type { Store } from "../store/index.js";
 import { assertFactKeyAllowed } from "../store/reserved-keys.js";
 import type { ContinueOpts } from "./continue.js";
 import { type PauseInfo, parsePause } from "./policy.js";
+import { pendingConversations } from "../exec/agent-continuation.js";
 
 export interface ControlDeps {
   store: Store;
@@ -19,6 +20,7 @@ export class QuestControls {
   constructor(private readonly d: ControlDeps) {}
 
   private open(questId: string, stepId?: string, preempt = false): Step | undefined {
+    if (pendingConversations(this.d.store, questId)) throw new Error("agent conversation is pending; wait before reopening steps");
     const q = this.d.store.quests.must(questId);
     if (q.terminated || q.completed) throw new Error("quest is already finished");
     if (!preempt && this.d.busy(questId)) throw new Error("quest is running a step; interrupt it first");

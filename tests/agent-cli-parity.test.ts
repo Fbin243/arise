@@ -56,7 +56,7 @@ test("every frozen operation names a tool actually registered by the MCP server"
     const names = new Set(tools.map((tool) => tool.name));
     expect(agentParityBaseline.filter((row) => !names.has(row.mcp))).toEqual([]);
     expect(new Set(agentParityBaseline.map((row) => row.mcp)).size).toBe(149);
-    expect(tools).toHaveLength(175);
+    expect(tools).toHaveLength(178);
     expect(fixture.calls).toEqual([]);
   } finally {
     await fixture.client.close();
@@ -78,6 +78,11 @@ const reads = [
   { args: ["quest", "steps", "full/id"], path: "/api/quests/full%2Fid/steps", query: {} },
   { args: ["quest", "timeline", "full/id"], path: "/api/quests/full%2Fid/timeline", query: {} },
   { args: ["quest", "transcript", "full/id"], path: "/api/quests/full%2Fid/transcript", query: {} },
+  {
+    args: ["chat", "history", "full/id", "--step", "build", "--before", "12"],
+    path: "/api/quests/full%2Fid/chat",
+    query: { step: "build", before: "12" },
+  },
   {
     args: ["quest", "forms", "list", "full/id", "--session", "session/id"],
     path: "/api/quests/full%2Fid/sessions/session%2Fid/forms",

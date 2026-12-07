@@ -4,6 +4,7 @@ import { id, object, queryRepo, register, repoShape, stringMap, type ToolContext
 import { registerQuestWrites } from "./quest-writes.js";
 import { resolveQuestId } from "./quest-id.js";
 import { registerWorkdirTools } from "./workdir-tools.js";
+import { registerChatTools } from "./chat-tools.js";
 
 const requestShape = {
   text: id,
@@ -95,6 +96,7 @@ export function registerQuestTools(ctx: ToolContext): void {
   });
   registerQuestWrites(ctx);
   registerWorkdirTools(ctx);
+  registerChatTools(ctx);
 }
 
 function registerQuestViews(ctx: ToolContext): void {

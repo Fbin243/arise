@@ -1,5 +1,5 @@
-import type { QuestRow, Step, StepStateRow, StepStatus, Store } from "@arise/core";
-import type { ConfigRuntime } from "./config-runtime.js";
+import { type QuestRow, type Step, type StepStateRow, type StepStatus, type Store, renderTemplate } from "@arise/core";
+import type { ConfigRuntime, QuestRuntime } from "./config-runtime.js";
 
 function numberOf(v: unknown): number {
   return typeof v === "number" ? v : 0;
@@ -49,6 +49,13 @@ export interface StepRow {
   resumes: number;
   timeoutMin: number | null;
   maxWaitMin: number | null;
+  approvalText?: string;
+}
+
+function approvalContent(runtime: QuestRuntime | undefined, questId: string, step: Step): { approvalText?: string } {
+  const message = step.with["message"];
+  if (step.uses !== "approval" || runtime === undefined || typeof message !== "string") return {};
+  return { approvalText: renderTemplate(runtime.pipeline.engineDeps, questId, message) };
 }
 
 export function questSteps(scope: StepsScope, questId: string): StepRow[] {
@@ -84,6 +91,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       resumes: numberOf(states.get(s.id)?.data["resumes"]),
       timeoutMin: s.timeoutMin ?? config?.limits.stepTimeoutMin ?? null,
       maxWaitMin: s.maxWaitMin ?? null,
+      ...approvalContent(runtime, questId, s),
     };
   });
   const orphans = [...rows.values()].map(

@@ -30,7 +30,7 @@ function pipelineDecision(data: QuestDetail, step: QuestStep): Decision {
     key: JSON.stringify(["pipeline", step.id, step.attempts, step.enteredAt, event?.id]),
     heading: "Pipeline approval",
     step: step.id,
-    text: event?.detail ?? "",
+    text: step.approvalText ?? event?.detail ?? "",
   };
 }
 

@@ -35,6 +35,7 @@ import { daemonControlCommands, doctorExtraCommands, extrasCommands } from "./su
 import { eventCommand } from "./stream-command.js";
 import { upgradeCommand } from "./upgrade-command.js";
 import { dialogueCommand } from "./page-command.js";
+import { chatCommand } from "./chat-command.js";
 
 function initialClient(): { client: AriseApi; error?: unknown } {
   try {
@@ -372,6 +373,7 @@ export const main = defineCommand({
     events: eventCommand(client),
     upgrade: upgradeCommand(client),
     dialogue: dialogueCommand(client),
+    chat: chatCommand(client, resolveId),
     ...extrasCommands(client),
     ...controlCommands(client),
     ...accountSurfaceCommands(client),

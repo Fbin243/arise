@@ -29,6 +29,7 @@ import { MaintenanceGate } from "./maintenance.js";
 import { RecoveryService } from "./recovery-service.js";
 import { doctorRuntime } from "./doctor-runtime.js";
 import { startQuestDoctor } from "./quest-doctor.js";
+import { bindStepChat } from "./step-chat.js";
 
 export type { RepoRuntime } from "./config-runtime.js";
 export type { ServiceOptions } from "./options.js";
@@ -103,6 +104,7 @@ export class QuestService {
       },
     });
     for (const runtime of this.kernel.runtimes.list()) this.kernel.runtimes.register(doctorRuntime(this, runtime));
+    bindStepChat(this);
   }
 
   get packOptions(): NonNullable<ServiceOptions["packs"]> {

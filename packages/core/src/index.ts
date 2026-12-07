@@ -39,7 +39,7 @@ export type {
   WorkdirPort,
 } from "./repo-port.js";
 export { invokeThen, invokeAction } from "./exec/then-call.js";
-export { questVars } from "./exec/quest-vars.js";
+export { questVars, renderTemplate } from "./exec/quest-vars.js";
 export { manifestSchemas } from "./actions/manifests.js";
 export { eventPayloadProblem, type EventDecl } from "./registry/event-files.js";
 export { validateFile, validateTree, conceptOfPath, type ValidateReport } from "./registry/validate-tree.js";
@@ -152,6 +152,7 @@ export {
 export { type ContinueOpts, type ContinuePlan, resumePrompt, planContinue } from "./recovery/continue.js";
 export { type ControlDeps, QuestControls } from "./recovery/controls.js";
 export { GuardSet, type GuardArgs, guardedRun } from "./recovery/guard.js";
+export { agentConversation, continuationProblem, ContinuationBusy } from "./exec/agent-continuation.js";
 export { type DispatcherLimits, Dispatcher } from "./dispatcher.js";
 export { createFakeTranscript, type FakeOptions, makeFakePorts } from "./__tests__/fakes.js";
 export { type EventListener, CORE_EVENT_PREFIX, FREE_EVENT_PREFIX, type EventValidator, EventBus, repoScope } from "./bus.js";

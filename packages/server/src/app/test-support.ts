@@ -55,6 +55,7 @@ export function setup(
     staticHandler?: HttpDeps["staticHandler"];
     repo?: ServiceOptions["ports"]["repo"];
     doctorTranscript?: ServiceOptions["doctorTranscript"];
+    dbPath?: string;
     modules?: ServiceOptions["modules"];
   } = {},
 ) {
@@ -74,7 +75,7 @@ export function setup(
   mkdirSync(repo, { recursive: true });
   const fake = makeFakePorts(opts);
   const engine = new QuestService({
-    dbPath: ":memory:",
+    dbPath: hooks.dbPath ?? ":memory:",
     ports: { ...fake.ports, repo: hooks.repo ?? fake.ports.repo },
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),

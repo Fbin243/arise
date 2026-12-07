@@ -22,6 +22,7 @@ const subprocessFiles = [
   "packages/builtins/src/git/workdir-history.test.ts",
   "packages/builtins/src/git/workdir.test.ts",
   "packages/cli/src/json-cli.test.ts",
+  "packages/dashboard/src/StepChat.test.tsx",
   "packages/dashboard/src/pages/ConfigPage.test.tsx",
   "packages/dashboard/src/pages/NewQuest.test.tsx",
   "packages/dashboard/src/pages/QuestDetail.test.tsx",

@@ -29,6 +29,7 @@ import { routedBy } from "../routes-text";
 import { PromptArea } from "../components/PromptArea";
 import { WorkdirBrowser } from "../components/changes/WorkdirBrowser";
 import { QuestDoctor } from "../components/QuestDoctor";
+import { StepChat } from "../StepChat";
 import {
   actions,
   ghostButton,
@@ -285,6 +286,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       )} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <QuestDoctor quest={data} />
+      <StepChat id={data.id} terminal={data.lane === "done"} />
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
         <div className="border border-line bg-bg px-4 py-3">

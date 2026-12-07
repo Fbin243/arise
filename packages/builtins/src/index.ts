@@ -59,3 +59,4 @@ export type {
 export type { BuiltinService, ServiceHandle } from "./service.js";
 export { resolveGithubToken } from "./github/token.js";
 export { DoctorConfigSchema } from "./doctor/config.js";
+export { parsePlanReply } from "./code/plan-protocol.js";

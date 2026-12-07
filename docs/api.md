@@ -1,5 +1,50 @@
 # HTTP API
 
+## Step agent chat
+
+- `GET /api/quests/:id/chat?step=<step>&before=<cursor>` returns `step`, available
+  `targets` (`step`, `agent`, `canApply`), chronological `items` and an older-page
+  `before` cursor. Pages contain at most 50 events. Omit `before` for the latest
+  page; omit `step` to select the most recent step with a recorded agent session.
+  Before an agent starts, the default read returns `step: null` and empty items.
+- `POST /api/quests/:id/chat` takes `{text, step?}` (nonblank text, at most 16,000
+  characters), returning HTTP 202 `{request, step, state: "queued"}`.
+- `POST /api/quests/:id/chat/apply` takes `{step?}` and returns the same queued
+  response. It asks for a complete replacement of the target's structured
+  outputs, validates them against the original schema and leaves approval waiting.
+  Built-in `code.plan` instead re-emits its `PLAN:` protocol and refreshes plan text.
+
+Messages resume the **same recorded session ID** with that agent's current
+permissions and original tool/skill/MCP selection. Ordinary discussion does not
+replace outputs, revise, retry or advance a step. Turns submitted while a session
+is running wait until it is idle, in submission order. Existing interrupt and
+step goto/retry operations remain separate controls.
+
+`chat.user`, `chat.reply`, `chat.error` and `chat.applied` quest events persist
+discussion and outcomes. Read history after submission to observe the reply or
+error; acceptance does not mean the provider completed successfully. Provider
+costs accrue to the original quest, without a message-count cap. Existing
+quest/global/label budgets, STOP and quest time limits apply. Waiting time is
+excluded, but time spent discussing counts. No new conversations are accepted
+for completed or terminated quests; retained history remains readable. Already
+accepted turns may finish after natural completion; stopped quests refuse them.
+Deleted provider sessions fail rather than being silently recreated.
+
+Approve and message signals are refused while chat turns are pending, so approval
+cannot race Apply. After all turns settle, approve continues normally. Apply is
+available only while the quest has a waiting step and the target has structured
+agent outputs (or is `code.plan`). Failed validation keeps the previous outputs.
+
+CLI: `arise chat send <quest> "message" [--step step]`,
+`arise chat apply <quest> [--step step]`, and
+`arise chat history <quest> [--step step] [--before cursor]`.
+MCP: `arise_quest_chat {id,text,step?}`, `arise_quest_chat_apply {id,step?}` and
+`arise_quest_chat_history {id,step?,before?}`. The two provider-invoking tools are
+disabled in read-only mode. The dashboard exposes the same operations in the
+quest's **Discuss with an agent** panel.
+
+See [design and recovery semantics](insights/step-agent-chat.md).
+
 Use this reference to build a daemon client. The main listener is `http://127.0.0.1:7777` (`ARISE_PORT`). Paths below include `/api`. Send JSON bodies with `Content-Type: application/json`; errors normally contain `error`, optionally `problems`. See [Setup](setup.md#credentials-and-listeners) for listener and credential configuration.
 
 ## Authentication
