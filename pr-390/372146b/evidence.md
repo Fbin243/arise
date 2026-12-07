@@ -1,0 +1,4 @@
+- `bun test packages/server/src/app/recovery.test.ts -t 'when retrying (an unknown step|an existing step)'` before the fix: both regressions reproduced HTTP 500 (`retry-before.txt`).
+- `bun test` on the core controls/resume and daemon recovery/HTTP files: 121 passed, including the missing-quest regression (`retry-after.txt`).
+- `bun run check:fast` and `bun run forbidden-paths` passed; 268 smoke tests (`check-fast.txt`, `forbidden-paths.txt`).
+- Isolated HTTP and `arise --json step retry` smoke test: 500/500 before and 404/409 after, with unchanged messages (`cli-api-before.txt`, `cli-api-after.txt`). No dashboard, desktop, or CLI layout changed.

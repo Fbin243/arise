@@ -1,0 +1,22 @@
+$ cd /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode
+$ RETRY_EVIDENCE_ROOT=/Users/lap15223/.arise/worktrees/arise/arise_fix-step-retry-status-035cfad1 RETRY_EVIDENCE_MODE=after bun test /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-281-retry-evidence.test.ts
+bun test v1.4.4 (38afee6c8)
+
+arise-281-retry-evidence.test.ts:
+POST /api/quests/da5f55f4-18bf-4904-a037-65c7f24f9d2e/steps/zzz/retry
+404 {"error":"unknown step zzz"}
+$ ARISE_API_URL=http://127.0.0.1:64564 ARISE_API_TOKEN=[REDACTED] /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-step-retry-status-035cfad1/packages/cli/src/main.ts --json step retry da5f55f4-18bf-4904-a037-65c7f24f9d2e zzz
+{"error":{"code":"http_error","httpStatus":404,"message":"unknown step zzz","problems":[]}}
+Exit code: 1
+POST /api/quests/da5f55f4-18bf-4904-a037-65c7f24f9d2e/steps/build/retry
+409 {"error":"quest is already finished"}
+$ ARISE_API_URL=http://127.0.0.1:64564 ARISE_API_TOKEN=[REDACTED] /Users/lap15223/.bun/bin/bun /Users/lap15223/.arise/worktrees/arise/arise_fix-step-retry-status-035cfad1/packages/cli/src/main.ts --json step retry da5f55f4-18bf-4904-a037-65c7f24f9d2e build
+{"error":{"code":"conflict","httpStatus":409,"message":"quest is already finished","problems":[]}}
+Exit code: 1
+
+ 1 pass
+ 0 fail
+ 12 expect() calls
+Ran 1 test across 1 file. [51.99s]
+
+Exit code: 0
