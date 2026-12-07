@@ -44,6 +44,7 @@ export interface CronOptions {
   now?: () => number;
   lateMs?: number;
   scheduleNext?: (job: JobSpec, runAt: number) => void;
+  cancelNext?: (job: JobSpec) => void;
 }
 
 function toRecord(r: CronRunRow): RunRecord {
@@ -86,8 +87,12 @@ export class CronService {
   }
 
   arm(job: JobSpec, at: number = this.now()): number | null {
+    if (job.scheduleText === undefined) {
+      this.clearSchedule(job);
+      return null;
+    }
     const schedule = scheduleOf(job);
-    if (!job.enabled || job.template || job.scheduleText === undefined || schedule === undefined) return null;
+    if (!job.enabled || job.template || schedule === undefined) return null;
     const st = this.state(job.key);
     if (st === undefined || st.schedule !== job.scheduleText) {
       const next = nextRun(schedule, at);
@@ -98,6 +103,16 @@ export class CronService {
     if (st.done === 1 || st.next_run_at === null) return null;
     this.o.scheduleNext?.(job, st.next_run_at);
     return st.next_run_at;
+  }
+
+  private clearSchedule(job: JobSpec): void {
+    this.store.withTx(() => {
+      const st = this.state(job.key);
+      if (st !== undefined && (st.schedule !== null || st.next_run_at !== null || st.done !== 0)) {
+        this.store.cron.saveState(job.key, { schedule: null, next: null, last: st.last_run_at, done: false });
+      }
+      this.o.cancelNext?.(job);
+    });
   }
 
   armAll(at: number = this.now()): void {
@@ -246,6 +261,7 @@ export class CronService {
   }
 
   fire(job: JobSpec, at: number = this.now()): { runId: string; done: Promise<RunRecord> } | undefined {
+    if (job.scheduleText === undefined) return undefined;
     const due = this.state(job.key)?.next_run_at ?? null;
     const late = due !== null && at - due > this.lateMs;
     this.queueNext(job, at);
