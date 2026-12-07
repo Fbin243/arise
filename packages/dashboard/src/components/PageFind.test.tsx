@@ -202,7 +202,7 @@ test("indexed search opens a collapsed prompt and highlights its omitted middle 
   const body = required<HTMLElement>("[data-find-document='698:text'][data-page-find-current]");
   expect(findInPage(body, marker, true)[0]?.range?.toString()).toBe(marker);
   expect(required("[data-page-find] [role=status]").textContent).toBe("1 / 1");
-  expect(document.querySelectorAll("[data-transcript-entry]")).toHaveLength(3);
+  expect(document.querySelectorAll("[data-transcript-entry]")).toHaveLength(25);
 });
 
 test("indexed event search reaches hidden rows without mounting the entire event table", async () => {

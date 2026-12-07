@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { TranscriptPanel, TranscriptSessionView } from "./TranscriptPanel";
 import { setHttpClient, type TranscriptEntry, type TranscriptSession } from "./api";
-import { formatDateTime } from "./time";
+import { formatDateTime, formatTime } from "./time";
 
 const window = new Window({ url: "http://transcript.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -46,9 +46,11 @@ test("reasoning renders between live rows, supports expansion and is not colored
     ]);
     const row = container.querySelector("[data-transcript-entry='1']");
     const badge = row?.querySelector("span");
-    const body = row?.querySelector("[data-find-document='1:text']");
     expect(badge?.textContent).toBe("reasoning");
     expect(badge?.classList.contains("text-muted")).toBe(true);
+    expect(row?.querySelector("pre")).toBeNull();
+    await act(async () => row?.querySelector("summary")?.click());
+    const body = row?.querySelector("[data-find-document='1:text']");
     expect(body?.classList.contains("text-bad")).toBe(false);
     expect(body?.textContent).not.toContain("error considered");
     expect(row?.textContent).toContain("truncated");
@@ -95,7 +97,7 @@ test("a standalone error colors both its label and displayed text", async () => 
   }
 });
 
-test("the live tool keeps the running dots on its summary line as details arrive", async () => {
+test("the live tool keeps the running dots on its summary line and never toggles itself", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -104,13 +106,15 @@ test("the live tool keeps the running dots on its summary line as details arrive
     await render({ ...tool, summary: "" });
     expect(container.querySelector("details")?.open).toBe(true);
     const details = container.querySelector<HTMLDetailsElement>("details details");
-    expect(details?.open).toBe(true);
+    expect(details?.open).toBe(false);
+    expect(details?.getAttribute("aria-busy")).toBe("true");
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(1);
     expect(container.querySelector("[data-log-running] .sys-loader [data-rune='outer']") !== null).toBe(true);
     expect(details?.querySelector(".sys-loader")).toBeNull();
-    expect(details?.parentElement?.classList.contains("grid-cols-1")).toBe(true);
-    expect(details?.parentElement?.classList.contains("md:grid-cols-[auto_minmax(0,1fr)]")).toBe(true);
+    expect(details?.parentElement?.classList.contains("grid-cols-[4.75rem_minmax(0,1fr)]")).toBe(true);
     const summary = details?.querySelector("summary");
+    await act(async () => summary?.click());
+    expect(details?.open).toBe(true);
     const status = summary?.querySelector("span[role='status'][aria-label='Running']");
     expect(status?.children).toHaveLength(3);
     expect(status?.querySelectorAll(":scope > span[aria-hidden='true']")).toHaveLength(3);
@@ -135,8 +139,7 @@ test("the live tool keeps the running dots on its summary line as details arrive
     await render({ ...tool, input: " Inspect\n", output: " Done ", status: "completed" });
     expect(summary?.querySelector("[role='status']")).toBeNull();
     expect(summary?.lastElementChild?.textContent).toBe("✓");
-    expect(details?.open).toBe(false);
-    await act(async () => summary?.click());
+    expect(details?.open).toBe(true);
     expect(details?.textContent).toContain("Input");
     expect(details?.textContent).toContain("Output");
     expect(details?.querySelector("[data-find-document='0:input']")?.textContent).toBe(" Inspect\n");
@@ -202,17 +205,18 @@ test("live log turns order a reused session after review and only the latest tur
     await act(async () => root.render(render(true)));
     const turns = [...container.querySelectorAll("[data-log-turn]")];
     expect(turns).toHaveLength(3);
-    expect(container.querySelector("ol[aria-label='Log turn order']")?.classList.contains("divide-y")).toBe(true);
-    expect(turns.every((turn) => !turn.querySelector("details")?.className.includes("border-t"))).toBe(true);
+    expect(turns.every((turn) => !turn.querySelector("details")?.classList.contains("border-t"))).toBe(true);
+    expect(turns.map((turn) => turn.querySelector("[data-turn-trigger]")?.getAttribute("data-turn-trigger"))).toEqual(["step", "step", "prompt"]);
     expect(turns.map((turn) => turn.querySelector("summary")?.textContent)).toEqual([
       expect.stringContaining("#1"), expect.stringContaining("#2"), expect.stringContaining("#3"),
     ]);
     expect(turns.map((turn) => turn.getAttribute("data-log-session"))).toEqual(["s1-long-session-identifier", "s2", "s1-long-session-identifier"]);
     const summary = turns[2]?.querySelector("summary");
     expect(summary?.textContent?.match(/builder/g)).toHaveLength(1);
-    expect(summary?.textContent).toContain(`builder · Work · s1-long-… · Session 1 · Turn 2 · ${formatDateTime(3000)}`);
-    expect(summary?.getAttribute("title")).toContain("s1-long-session-identifier");
-    expect(turns[2]?.textContent?.match(/Session 1/g)).toHaveLength(1);
+    expect(summary?.textContent).toContain("builder · Work");
+    expect(summary?.textContent).toContain("1 tools · 2 entries");
+    expect(summary?.textContent).toContain(formatTime(3000));
+    expect(summary?.getAttribute("title")).toBe(`builder · Work · s1-long-session-identifier · Session 1 · Turn 2 · ${formatDateTime(3000)}`);
     expect(turns[2]?.textContent).not.toContain("s1-long-session-identifier");
     expect(turns.map((turn) => turn.querySelector("details")?.open)).toEqual([false, false, true]);
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(1);
@@ -228,7 +232,7 @@ test("live log turns order a reused session after review and only the latest tur
   }
 });
 
-test("new turns from polling expand automatically and running older tools remain reachable", async () => {
+test("new turns from polling expand automatically without hiding recent rows", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -256,11 +260,8 @@ test("new turns from polling expand automatically and running older tools remain
     expect(container.querySelector("[data-log-turn='1'] details")?.getAttribute("open")).toBeNull();
     const current = container.querySelector("[data-log-turn='2']");
     expect(current?.querySelector("details")?.getAttribute("open")).not.toBeNull();
-    expect(current?.querySelector<HTMLDetailsElement>("[data-transcript-entry='1'] details[aria-busy='true']")?.open).toBe(true);
-    expect(current?.querySelector("button")?.textContent).toBe("Show more logs (1)");
-    expect(current?.querySelector("[data-transcript-entry='0']")).toBeNull();
-    await act(async () => current?.querySelector("button")?.click());
-    expect(current?.querySelector("[data-transcript-entry='0']")).not.toBeNull();
+    expect(current?.querySelector<HTMLDetailsElement>("[data-transcript-entry='1'] details[aria-busy='true']")?.open).toBe(false);
+    expect(current?.querySelectorAll("[data-transcript-entry]")).toHaveLength(5);
     expect(current?.querySelector("button")).toBeNull();
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(1);
   } finally {
@@ -304,6 +305,102 @@ test("rows and turns the user opened stay open while new live logs arrive", asyn
     expect(kept?.open).toBe(true);
     expect(kept?.textContent).toContain("done");
     expect(container.querySelector("[data-log-turn='2'] details")?.getAttribute("open")).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    container.remove();
+  }
+});
+
+test("a background job shows as a live chip on its launch and wakes the next turn instead of a prompt", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const launch: TranscriptEntry = { ...tool, name: "shell", summary: "go build", status: "completed", output: "Command moved to the background (shell ID: sh_24ebb0c78001KotdWE2vrAAMgZ).\nPID: 1" };
+  const first: TranscriptSession = { ...session, entries: [{ kind: "prompt", ts: 1000, text: "Test", truncated: false }, launch] };
+  const result = "<background-result kind=\"shell\" id=\"sh_24ebb0c78001KotdWE2vrAAMgZ\" state=\"completed\" command=\"cd \"$RUN\" && go build\">\n(no output)\n\nExit code: 2\n</background-result>";
+  client.setQueryData(["transcript", "bg"], { sessions: [first] });
+  setHttpClient(createApiClient("http://transcript.test", async () => Response.json({ forms: [] })));
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><TranscriptPanel questId="bg" running activeSessionId="s1" /></QueryClientProvider>));
+    const chip = () => container.querySelector("[data-transcript-entry='1'] [data-background-job]");
+    expect(chip()?.textContent).toBe("bg sh_24ebb0c…·running");
+    expect(chip()?.getAttribute("title")).toBe("sh_24ebb0c78001KotdWE2vrAAMgZ");
+    expect(container.textContent).toContain("1 background running");
+    await act(async () => {
+      client.setQueryData(["transcript", "bg"], { sessions: [{ ...first, entries: [...first.entries, { kind: "prompt", ts: 2000, text: result, truncated: false }, { kind: "text", ts: 2100, text: "Build failed", truncated: false }] }] });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(chip()).toBeNull();
+    await act(async () => container.querySelector<HTMLElement>("[data-log-turn='1'] summary")?.click());
+    expect(chip()?.textContent).toBe("bg sh_24ebb0c…·exit 2");
+    expect(chip()?.classList.contains("text-bad")).toBe(true);
+    expect(container.textContent).not.toContain("background running");
+    const woken = container.querySelector("[data-log-turn='2']");
+    expect(woken?.querySelector("[data-turn-trigger]")?.getAttribute("data-turn-trigger")).toBe("background");
+    expect(woken?.querySelector("[data-turn-trigger]")?.getAttribute("title")).toBe("Woken by a finished background job");
+    expect(woken?.querySelector("summary [data-background-job]")?.textContent).toBe("↻ sh_24ebb0c…·exit 2");
+    const row = woken?.querySelector<HTMLDetailsElement>("[data-transcript-entry='0'] details");
+    expect(row?.querySelector("summary span")?.textContent).toBe("job done");
+    expect(row?.textContent).not.toContain("<background-result");
+    expect(row?.querySelector("pre")).toBeNull();
+    await act(async () => row?.querySelector("summary")?.click());
+    expect(row?.querySelector("[data-find-document='0:command']")?.textContent).toBe("cd \"$RUN\" && go build");
+    expect(row?.querySelector("[data-find-document='0:text']")?.textContent).toBe("(no output)\n\nExit code: 2");
+    expect(woken?.querySelectorAll(".text-prompt")).toHaveLength(0);
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    container.remove();
+  }
+});
+
+test("following appends add rows below without unmounting visible rows until the window is full", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const lines = (count: number): TranscriptEntry[] => Array.from({ length: count }, (_, index) => ({ kind: "text", ts: 1000 + index, text: `Line ${index}`, truncated: false }));
+  const render = (count: number) => act(async () => root.render(<TranscriptSessionView session={{ ...session, entries: lines(count) }} turn={{ id: "s1:0", trigger: { kind: "step" }, session, sessionNumber: 1, turnNumber: 1, started: 1000, entries: lines(count), order: 1 }} active />));
+  try {
+    await render(30);
+    const first = container.querySelector("[data-transcript-entry='5']");
+    expect(container.querySelectorAll("[data-transcript-entry]")).toHaveLength(25);
+    for (const count of [31, 40, 55]) {
+      await render(count);
+      expect(container.querySelector("[data-transcript-entry='5']") === first).toBe(true);
+      expect(container.querySelectorAll("[data-transcript-entry]")).toHaveLength(count - 5);
+    }
+    await render(56);
+    expect(container.querySelector("[data-transcript-entry='5']")).toBeNull();
+    expect(container.querySelectorAll("[data-transcript-entry]")).toHaveLength(25);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
+test("a turn that first appears while the reader is paused shows its rows instead of hiding them all as newer", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const first: TranscriptSession = { ...session, entries: [{ kind: "prompt", ts: 1000, text: "Start", truncated: false }, { kind: "text", ts: 1100, text: "Working", truncated: false }] };
+  client.setQueryData(["transcript", "paused"], { sessions: [first] });
+  setHttpClient(createApiClient("http://transcript.test", async () => Response.json({ forms: [] })));
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><TranscriptPanel questId="paused" running activeSessionId="s1" /></QueryClientProvider>));
+    await act(async () => container.querySelector<HTMLElement>("[data-log-turn='1'] summary")?.click());
+    await act(async () => container.querySelector<HTMLElement>("[data-log-turn='1'] summary")?.click());
+    const next = [...first.entries, { kind: "prompt", ts: 2000, text: "Continue", truncated: false }, ...[2100, 2200].map((ts): TranscriptEntry => ({ kind: "text", ts, text: `Row ${ts}`, truncated: false }))];
+    await act(async () => {
+      client.setQueryData(["transcript", "paused"], { sessions: [{ ...first, entries: next }] });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    const turn = container.querySelector("[data-log-turn='2']");
+    expect(turn?.querySelectorAll("[data-transcript-entry]")).toHaveLength(3);
+    expect(turn?.textContent).not.toContain("Newer logs");
+    expect(turn?.textContent).toContain("Row 2200");
   } finally {
     await act(async () => root.unmount());
     client.clear();

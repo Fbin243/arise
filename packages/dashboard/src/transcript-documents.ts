@@ -2,12 +2,15 @@ import type { TranscriptEntry } from "./api";
 import { blockKey, toolBlocks } from "./log-format";
 import { markdownSearchText } from "./markdown-content";
 import type { FindDocument } from "./page-find-index";
-import { formatDateTime } from "./time";
+import { formatTime } from "./time";
+import { backgroundResult } from "./transcript-background";
 
 export function transcriptDocuments(entries: TranscriptEntry[]): FindDocument[] {
   return entries.flatMap((entry, index) => {
-    const time = { key: `${index}:time`, text: formatDateTime(entry.ts) };
+    const time = { key: `${index}:time`, text: formatTime(entry.ts) };
     if (entry.kind === "text") return [time, { key: `${index}:text`, text: entry.text, project: markdownSearchText }];
+    const result = backgroundResult(entry);
+    if (result) return [time, { key: `${index}:command`, text: result.command }, { key: `${index}:text`, text: result.output }];
     if (entry.kind !== "tool") return [time, { key: `${index}:text`, text: entry.text }];
     const { name, summary } = entry;
     const documents = [time, { key: `${index}:name`, text: name }];

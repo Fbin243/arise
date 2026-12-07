@@ -99,15 +99,18 @@ export function pill(status: string): string {
 
 export const errorText = "min-w-0 max-h-64 overflow-y-auto overscroll-contain text-md whitespace-pre-wrap wrap-anywhere text-bad";
 
-export const transcriptBox = "border border-line bg-bg px-3 py-2 font-mono text-xs";
-export const transcriptEntry = "py-0.75";
-export const transcriptPre = "my-1 font-[inherit] wrap-anywhere whitespace-pre-wrap";
+export const transcriptBox = "bg-bg font-mono text-xs";
+export const transcriptEntry = "min-w-0";
+export const transcriptPre = "my-0.5 font-[inherit] wrap-anywhere whitespace-pre-wrap";
 export const transcriptSummary = "cursor-pointer";
-export const transcriptEmpty = "py-1.5 text-dim";
+export const transcriptEmpty = "px-3 py-2 text-dim";
 export const transcriptIoLabel = `${label} mt-1.5 text-3xs`;
+export const transcriptRow = "grid min-w-0 grid-cols-[4.75rem_minmax(0,1fr)] items-start gap-2 px-3 py-1 hover:bg-panel-2/40";
+export const transcriptLine = "flex min-w-0 cursor-pointer list-none items-baseline gap-2 [&::-webkit-details-marker]:hidden";
+export const transcriptChip = "inline-flex shrink-0 items-center gap-1 border px-1 text-3xs whitespace-nowrap";
 
-const badge = "border px-1 text-3xs uppercase";
-type TranscriptPresentation = ToolCategory | TranscriptEntry["kind"];
+const badge = "inline-block w-[5.5rem] shrink-0 border px-1 text-center text-3xs uppercase";
+type TranscriptPresentation = ToolCategory | TranscriptEntry["kind"] | "job";
 
 const transcriptTones: Record<TranscriptPresentation, { border: string; label: string; title: string }> = {
   tool: { border: "border-ok/40", label: "text-ok", title: "text-ok" },
@@ -116,7 +119,8 @@ const transcriptTones: Record<TranscriptPresentation, { border: string; label: s
   agent: { border: "border-fg/40", label: "text-fg", title: "text-fg" },
   reasoning: { border: "border-muted/40", label: "text-muted", title: "text-muted" },
   text: { border: "border-line", label: "text-dim", title: "text-fg" },
-  prompt: { border: "border-prompt", label: "text-prompt", title: "text-prompt" },
+  prompt: { border: "border-prompt/60 bg-prompt/10", label: "text-prompt", title: "text-prompt" },
+  job: { border: "border-accent/50 bg-accent/10", label: "text-accent", title: "text-accent" },
   error: { border: "border-line", label: "text-dim", title: "text-fg" },
 };
 
