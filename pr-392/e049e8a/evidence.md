@@ -1,0 +1,4 @@
+- `gh run rerun 47790858712 --repo Fbin243/arise --failed`: retry accepted after GitHub cancelled `check` before any step ran because no hosted macOS ARM64 runner picked it up. [CI transcript](ci-retry.txt)
+- `bun run check:fast` (268 passed) and `bun test` for the two Quests test files (11 passed) on `288497c0`. [Fast checks](check-fast.txt) · [Quests tests](after-history.txt)
+- Playwright Chromium `quest-detail.spec.ts`: 2 regressions reproduced the reset before the fix; 9 tests passed on the original fix, whose patch is unchanged after rebase. [Before](before-chromium.txt) · [After](after-chromium.txt)
+- Isolated previews + Playwright Chromium: 8 PNGs (`{before,after}-{1440x900,390x844}-back-{lane,search}.png`). [Before capture](before-preview.txt) · [After capture](after-preview.txt)

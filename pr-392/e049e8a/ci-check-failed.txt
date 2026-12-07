@@ -1,0 +1,12 @@
+$ gh run view 47790858712 --json conclusion,attempt,jobs --jq '{conclusion,attempt,jobs:[.jobs[]|{name,conclusion,steps:[.steps[]|{name,conclusion}]}]}'
+{"attempt":1,"conclusion":"failure","jobs":[{"conclusion":"cancelled","name":"check","steps":[]},{"conclusion":"skipped","name":"linux-check","steps":[]},{"conclusion":"skipped","name":"desktop-check","steps":[]},{"conclusion":"skipped","name":"binary","steps":[]}]}
+Exit code: 0
+$ gh api repos/Fbin243/arise/check-runs/146532440004/annotations --jq '.[] | {message}'
+{"message":"The job was not acquired by Runner of type hosted even after multiple attempts"}
+{"message":"Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."}
+Exit code: 0
+$ gh api repos/Fbin243/arise/actions/jobs/146532440004 --jq '{conclusion,runner_name,labels}'
+{"conclusion":"cancelled","labels":["macos-15"],"runner_name":""}
+Exit code: 0
+$ gh run view 47790858712 --log-failed
+Exit code: 0
