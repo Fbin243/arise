@@ -57,7 +57,7 @@ export const laneText: Record<Lane, string> = {
   working: "text-accent",
   waiting: "text-warn",
   done: "text-ok",
-  terminated: "text-muted",
+  terminated: "text-ok",
 };
 
 export const cardEdge: Record<Lane, string> = {
