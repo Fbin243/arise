@@ -152,7 +152,6 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     const next = nearTail && !finding.current && !revealing.current;
     capture(next ? null : node);
     setFollow(next);
-    schedule();
   };
   const jump = () => {
     const node = viewport.current;
@@ -179,14 +178,16 @@ export function TranscriptViewport({ open, live, children }: { open: boolean; li
   const navigation = useMemo(() => ({ following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder }), [following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
-      <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
-        <div ref={body}>{children}</div>
-      </div>
-      {!following && (
-        <div className="flex justify-end">
-          <button type="button" className={ghostButton} onClick={jump}>Jump to latest</button>
+      <div className="relative">
+        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
+          <div ref={body}>{children}</div>
         </div>
-      )}
+        {!following && (
+          <div className="absolute right-3 bottom-2 bg-bg-2 shadow-lg">
+            <button type="button" className={ghostButton} onClick={jump}>Jump to latest</button>
+          </div>
+        )}
+      </div>
     </TranscriptNavigation.Provider>
   );
 }

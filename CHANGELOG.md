@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - Quest Details keeps the outer window fixed while quest content, file previews and the explorer scroll independently, including stacked layouts. Screen-reader labels no longer escape the quest scroll container.
+- Quest logs no longer jitter near the bottom: small manual scrolls are not snapped back to the tail, and the Jump to latest button floats over the log view instead of resizing the page.
 
 ## [1.5.21] - 2026-12-07
 
