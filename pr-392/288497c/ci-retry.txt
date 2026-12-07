@@ -1,0 +1,11 @@
+$ gh run list --repo Fbin243/arise --branch arise/preserve-quest-lane-2f76fde2 --limit 8 --json databaseId,attempt,headSha,status,conclusion
+[{"attempt":1,"conclusion":"failure","databaseId":47790858712,"headSha":"288497c03b2d308bea7ade2b1d5cfc0d6b0b70b7","status":"completed"},{"attempt":1,"conclusion":"success","databaseId":47788612824,"headSha":"c5bec2c19b5293b01114d345af162711e31829da","status":"completed"}]
+Exit code: 0
+$ gh run view 47790858712 --repo Fbin243/arise --log-failed
+Exit code: 0
+$ gh api repos/Fbin243/arise/check-runs/146532440004/annotations --jq '.[].message'
+The job was not acquired by Runner of type hosted even after multiple attempts
+Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.
+Exit code: 0
+$ gh run rerun 47790858712 --repo Fbin243/arise --failed
+Exit code: 0

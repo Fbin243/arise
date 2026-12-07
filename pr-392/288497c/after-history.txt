@@ -1,12 +1,11 @@
-$ (cd /Users/lap15223/.arise/worktrees/arise/arise_preserve-quest-lane-2f76fde2 && bun test ./packages/dashboard/src/pages/quest-search-history.test.ts ./packages/dashboard/src/pages/QuestsPage.test.tsx)
+$ bun test packages/dashboard/src/pages/QuestsPage.test.tsx packages/dashboard/src/pages/quest-search-history.test.ts
 bun test v1.4.4 (38afee6c8)
 
-packages/dashboard/src/pages/quest-search-history.test.ts:
+packages/dashboard/src/pages/QuestsPage.test.tsx:
 The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
 
  11 pass
  0 fail
  117 expect() calls
-Ran 11 tests across 2 files. [39.97s]
-
+Ran 11 tests across 2 files. [8.03s]
 Exit code: 0
