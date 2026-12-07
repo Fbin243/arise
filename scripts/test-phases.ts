@@ -14,6 +14,7 @@ const nativeFiles = [
 ];
 
 const subprocessFiles = [
+  "packages/adapters/src/adapters.test.ts",
   "packages/adapters/src/runtime-opencode/server.test.ts",
   "packages/adapters/src/script-runner.test.ts",
   "packages/builtins/src/git/links.test.ts",

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dropdown } from "./components/Dropdown";
 import { ExternalLink } from "./components/ExternalLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,11 +49,16 @@ function ModelsButton({ onOpen }: { onOpen: () => void }) {
 
 function Sidebar({ route }: { route: Route }) {
   const active = navTabOf(route.tab);
+  const nav = useRef<HTMLElement>(null);
   const [inside, setInside] = useState(false);
   const known = NAV.some((g) => g.items.some((i) => i.tab === active));
+  useLayoutEffect(() => {
+    if (nav.current) revealActiveNavLink(nav.current);
+  }, [active]);
   return (
     <>
       <nav
+        ref={nav}
         aria-label="Main"
         onKeyDown={(e) => {
           if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -99,6 +104,16 @@ function Sidebar({ route }: { route: Route }) {
       )}
     </>
   );
+}
+
+export function revealActiveNavLink(nav: HTMLElement): void {
+  if (nav.ownerDocument.defaultView?.getComputedStyle(nav).flexDirection !== "row") return;
+  const link = nav.querySelector('a[aria-current="page"]');
+  if (!link) return;
+  const strip = nav.getBoundingClientRect();
+  const { left, right } = link.getBoundingClientRect();
+  if (left < strip.left) nav.scrollLeft += Math.floor(left - strip.left);
+  else if (right > strip.right) nav.scrollLeft += Math.ceil(right - strip.right);
 }
 
 export function sidebarIntent(key: string, horizontal: boolean): 1 | -1 | "first" | "last" | "enter" | undefined {

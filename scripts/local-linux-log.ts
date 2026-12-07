@@ -22,7 +22,7 @@ export class CappedLog {
     }
   }
 
-  append(chunk: Buffer): boolean {
+  append(chunk: Uint8Array): boolean {
     const allowed = Math.min(chunk.length, LOG_LIMIT - this.size);
     let offset = 0;
     while (offset < allowed) {

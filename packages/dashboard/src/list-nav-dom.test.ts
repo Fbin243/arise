@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { enterPage, focusMain, focusSidebar, moveVertical, pageStep, rememberItem, restoreItem, scopeOf } from "./list-nav";
+import { revealActiveNavLink } from "./Shell";
 
 const window = new Window({ url: "http://navigation.test/#/agents" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -51,6 +52,38 @@ function sidebar() {
   link.focus();
   return link;
 }
+
+test.each([
+  { edge: "right clipped", direction: "row", start: 100.25, expected: 151 },
+  { edge: "left clipped", direction: "row", start: 10.75, expected: 80 },
+  { edge: "visible", direction: "row", start: 40, expected: 100 },
+  { edge: "desktop sidebar", direction: "column", start: 100, expected: 100 },
+])("revealing the active navigation link: $edge", ({ direction, start, expected }) => {
+  const nav = document.createElement("nav");
+  nav.style.flexDirection = direction;
+  nav.scrollLeft = 100;
+  nav.scrollTop = 20;
+  nav.getBoundingClientRect = () => new window.DOMRect(30, 0, 100, 40);
+  const link = document.createElement("a");
+  link.href = "#/logs";
+  link.setAttribute("aria-current", "page");
+  link.getBoundingClientRect = () => new window.DOMRect(start + 100 - nav.scrollLeft, 0, 80, 40);
+  const content = main();
+  nav.append(link);
+  document.body.append(nav);
+  content.focus();
+
+  revealActiveNavLink(nav);
+
+  expect(nav.scrollLeft).toBe(expected);
+  expect(nav.scrollTop).toBe(20);
+  expect(document.activeElement).toBe(content);
+  if (direction === "row") {
+    const bounds = link.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThanOrEqual(30);
+    expect(bounds.right).toBeLessThanOrEqual(130);
+  }
+});
 
 test("page shortcuts activate library controls and skip aria-disabled boundaries", () => {
   main().innerHTML = `<a role="button" tabindex="-1" aria-label="Previous page" aria-disabled="true">Previous</a>
