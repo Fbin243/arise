@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { RequestSchema, RouteDecisionSchema, routingEventProblem } from "./request.js";
+import { RejectedSchema, RequestSchema, RouteDecisionSchema, routingEventProblem } from "./request.js";
 
 test("request payloads normalize mode without introducing a second event envelope", () => {
   for (const source of ["cli", "mcp", "http", "module", "chat"])
@@ -28,6 +28,14 @@ test("request payloads normalize mode without introducing a second event envelop
 
 test("a request may carry an empty text when a module starts a pipeline without a prompt", () => {
   expect(RequestSchema.parse({ source: "cron:a", text: "  ", pipeline: "p" }).text).toBe("");
+});
+
+test("rejected requests preserve problems and default legacy payloads to empty problems", () => {
+  const legacy = { request: "e", error: "no route", suggestions: ["p"] };
+  const current = { ...legacy, problems: ["route script failed"] };
+  expect(RejectedSchema.parse(current)).toEqual(current);
+  expect(RejectedSchema.parse(legacy)).toEqual({ ...legacy, problems: [] });
+  expect(RejectedSchema.safeParse({ ...legacy, problems: [42] }).success).toBe(false);
 });
 
 test("routing event shapes and sources are validated", () => {

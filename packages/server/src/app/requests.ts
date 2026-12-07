@@ -187,16 +187,17 @@ export class RequestService {
     const { event, payload, input } = received;
     const { store, bus } = this.kernel;
     const error = described(result.error, result.suggestions);
-    const rejection = { ok: false as const, error, suggestions: result.suggestions, problems: result.errors };
+    const rejection = { error, suggestions: result.suggestions, problems: result.errors };
+    const outcome = { ok: false as const, ...rejection };
     const fresh = store.withTx(() => {
       if (bus.emit("request.received", { ...payload }, emitOptions(received)) === undefined) return false;
-      bus.emit("request.rejected", { request: event.id, error, suggestions: result.suggestions }, emitOptions(received, false));
+      bus.emit("request.rejected", { request: event.id, ...rejection }, emitOptions(received, false));
       return true;
     });
-    if (!fresh) return this.known(input.key ?? "") ?? rejection;
+    if (!fresh) return this.known(input.key ?? "") ?? outcome;
     this.count("none", "none", "rejected");
     if (result.action === "reply" && result.deliver.length > 0) await this.reply(result.deliver, error);
-    return rejection;
+    return outcome;
   }
 
   private async accept(
@@ -263,7 +264,9 @@ export class RequestService {
     const rejected = events.byKey("request.rejected", key);
     if (rejected === undefined) return undefined;
     const parsed = RejectedSchema.safeParse(rejected.payload);
-    return parsed.success ? { ok: false, error: parsed.data.error, suggestions: parsed.data.suggestions, problems: [] } : undefined;
+    if (!parsed.success) return undefined;
+    const { error, suggestions, problems } = parsed.data;
+    return { ok: false, error, suggestions, problems };
   }
 
   private scripts(runtime: QuestRuntime, repoPath: string | undefined): RouteScripts {
