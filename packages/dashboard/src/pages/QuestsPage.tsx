@@ -27,6 +27,7 @@ const LANE_LABELS: Record<LaneFilter, string> = {
   working: "Hunting",
   waiting: "Waiting",
   done: "Done",
+  terminated: "Terminated",
 };
 
 function Stat({ name, value, alert = false }: { name: string; value: string; alert?: boolean }) {

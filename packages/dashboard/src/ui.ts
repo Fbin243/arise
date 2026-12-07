@@ -49,6 +49,7 @@ export const laneMark: Record<Lane, string> = {
   working: "bg-accent",
   waiting: "bg-warn",
   done: "bg-ok",
+  terminated: "bg-dim",
 };
 
 export const laneText: Record<Lane, string> = {
@@ -56,6 +57,7 @@ export const laneText: Record<Lane, string> = {
   working: "text-accent",
   waiting: "text-warn",
   done: "text-ok",
+  terminated: "text-muted",
 };
 
 export const cardEdge: Record<Lane, string> = {
@@ -63,6 +65,7 @@ export const cardEdge: Record<Lane, string> = {
   working: "border-l-accent",
   waiting: "border-l-warn",
   done: "border-l-ok/60",
+  terminated: "border-l-dim",
 };
 
 export const stepTone: Record<"done" | "current" | "todo", string> = {

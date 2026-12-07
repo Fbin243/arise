@@ -35,8 +35,10 @@ describe("quest alerts", () => {
     expect(alertOf(q({ status: "working", updatedAt: old }), now)).toBeNull();
   });
 
-  it("ignores done quests", () => {
-    expect(alertOf(q({ lane: "done", status: "terminated", needsHumanReason: "x" }), now)).toBeNull();
+  it("ignores completed and terminated quests including stale waiting details", () => {
+    expect(alertOf(q({ lane: "done", status: "done", needsHumanReason: "x" }), now)).toBeNull();
+    expect(alertOf(q({ lane: "terminated", status: "terminated", needsHumanReason: "x" }), now)).toBeNull();
+    expect(alertOf(q({ lane: "terminated", status: "idle", updatedAt: 0 }), now)).toBeNull();
   });
 
   it("alerts once per stuck state and again after the quest recovers and gets stuck again", () => {

@@ -5,10 +5,11 @@ export const LANES: { id: Lane; title: string }[] = [
   { id: "working", title: "Hunting" },
   { id: "waiting", title: "Waiting" },
   { id: "done", title: "Quest done" },
+  { id: "terminated", title: "Terminated" },
 ];
 
 export function groupByLane(quests: Quest[]): Record<Lane, Quest[]> {
-  const out: Record<Lane, Quest[]> = { needs_you: [], working: [], waiting: [], done: [] };
+  const out: Record<Lane, Quest[]> = { needs_you: [], working: [], waiting: [], done: [], terminated: [] };
   for (const q of quests) out[q.lane].push(q);
   for (const l of Object.keys(out) as Lane[]) out[l].sort((a, b) => b.updatedAt - a.updatedAt);
   return out;
