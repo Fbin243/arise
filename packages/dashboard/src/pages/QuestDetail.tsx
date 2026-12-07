@@ -303,13 +303,13 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
 export function Detail({ id, onClose, initialPath }: { id: string; onClose: () => void; initialPath?: string | null | undefined }) {
   const { data, error } = useQuery({ ...questDetailOptions(id), ...useQuestFallback() });
   return (
-    <section aria-label="Quest detail" className="min-w-0">
-      <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>
-      <div className="flex min-w-0 flex-col pb-5">
+    <section aria-label="Quest detail" className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <button type="button" className={`${ghostButton} shrink-0 self-start`} onClick={onClose}>← Back to Kanban</button>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {error && <p role="alert" className={reason}>{error.message}</p>}
-        <Reveal loading={!data && !error} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
+        <Reveal className="flex min-h-0 flex-1 flex-col [&>div]:flex [&>div]:min-h-0 [&>div]:flex-1 [&>div]:flex-col [&>div]:gap-0" loading={!data && !error} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
         {data && <>
-        <header className="mb-1 flex min-w-0 items-start justify-between gap-3 border-b border-line bg-bg-2 px-3 pt-4 pb-3">
+        <header className="mb-1 flex min-w-0 shrink-0 items-start justify-between gap-3 border-b border-line bg-bg-2 px-3 pt-4 pb-3">
           <div className="min-w-0">
             <span className={pill(data.status)}><Swap value={statusLabel(data.status)} /></span>
             <h2 className={`${panelTitle} line-clamp-2 wrap-anywhere`} title={data.title}>
@@ -320,7 +320,7 @@ export function Detail({ id, onClose, initialPath }: { id: string; onClose: () =
         {(data.worktree !== null || data.branch !== null) ?
           <WorkdirBrowser key={data.id} questId={data.id} live={data.activity === "active"} initialPath={initialPath}>
             <DetailBody data={data} />
-          </WorkdirBrowser> : <DetailBody key={data.id} data={data} />}
+          </WorkdirBrowser> : <div role="region" aria-label="Quest content" tabIndex={0} className="relative min-h-0 flex-1 overflow-auto pb-5"><DetailBody key={data.id} data={data} /></div>}
         </>}
         </Reveal>
       </div>

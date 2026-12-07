@@ -183,6 +183,6 @@ function QuestList({ view, onView }: ViewProps) {
 }
 
 export function QuestsPage({ route }: { route: Route }) {
-  if (route.id !== null) return <PageLayout><Detail key={`${route.id}/${route.view ?? ""}`} id={route.id} initialPath={route.view === "files" ? new URLSearchParams(window.location.hash.split("?")[1]).get("path") : null} onClose={() => navigate("quests")} /></PageLayout>;
+  if (route.id !== null) return <Detail key={`${route.id}/${route.view ?? ""}`} id={route.id} initialPath={route.view === "files" ? new URLSearchParams(window.location.hash.split("?")[1]).get("path") : null} onClose={() => navigate("quests")} />;
   return <QuestsHome />;
 }

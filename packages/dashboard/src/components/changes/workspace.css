@@ -1,12 +1,15 @@
 .quest-workspace {
   display: flex;
   min-width: 0;
-  height: max(32rem, calc(100dvh - 15rem));
+  min-height: 0;
+  flex: 1;
   overflow: hidden;
   border: 1px solid var(--color-line);
 }
 
 .workspace-quest {
+  position: relative;
+  min-height: 0;
   min-width: 0;
   flex: 1;
   overflow: auto;
@@ -54,24 +57,18 @@
 @media (max-width: 1099px) {
   .quest-workspace {
     flex-direction: column;
-    height: auto;
-    overflow: visible;
   }
 
   .workspace-quest {
-    flex: none;
-    max-height: 65dvh;
-    min-height: 16rem;
+    min-height: 0;
   }
 
   .workspace-file {
-    flex: none;
-    height: var(--file-height, 30rem);
+    flex: 0 0 min(var(--file-height, 30rem), 40%);
   }
 
   .workspace-explorer {
-    flex: none;
-    height: var(--explorer-height, 18rem);
+    flex: 0 0 min(var(--explorer-height, 18rem), 30%);
   }
 
   .workspace-resizer {

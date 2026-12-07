@@ -232,6 +232,7 @@ function GlobalStopButton({ stopped }: { stopped: boolean }) {
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
+  const questDetail = route.tab === "quests" && route.id !== null;
   const upgrade = useUpgradeActions();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -265,7 +266,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   return (
     <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
     <div
-      className={`grid min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
+      className={`grid max-md:grid-cols-1 ${questDetail ? "h-dvh overflow-hidden max-md:grid-rows-[auto_minmax(0,1fr)]" : "min-h-dvh max-md:grid-rows-[auto_1fr]"} ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
     >
       <button
         type="button"
@@ -290,7 +291,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </div>
         <Sidebar route={route} />
       </aside>
-      <div className="@container/page min-w-0">
+      <div className={`@container/page min-w-0 ${questDetail ? "flex min-h-0 flex-col" : ""}`}>
         <RuntimeBanner />
         <UpgradeBanner actions={upgrade} />
         <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
@@ -312,9 +313,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           </div>
         </header>
         <ScopeBanner />
-        <main id="main" data-nav-page={route.tab} tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
+        <main id="main" data-nav-page={route.tab} tabIndex={-1} className={`mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none ${questDetail ? "flex min-h-0 flex-1 flex-col overflow-hidden" : ""}`}>
           <QuestComposerRequest.Provider value={composerRequested ? clearComposerRequest : null}>
-            <div key={route.tab} className="motion-fade">{children}</div>
+            <div key={route.tab} className={`motion-fade ${questDetail ? "flex min-h-0 flex-1 flex-col" : ""}`}>{children}</div>
           </QuestComposerRequest.Provider>
         </main>
       </div>
