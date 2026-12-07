@@ -18,7 +18,7 @@ function home(): string {
 
 test("the inventory lists included files and skips regenerable and recursive paths", () => {
   const dir = home();
-  for (const sub of ["state", "state/upgrades/x", "backups/upgrades", "runtime/assets/h", "worktrees/q", "packs"])
+  for (const sub of ["state", "state/upgrades/x", "backups/upgrades", "runtime/assets/h", "worktrees/q", "packs", "scripts"])
     mkdirSync(join(dir, sub), { recursive: true });
   writeFileSync(join(dir, "arise.db"), "12345");
   writeFileSync(join(dir, "config.yaml"), "abc");
@@ -28,11 +28,11 @@ test("the inventory lists included files and skips regenerable and recursive pat
   writeFileSync(join(dir, "runtime/assets/h/f"), "skip");
   writeFileSync(join(dir, "worktrees/q/code"), "skip");
   writeFileSync(join(dir, "packs/lock"), "z");
-  symlinkSync("/etc", join(dir, "outside"));
+  symlinkSync("/etc", join(dir, "scripts/outside"));
   const inventory = inventoryHome(dir);
   expect(inventory.files.map((file) => file.rel).sort()).toEqual(["arise.db", "config.yaml", "packs/lock"]);
-  expect(inventory.symlinks).toEqual([{ rel: "outside", target: "/etc" }]);
-  expect(inventory.dirs.sort()).toEqual(["packs", "runtime", "state"]);
+  expect(inventory.symlinks).toEqual([{ rel: "scripts/outside", target: "/etc" }]);
+  expect(inventory.dirs.sort()).toEqual(["packs", "scripts", "state"]);
   expect(inventory.bytes).toBe(5 + 3 + 1);
   expect(inventory.truncated).toBe(false);
 });
@@ -40,7 +40,10 @@ test("the inventory lists included files and skips regenerable and recursive pat
 test("exclusions match whole path segments only", () => {
   expect(excluded("backups")).toBe(true);
   expect(excluded("backups/upgrades/1")).toBe(true);
-  expect(excluded("backups-old")).toBe(false);
+  expect(excluded("backups-old", 1)).toBe(false);
+  expect(excluded("cron/output")).toBe(true);
+  expect(excluded("cron/output/log")).toBe(true);
+  expect(excluded("cron/output-old")).toBe(false);
   expect(excluded("state/upgrades/a")).toBe(true);
   expect(excluded("state/upgrade")).toBe(false);
   for (const path of ["state/home.lock", "state/home.lock.guard", "state/upgrade.lock", "state/upgrade.lock.gate", "state/daemon.pid"]) {
@@ -61,7 +64,8 @@ test("permanent mutex databases, their sidecars and nested installation markers 
     }
   }
   writeFileSync(join(dir, "bin/other.sqlite"), "included");
-  expect(inventoryHome(dir).files.map((file) => file.rel)).toEqual(["bin/other.sqlite"]);
+  expect(inventoryHome(dir).files).toEqual([]);
+  expect(inventoryHome(dir, 1).files.map((file) => file.rel)).toEqual(["bin/other.sqlite"]);
 });
 
 test("an unrelated reserved filename refuses the inventory instead of silently omitting user data", () => {
@@ -71,4 +75,57 @@ test("an unrelated reserved filename refuses the inventory instead of silently o
   writeFileSync(path, "unrecognized user data", { mode: 0o600 });
   expect(() => inventoryHome(dir)).toThrow();
   expect(readFileSync(path, "utf8")).toBe("unrecognized user data");
+});
+
+test("only application-owned state is inventoried without traversing external runtime, browser or discovery trees", () => {
+  const dir = home();
+  const included = [
+    ".env",
+    "STOP",
+    "packs.lock",
+    "arise.db-wal",
+    "arise.db-shm",
+    "state/profile-settings.json",
+    "state/webhook-secret",
+    "agents/helper.md",
+    "skills/helper.yaml",
+    "skillfiles/helper/SKILL.md",
+    "tools/tool.yaml",
+    "mcps/server.yaml",
+    "pipelines/flow.yaml",
+    "cron/job.yaml",
+    "webhooks/hook.yaml",
+    "channels/local.yaml",
+    "triggers/event.yaml",
+    "watchers/timer.yaml",
+    "actions/action.yaml",
+    "events/event.yaml",
+    "guardrails/check.yaml",
+    "scripts/run.py",
+    "packs/demo/flow.yaml",
+    "quests/q/outputs/result.txt",
+  ];
+  const omitted = [
+    "runtime/opencode/cache/.bun/file",
+    "runtime/opencode/data/session.db",
+    "chrome/teams-watch/Default/Cookies",
+    "brainstorm/runs/run/source/file",
+    "logs/daemon.log",
+    "cron/output/job.log",
+    "workspaces/q/file",
+    "schemas/config.json",
+    "evidence/run/log",
+    "arise.db.bak-old",
+    "unknown/custom",
+  ];
+  for (const rel of [...included, ...omitted]) {
+    mkdirSync(join(dir, rel, ".."), { recursive: true });
+    writeFileSync(join(dir, rel), rel);
+  }
+  symlinkSync("/missing/target", join(dir, "chrome", "unfollowed"));
+  const inventory = inventoryHome(dir);
+  expect(inventory.files.map((file) => file.rel).sort()).toEqual(included.sort());
+  expect(inventory.symlinks).toEqual([]);
+  expect(inventory.bytes).toBe(included.reduce((total, rel) => total + rel.length, 0));
+  expect(omitted.every((rel) => !excluded(rel, 1))).toBe(true);
 });

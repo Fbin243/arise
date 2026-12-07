@@ -10,7 +10,6 @@ import { createOwnedTree, ownedTree } from "./safe-tree.js";
 
 const Relative = z.string().transform((value) => {
   relativePath(value);
-  if (excluded(value)) throw new Error("restore ledger contains an excluded path");
   return value;
 });
 const FileRecord = z.strictObject({
@@ -49,6 +48,7 @@ function checkedLedger(raw: unknown, manifest: SnapshotManifest): RestoreLedger 
   const parsed = Ledger.parse(raw);
   if (parsed.id !== manifest.id || parsed.snapshot !== snapshotDigest(manifest)) throw new Error("restore ledger snapshot mismatch");
   const paths = [...parsed.files.map((file) => file.rel), ...parsed.links.map((link) => link.rel)];
+  if (paths.some((path) => excluded(path, manifest.schema))) throw new Error("restore ledger contains an excluded path");
   if (new Set(paths).size !== paths.length) throw new Error("restore ledger contains duplicate paths");
   const leaves = new Set(paths);
   for (const rel of paths) {
@@ -74,7 +74,7 @@ export function restoreLedger(home: string, dir: string, manifest: SnapshotManif
     if (lstatSync(path).size > 16 * 1024 * 1024) throw new Error("restore ledger is too large");
     return checkedLedger(JSON.parse(readFileSync(path, "utf8")), manifest);
   }
-  const inventory = inventoryHome(home);
+  const inventory = inventoryHome(home, manifest.schema);
   if (inventory.truncated) throw new Error("live restore inventory is truncated");
   const ledger = checkedLedger(
     {

@@ -19,16 +19,16 @@ function fixture() {
   const tree = ownedTree(dirname(sim.root), basename(sim.root), "failure-order", "fixture");
   if (tree === undefined) throw new Error("fixture ownership is missing");
   trees.push(tree);
-  mkdirSync(join(sim.home, "nested"));
-  writeFileSync(join(sim.home, "nested", "data"), "original");
+  mkdirSync(join(sim.home, "state", "nested"));
+  writeFileSync(join(sim.home, "state", "nested", "data"), "original");
   return sim;
 }
 
 function restoreFixture() {
   const f = fixture();
-  symlinkSync("original-missing", join(f.home, "link"));
+  symlinkSync("original-missing", join(f.home, "state", "link"));
   const dir = createSnapshot(f.home, f.plan.id).dir;
-  writeFileSync(join(f.home, "nested", "data"), "candidate");
+  writeFileSync(join(f.home, "state", "nested", "data"), "candidate");
   writeFileSync(join(f.home, "arise.db"), "candidate database evidence");
   writeFileSync(join(f.home, "arise.db-wal"), "candidate WAL evidence");
   return { ...f, dir, failed: join(dir, "failed") };
@@ -36,7 +36,7 @@ function restoreFixture() {
 
 function evidence(f: ReturnType<typeof restoreFixture>): void {
   for (const [rel, content] of [
-    ["nested/data", "candidate"],
+    ["state/nested/data", "candidate"],
     ["arise.db", "candidate database evidence"],
     ["arise.db-wal", "candidate WAL evidence"],
   ] as const) {
@@ -70,8 +70,8 @@ test("every restore sync/rename failure prefix preserves candidate evidence and 
       }
       evidence(f);
       if (!blocked) {
-        expect(readFileSync(join(f.home, "nested", "data"), "utf8")).toBe("original");
-        expect(readlinkSync(join(f.home, "link"))).toBe("original-missing");
+        expect(readFileSync(join(f.home, "state", "nested", "data"), "utf8")).toBe("original");
+        expect(readlinkSync(join(f.home, "state", "link"))).toBe("original-missing");
         expect(existsSync(join(f.home, "arise.db-wal"))).toBe(false);
       }
     }
@@ -89,7 +89,7 @@ test("snapshot failure prefixes never mutate home or acknowledge incomplete publ
       const io = new FailureIo(f.root, index, order);
       expect(() => createSnapshot(f.home, f.plan.id, { copy: copyFileSync, now: () => 1, io: io.deps })).toThrow(`injected ${order}`);
       expect(io.trace).toEqual(trace.trace.slice(0, index + 1));
-      expect(readFileSync(join(f.home, "nested", "data"), "utf8")).toBe("original");
+      expect(readFileSync(join(f.home, "state", "nested", "data"), "utf8")).toBe("original");
       const dir = snapshotDir(f.home, f.plan.id);
       if (existsSync(dir)) expect(verifySnapshot(dir)).toEqual([]);
     }

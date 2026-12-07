@@ -237,6 +237,7 @@ Stable users must not receive prereleases without explicit opt-in.
 ### Recovery guidance
 
 Upgrade journals and offline snapshots live under `$ARISE_HOME/state/upgrades` and `$ARISE_HOME/backups/upgrades`.
+New snapshots cover only [Arise application state](upgrading.md#backup-scope-and-snapshots); OpenCode, browser profiles and discovery source copies stay in place and are not copied or rolled back.
 Desktop operations retain `plan.json`, launch intent/receipts, `helper.log`, a copied home worker and
 `previous.app` in a private `.arise-update-<nonce>` sibling of the installed application. The helper runs outside the app,
 requires clean owned-sidecar shutdown and the authoritative server home lease before snapshotting or restoring data.

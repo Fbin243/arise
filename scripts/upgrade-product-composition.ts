@@ -104,7 +104,7 @@ export async function buildUpgradeProducts(
   replace(
     join(source, "packages/server/src/upgrade/readiness.ts"),
     "const db = integrity(input.dbPath);",
-    `const db = integrity(input.dbPath);\nif (existsSync(${JSON.stringify(join(root, "candidate-unhealthy"))})) writeFileSync(join(dirname(input.dbPath), "candidate-mutation"), "fixture-candidate-state");`,
+    `const db = integrity(input.dbPath);\nif (existsSync(${JSON.stringify(join(root, "candidate-unhealthy"))})) writeFileSync(join(dirname(input.dbPath), "state", "candidate-mutation"), "fixture-candidate-state");`,
   );
   replace(
     join(source, "packages/server/src/upgrade/readiness.ts"),

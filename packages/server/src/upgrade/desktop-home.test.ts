@@ -15,7 +15,8 @@ test("desktop backup and recovery refuse a live home owner independently of its 
   mkdirSync(work, { mode: 0o700 });
   const file = join(work, "plan.json");
   writeFileSync(file, JSON.stringify({ home, work, nonce, operation: `desktop-${nonce}` }), { mode: 0o600 });
-  writeFileSync(join(home, "quest"), "awaiting approval");
+  mkdirSync(join(home, "state"));
+  writeFileSync(join(home, "state", "quest"), "awaiting approval");
   const otherPort = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("live owner") });
   try {
     expect(await fetch(`http://127.0.0.1:${String(otherPort.port)}`).then((response) => response.text())).toBe("live owner");
@@ -29,13 +30,13 @@ test("desktop backup and recovery refuse a live home owner independently of its 
       owner.release();
     }
     desktopHome(file, "backup");
-    writeFileSync(join(home, "quest"), "candidate mutation");
+    writeFileSync(join(home, "state", "quest"), "candidate mutation");
     const recoveryOwner = acquireHomeLock(home, process.pid);
     expect(recoveryOwner.ok).toBe(true);
     if (!recoveryOwner.ok) throw new Error("fixture recovery lock refused");
     try {
       expect(() => desktopHome(file, "restore")).toThrow("exclusive home ownership");
-      expect(readFileSync(join(home, "quest"), "utf8")).toBe("candidate mutation");
+      expect(readFileSync(join(home, "state", "quest"), "utf8")).toBe("candidate mutation");
     } finally {
       recoveryOwner.release();
     }
@@ -44,10 +45,10 @@ test("desktop backup and recovery refuse a live home owner independently of its 
       restoreSnapshot(target, dir, failed);
       expect(acquireHomeLock(home, process.pid).ok).toBe(false);
     });
-    expect(readFileSync(join(home, "quest"), "utf8")).toBe("awaiting approval");
+    expect(readFileSync(join(home, "state", "quest"), "utf8")).toBe("awaiting approval");
     writeFileSync(join(home, "state/home.lock"), "{uncertain owner");
     expect(() => desktopHome(file, "restore")).toThrow("exclusive home ownership");
-    expect(readFileSync(join(home, "quest"), "utf8")).toBe("awaiting approval");
+    expect(readFileSync(join(home, "state", "quest"), "utf8")).toBe("awaiting approval");
     chmodSync(file, 0o644);
     expect(() => desktopHome(file, "backup")).toThrow("private and owned");
   } finally {

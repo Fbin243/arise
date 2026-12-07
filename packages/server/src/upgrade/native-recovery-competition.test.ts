@@ -59,8 +59,8 @@ test("barrier-ordered native recoverers cannot rotate or unlink the held winner'
     outcome: "rolled-back",
     failure: undefined,
   });
-  expect(readFileSync(join(f.plan.home, "data.txt"), "utf8")).toBe("old-accepted-work");
-  expect(readFileSync(join(snapshotDir(f.plan.home, f.plan.id), "failed", "tree", "data.txt"), "utf8")).toBe("original");
+  expect(readFileSync(join(f.plan.home, "state", "data.txt"), "utf8")).toBe("old-accepted-work");
+  expect(readFileSync(join(snapshotDir(f.plan.home, f.plan.id), "failed", "tree", "state", "data.txt"), "utf8")).toBe("original");
   expect(existsSync(transactionLockPath(f.plan.home))).toBe(false);
 }, 60000);
 
@@ -69,7 +69,7 @@ test("competing native recoverers preserve post-commit data and never begin a re
   expect(await fixtures.run(f, "enabled-work")).not.toBe(0);
   const results = await Promise.all([fixtures.run(f, "offline-recovery"), fixtures.run(f, "offline-recovery")]);
   expect(results.every((code) => code !== 0)).toBe(true);
-  expect(readFileSync(join(f.plan.home, "data.txt"), "utf8")).toBe("new-accepted-work");
+  expect(readFileSync(join(f.plan.home, "state", "data.txt"), "utf8")).toBe("new-accepted-work");
   expect(f.journal.events().some((event) => event.type === "data-restored")).toBe(false);
   expect(existsSync(join(snapshotDir(f.plan.home, f.plan.id), "failed"))).toBe(false);
 }, 60000);
@@ -79,11 +79,11 @@ test("competing native recoverers preserve unknown home ownership and unacknowle
   expect(await fixtures.run(f, "binary-renamed")).not.toBe(0);
   const marker = homeLockPath(f.plan.home);
   writeFileSync(marker, "unknown owner evidence");
-  writeFileSync(join(f.plan.home, "data.txt"), "potentially accepted unknown-writer data");
+  writeFileSync(join(f.plan.home, "state", "data.txt"), "potentially accepted unknown-writer data");
   const results = await Promise.all([fixtures.run(f, "offline-recovery"), fixtures.run(f, "offline-recovery")]);
   expect(results.every((code) => code !== 0)).toBe(true);
   expect(readFileSync(marker, "utf8")).toBe("unknown owner evidence");
-  expect(readFileSync(join(f.plan.home, "data.txt"), "utf8")).toBe("potentially accepted unknown-writer data");
+  expect(readFileSync(join(f.plan.home, "state", "data.txt"), "utf8")).toBe("potentially accepted unknown-writer data");
   expect(f.journal.events().some((event) => event.type === "data-restored")).toBe(false);
   expect(existsSync(join(snapshotDir(f.plan.home, f.plan.id), "failed"))).toBe(false);
 }, 60000);

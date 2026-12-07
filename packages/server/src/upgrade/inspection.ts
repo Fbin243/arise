@@ -74,7 +74,7 @@ const BACKUP_MARGIN = 1.25;
 const ROLLBACK_NOTE =
   "Automatic rollback restores the binary and the home snapshot only until the new version is committed. After it accepts work again, a failure puts the daemon in maintenance and recovery needs your confirmation because new data would be lost.";
 const BACKUP_SCOPE =
-  "Whole home except backups, regenerable runtime assets, upgrade state, worktrees and tmp. Project .arise directories and external repositories are not touched and are not backed up.";
+  "Arise database, configuration, secrets, registries, scripts, skills, installed packs and quest outputs. OpenCode, browser profiles, discovery source snapshots, logs, caches, workdirs and unrelated files are left in place, not backed up or restored. Project .arise directories and external repositories are not touched.";
 const BACKUP_RETENTION = "The two most recent complete upgrade snapshots plus any snapshot protecting an active operation are kept.";
 
 function noRelease(version: string | undefined, channel: Channel): Issue {

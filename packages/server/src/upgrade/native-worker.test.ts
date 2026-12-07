@@ -10,7 +10,7 @@ beforeAll(async () => await fixtures.build(), 120000);
 afterAll(async () => await fixtures.cleanup(), 30000);
 
 function data(fixture: NativeCase): string {
-  return readFileSync(join(fixture.plan.home, "data.txt"), "utf8");
+  return readFileSync(join(fixture.plan.home, "state", "data.txt"), "utf8");
 }
 
 function events(fixture: NativeCase): string[] {
@@ -34,7 +34,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
       expect(fixture.journal.projection().outcome).toBe("rolled-back");
       expect(data(fixture)).toBe("old-accepted-work");
       expect(readFileSync(join(fixture.control, "old-input"), "utf8")).toBe("original");
-      const failed = join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree", "data.txt");
+      const failed = join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree", "state", "data.txt");
       expect(readFileSync(failed, "utf8")).toBe("migrated");
       expect(events(fixture)).toContain("binary-restored");
       expect(checkDatabaseFile(join(fixture.plan.home, "arise.db")).integrity).toBe("ok");
@@ -126,7 +126,9 @@ describe("native-host compiled fixtures using the production worker engine", () 
       expect(data(fixture)).toBe("original");
       expect(await fixtures.run(fixture)).toBe(0);
       expect(fixture.journal.projection().outcome).toBe("rolled-back");
-      expect(readFileSync(join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree", "data.txt"), "utf8")).toBe("migrated");
+      expect(readFileSync(join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree", "state", "data.txt"), "utf8")).toBe(
+        "migrated",
+      );
       expect(events(fixture).filter((event) => event === "data-restored")).toHaveLength(1);
     }, 60000);
   }
@@ -135,7 +137,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     const fixture = fixtures.create("migration-exit");
     expect(await fixtures.run(fixture, "home-restored")).not.toBe(0);
     expect(events(fixture)).not.toContain("data-restored");
-    const failed = join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree", "data.txt");
+    const failed = join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree", "state", "data.txt");
     expect(readFileSync(failed, "utf8")).toBe("migrated");
     expect(await fixtures.run(fixture, "offline-recovery")).toBe(0);
     expect(fixture.journal.projection().outcome).toBe("rolled-back");
@@ -152,7 +154,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
       expect(events(fixture)).not.toContain("data-restored");
       expect(await fixtures.run(fixture, "offline-recovery")).toBe(0);
       expect(fixture.journal.projection().outcome).toBe("rolled-back");
-      expect(readFileSync(join(failed, "tree", "data.txt"), "utf8")).toBe("migrated");
+      expect(readFileSync(join(failed, "tree", "state", "data.txt"), "utf8")).toBe("migrated");
       expect(readFileSync(join(failed, "tree", "arise.db-wal"), "utf8")).toBe("native candidate wal evidence");
       expect(data(fixture)).toBe("old-accepted-work");
     }, 60000);

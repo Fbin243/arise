@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Upgrade snapshots now contain only Arise-owned application state, not OpenCode data, browser profiles, discovery source copies, caches, logs or workdirs. Rollback leaves excluded data in place and retains support for older whole-home snapshots.
+
 ## [1.5.20] - 2026-12-06
 
 ### Summary

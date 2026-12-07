@@ -65,7 +65,7 @@ export class NativeFixtures {
     mkdirSync(join(home, "state"), { recursive: true });
     mkdirSync(control);
     mkdirSync(join(root, "bin"));
-    writeFileSync(join(home, "data.txt"), "original");
+    writeFileSync(join(home, "state", "data.txt"), "original");
     new Store(join(home, "arise.db")).close();
     writeFileSync(join(home, "state", "api-token"), "native-token");
     writeFileSync(join(control, "mode"), mode);

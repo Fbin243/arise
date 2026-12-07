@@ -30,13 +30,13 @@ async function daemon(): Promise<void> {
   const acquired = acquireHomeLock(home, process.pid);
   if (!acquired.ok) process.exit(21);
   record(NATIVE_VERSION);
-  writeFileSync(join(control, `${NATIVE_VERSION}-input`), readFileSync(join(home, "data.txt"), "utf8"));
+  writeFileSync(join(control, `${NATIVE_VERSION}-input`), readFileSync(join(home, "state", "data.txt"), "utf8"));
   const stop = () => {
     acquired.release();
     process.exit(0);
   };
   process.on("SIGTERM", stop);
-  if (NATIVE_VERSION === "new") writeFileSync(join(home, "data.txt"), "migrated");
+  if (NATIVE_VERSION === "new") writeFileSync(join(home, "state", "data.txt"), "migrated");
   if (NATIVE_VERSION === "new" && mode === "migration-exit") {
     writeFileSync(join(home, "arise.db"), "native interrupted migration");
     writeFileSync(join(home, "arise.db-wal"), "native candidate wal evidence");
@@ -81,7 +81,7 @@ function serve(): void {
 }
 
 function acceptWork(): void {
-  writeFileSync(join(home, "data.txt"), `${NATIVE_VERSION}-accepted-work`);
+  writeFileSync(join(home, "state", "data.txt"), `${NATIVE_VERSION}-accepted-work`);
   if (NATIVE_VERSION === "old" && mode === "old-enable-exit") process.exit(25);
 }
 
