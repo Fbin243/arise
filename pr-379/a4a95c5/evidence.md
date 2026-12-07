@@ -1,0 +1,4 @@
+- Post-rebase `bun run check:fast`: 267 passed in `rebase-check-fast.txt`.
+- Post-rebase `bun test` (performance boundaries and PageFind): 29 passed in `rebase-regressions.txt`.
+- Post-rebase `bun run forbidden-paths`: passed; `rebase-forbidden-paths.txt`.
+- Post-rebase dashboard build and `bun run test:browser`: 32 passed in `current-rebase-browser.txt`; Logs screenshots: `{before,after}-390x844-logs-latest-row.png`.

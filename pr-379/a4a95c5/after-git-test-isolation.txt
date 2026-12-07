@@ -1,0 +1,9 @@
+Command: bun test --isolate --ci --timeout 60000 packages/builtins/src/git/repo.test.ts scripts/test-phases.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 11 pass
+ 0 fail
+ 70 expect() calls
+Ran 11 tests across 2 files. [11.39s]
+
+Exit code: 0
