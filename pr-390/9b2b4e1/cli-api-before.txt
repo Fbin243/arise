@@ -1,0 +1,24 @@
+$ git worktree add --detach /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-281-lehldgu2/main origin/main
+Exit code: 0
+$ cd /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode
+$ RETRY_EVIDENCE_ROOT=/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-281-lehldgu2/main RETRY_EVIDENCE_MODE=before bun test /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-281-retry-evidence.test.ts
+bun test v1.4.4 (38afee6c8)
+
+arise-281-retry-evidence.test.ts:
+POST /api/quests/cc7f60ec-b7b5-4db0-8bd9-5482e1a9ff29/steps/zzz/retry
+500 {"error":"unknown step zzz"}
+$ /Users/lap15223/.bun/bin/bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-281-lehldgu2/main/packages/cli/src/main.ts --json step retry cc7f60ec-b7b5-4db0-8bd9-5482e1a9ff29 zzz
+{"error":{"code":"http_error","httpStatus":500,"message":"unknown step zzz","problems":[]}}
+Exit code: 1
+POST /api/quests/cc7f60ec-b7b5-4db0-8bd9-5482e1a9ff29/steps/build/retry
+500 {"error":"quest is already finished"}
+$ /Users/lap15223/.bun/bin/bun /private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/opencode/arise-281-lehldgu2/main/packages/cli/src/main.ts --json step retry cc7f60ec-b7b5-4db0-8bd9-5482e1a9ff29 build
+{"error":{"code":"http_error","httpStatus":500,"message":"quest is already finished","problems":[]}}
+Exit code: 1
+
+ 1 pass
+ 0 fail
+ 12 expect() calls
+Ran 1 test across 1 file. [99.26s]
+
+Exit code: 0

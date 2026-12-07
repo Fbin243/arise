@@ -1,0 +1,52 @@
+$ bun test packages/server/src/app/recovery.test.ts -t 'when retrying (an unknown step|an existing step)'
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/app/recovery.test.ts:
+182 |     const s = await failedQuest();
+183 |     const before = retrySnapshot(s);
+184 |     expect(before.quest.completed).toBe(0);
+185 |     const response = await s.api("POST", `/quests/${s.id}/steps/zzz/retry`);
+186 |     expect(retrySnapshot(s)).toEqual(before);
+187 |     expect(response).toEqual({ status: 404, json: { error: "unknown step zzz" } });
+                           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+    },
+-   "status": 404,
++   "status": 500,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-step-retry-status-035cfad1/packages/server/src/app/recovery.test.ts:187:22)
+(fail) recovery API > returns 404 when retrying an unknown step on an unfinished quest [150.47ms]
+271 |     const s = await failedQuest({ shellResults: [true] });
+272 |     const before = retrySnapshot(s);
+273 |     expect(before.quest.completed).toBe(1);
+274 |     const response = await s.api("POST", `/quests/${s.id}/steps/a/retry`);
+275 |     expect(retrySnapshot(s)).toEqual(before);
+276 |     expect(response).toEqual({ status: 409, json: { error: "quest is already finished" } });
+                           ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,3 @@
+    },
+-   "status": 409,
++   "status": 500,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-step-retry-status-035cfad1/packages/server/src/app/recovery.test.ts:276:22)
+(fail) recovery API > returns 409 when retrying an existing step on a finished quest [38.70ms]
+
+ 0 pass
+ 21 filtered out
+ 2 fail
+ 6 expect() calls
+Ran 2 tests across 1 file. [6.76s]
+
+Exit code: 1
