@@ -1,0 +1,8 @@
+$ gh run view 47663568002 --repo Fbin243/arise --log-failed (failure excerpt)
+check	Run bun run test:coverage	2026-12-06T15:00:44.0826360Z (fail) shell runner > stops at the first failure and summarizes [60003.09ms]
+check	Run bun run test:coverage	2026-12-06T15:00:44.0928940Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-06T15:01:31.0043210Z (fail) shell runner > stops at the first failure and summarizes [60003.09ms]
+check	Run bun run test:coverage	2026-12-06T15:01:31.0043660Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-06T15:01:31.0043990Z  4154 pass
+check	Run bun run test:coverage	2026-12-06T15:01:31.0044390Z  1 fail
+check	Run bun run test:coverage	2026-12-06T15:01:31.0079230Z error: script "test:coverage" exited with code 1
