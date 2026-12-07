@@ -20,6 +20,21 @@ test("commands use owned log files and fail on unsuccessful exit", async () => {
   }
 }, 40_000);
 
+test("short-lived commands finish and retain both output streams before reporting exit", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "local-linux-fast-exit-test-"));
+  try {
+    for (let index = 0; index < 32; index++) {
+      const log = join(cwd, `${index}.log`);
+      await expect(
+        loggedCommand({ args: ["/bin/sh", "-c", "printf out; printf err >&2; exit 7"], cwd, log, timeoutMs: fixtureTimeoutMs }),
+      ).rejects.toThrow("failed (7)");
+      expect(["outerr", "errout"]).toContain(readFileSync(log, "utf8"));
+    }
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 40_000);
+
 test("commands are bounded by timeout and cancellation", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "local-linux-timeout-test-"));
   const log = join(cwd, "command.log");
