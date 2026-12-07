@@ -67,7 +67,7 @@ export function fixturePending(raw) {
   appendFileSync(trace, JSON.stringify({ event: "inside-pending", pid: process.pid }) + "\\n");
   if (!existsSync(fault)) return;
   const mode = readFileSync(fault, "utf8");
-  if (mode === "death") process.kill(-process.pid, "SIGKILL");
+  if (mode === "death") process.kill(process.pid, "SIGKILL");
   if (mode === "failure") throw new Error("fixture pending migration failure");
 }
 `,

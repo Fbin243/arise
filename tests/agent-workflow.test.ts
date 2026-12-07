@@ -32,7 +32,7 @@ test("shipped facts-only skill example runs end-to-end through real authenticate
   const request = { text: "Verify shipped skill example", source: "fixture", pipeline: "skill-example", key: "skill-example-once" };
   const mcp = await workflowMcp(input);
   try {
-    expect(await workflowData(mcp.client, "arise_system_status")).toEqual({ ok: true, stop: false });
+    expect(await workflowData(mcp.client, "arise_system_status")).toMatchObject({ ok: true, stop: false, janitor: { scope: "processes" } });
     expect(await workflowData(mcp.client, "arise_registry_save", saved)).toMatchObject({ ok: true });
     const document = await workflowData(mcp.client, "arise_registry_get", { kind: "pipelines", id: "skill-example" });
     expect(document).toMatchObject({
@@ -122,7 +122,7 @@ test("real-daemon CLI streams and page reads remain bounded and reconnect withou
     expect(result.stdout.length).toBeLessThan(65536);
   }
   const status = await workflowCli(input, ["system", "status"]);
-  expect(JSON.parse(status.stdout)).toEqual({ data: { ok: true, stop: false } });
+  expect(JSON.parse(status.stdout)).toMatchObject({ data: { ok: true, stop: false, janitor: { scope: "processes" } } });
   const mcp = await workflowMcp(input);
   try {
     for (const name of ["arise_events_observe", "arise_daemon_logs_observe"]) {

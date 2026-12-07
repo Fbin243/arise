@@ -40,7 +40,7 @@ test("public health does not turn a wrong-token onboarding session into authenti
   expect(await readFile(fixture.existingConfig, "utf8")).toContain("configVersion: 1");
   const authenticated = await workflowCli(fixture, ["system", "status"]);
   expect(authenticated.code).toBe(0);
-  expect(JSON.parse(authenticated.stdout)).toEqual({ data: { ok: true, stop: false } });
+  expect(JSON.parse(authenticated.stdout)).toMatchObject({ data: { ok: true, stop: false, janitor: { scope: "processes" } } });
 }, 30000);
 
 const gated = {
