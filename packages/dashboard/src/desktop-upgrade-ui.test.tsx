@@ -88,15 +88,25 @@ async function click(container: HTMLElement, label: string, twice = false) {
   await act(async () => { await Bun.sleep(15); });
 }
 
+async function disclose(container: HTMLElement, title: string) {
+  const summary = [...container.querySelectorAll("summary")].find((node) => node.textContent === title);
+  if (!summary) throw new Error(`Missing disclosure: ${title}`);
+  await act(async () => summary.click());
+  await act(async () => { await Bun.sleep(15); });
+}
+
 test("native review and verified download bypass standalone apply and never imply installation support", async () => {
   const { container, calls, requests } = await mount();
   await click(container, "Check for updates", true);
   expect(calls).toEqual([["review", undefined]]);
   expect(container.textContent).toContain("Verified release 2.0.0");
+  await disclose(container, "Release notes");
   expect(container.textContent).toContain(review.notes);
+  await disclose(container, "Verification details");
   expect(container.textContent).toContain(review.publishedAt);
   expect(container.querySelector("script")).toBeNull();
   expect(container.textContent).toContain("authenticated-build");
+  await disclose(container, "Updater details");
   expect(container.textContent).toContain("Private-release credentials stay in the shell environment");
   expect(container.querySelector('input[type="password"]')).toBeNull();
   await click(container, "Download verified desktop package", true);
@@ -197,4 +207,35 @@ test("prereleases require explicit opt-in and a tag; automatic checks are not st
   });
   await click(container, "Check for updates");
   expect(calls).toEqual([["review", "v2.0.0-rc.1"]]);
+});
+
+test("large release notes and verification details are deferred without hiding installation consent", async () => {
+  const detailed = { ...review, notes: `${"Release information\n".repeat(2_000)}Last release note` };
+  const { container, calls } = await mount({
+    status: async () => snapshot({ canInstall: true, phase: "downloaded", review: detailed, downloaded: 100 }),
+  });
+  expect(container.textContent?.includes("Last release note")).toBe(false);
+  expect(container.textContent).not.toContain("authenticated-hash");
+  expect(container.textContent).toContain("Pause new quests");
+  expect(container.querySelectorAll("pre")).toHaveLength(0);
+  await disclose(container, "Release notes");
+  expect(container.textContent).toContain(detailed.notes);
+  expect(calls).toEqual([]);
+});
+
+test("a refreshed review never inherits installation consent from another release", async () => {
+  let current = snapshot({ canInstall: true, phase: "downloaded", review, downloaded: 100 });
+  const { container, calls } = await mount({ status: async () => current });
+  const consent = () => [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    .find((node) => node.parentElement?.textContent?.includes("Pause new quests"));
+  const checkbox = consent();
+  if (!checkbox) throw new Error("Missing installation consent");
+  await act(async () => checkbox.click());
+  const install = () => [...container.querySelectorAll("button")].find((node) => node.textContent === "Install and restart");
+  expect(install()?.disabled).toBe(false);
+  current = { ...current, review: { ...review, id: "another-review", version: "2.1.0" } };
+  await click(container, "Refresh desktop status");
+  expect(consent()?.checked).toBe(false);
+  expect(install()?.disabled).toBe(true);
+  expect(calls).toEqual([]);
 });

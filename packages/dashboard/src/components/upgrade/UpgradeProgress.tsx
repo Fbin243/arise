@@ -7,6 +7,7 @@ import { pollUpgrade } from "../../upgrade-poll";
 import { button, hint } from "../../ui";
 import { VERSION_KEY } from "../../use-version";
 import { Pager, usePaging } from "../Pager";
+import { UpgradeDetails } from "./UpgradeDetails";
 
 export function ProgressHistory({ records }: { records: ProgressRecord[] }) {
   const paging = usePaging(records, "Upgrade progress", "", progressText);
@@ -100,15 +101,17 @@ export function UpgradeProgress({ id, onDismiss }: { id: string; onDismiss: (id:
     </section>
   );
   return (
-    <section aria-label="Upgrade progress" className="grid gap-3 border-t border-line py-4 text-md">
+    <section aria-label="Upgrade progress" className="grid gap-2 py-2 text-sm">
       <h3 className="font-semibold">Upgrade progress: {operation?.display ?? "Connecting"}</h3>
-      <p className="break-all">Operation {id}</p>
       {status && <p role="status">{status}</p>}
       {message && <p role="status">{message}</p>}
       {operation?.error && <p role="alert">{operation.error.code}: {operation.error.message}</p>}
       {operation && <ProgressWarnings warnings={operation.warnings} />}
       {operation?.guidance && <p>{operation.guidance}</p>}
-      <ProgressHistory records={records} />
+      <UpgradeDetails title="Operation history" text={`Operation ${id}\n${records.map(progressText).join("\n")}`}>
+        <p className="break-all">Operation {id}</p>
+        <ProgressHistory records={records} />
+      </UpgradeDetails>
       <div className="flex flex-wrap gap-3">
         {operation && cancellable(operation) && <button type="button" className={button} disabled={cancelling} onClick={() => {
           cancel().catch((error: unknown) => setMessage(String(error)));

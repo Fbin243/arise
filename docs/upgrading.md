@@ -21,6 +21,12 @@ Release discovery and inspection may access the network. Apply requires the exac
 
 Inspect first with `preview:true`; review the native blockers, warnings, backup scope, compatibility and rollback limits. Preview never yields a token. A subsequent eligible non-preview inspection yields a short-lived `token` and content `digest`. Apply uses that token as `inspectionToken`, digest as `confirm`, and one deliberate idempotency key. Do not change the target after approval or automatically retry mutations after an uncertain acknowledgement. The server returns 202 with `{ok:true,operationId,reused}`; preserve the full ID and original key.
 
+### Dashboard review
+
+The version button opens a compact update panel. The reviewed version, download progress, installation consent, blockers and errors remain visible; release notes, package verification, installation paths, backup policy and operation history expand on demand. Closed details are not mounted, but their text remains available to page search, which opens a matching disclosure.
+
+The panel stays within the viewport and scrolls its content on short screens. Long expanded release notes have their own bounded reading area. Close or Escape returns focus to the version button. Desktop installation still requires explicit consent for the exact native review; changing the reviewed release clears that consent. These layout changes do not change the native upgrade protocol, daemon confirmation tokens or recovery policy.
+
 ## Operation observation and recovery
 
 Operation reads retain native outcome, sequence, error and guidance. Events accept a nonnegative safe integer `after`; the HTTP API also supports Last-Event-ID. Native `upgrade` frames contain journal events; replay gaps or ahead cursors produce `snapshot` with the current operation instead. Operator clients preserve those event names and payload sequence numbers. Observations are bounded to 30 seconds, 200 frames, 64 KiB per frame and 1 MiB total. They do not automatically replay or reconnect.

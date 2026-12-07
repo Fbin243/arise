@@ -9,6 +9,7 @@ import { authFailure } from "../../upgrade-model";
 import { ExternalLink } from "../ExternalLink";
 import { DesktopUpgradeControls } from "./DesktopUpgradeControls";
 import { UpgradeReview } from "./UpgradeReview";
+import { UpgradeDetails } from "./UpgradeDetails";
 
 type Installation = NonNullable<ReturnType<typeof useVersion>["identity"]>["installation"];
 type VersionEntry = UpgradeVersions["versions"][number];
@@ -123,6 +124,10 @@ function ReleasePicker({ versions, disabled, actions }: { versions: VersionEntry
   );
 }
 
+function isPageSearch(target: EventTarget | null) {
+  return target instanceof Element && target.closest("[data-page-find]") !== null;
+}
+
 function useVersionPopover() {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
@@ -132,7 +137,7 @@ function useVersionPopover() {
     if (!open) return;
     heading.current?.focus();
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !anchor.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !anchor.current?.contains(event.target) && !isPageSearch(event.target)) setOpen(false);
     };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
@@ -151,7 +156,7 @@ export function DaemonVersionButton({ actions }: { actions: UpgradeActions }) {
   const installation = identity?.installation;
   return (
     <div ref={anchor} className="relative" onBlur={(event) => {
-      if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget) && !isPageSearch(event.relatedTarget)) setOpen(false);
     }} onKeyDown={(event) => {
       if (open && event.key === "Escape") {
         event.preventDefault();
@@ -164,14 +169,26 @@ export function DaemonVersionButton({ actions }: { actions: UpgradeActions }) {
         title={display.title} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialog : undefined}
         className={`font-mono text-xs whitespace-nowrap ${TONES[display.tone]}`} onClick={() => setOpen(!open)}>{display.text}</button>
       {open && <div id={dialog} role="dialog" aria-labelledby={`${dialog}-title`}
-        className="absolute right-0 z-10 grid max-h-[70dvh] w-[min(24rem,85vw)] gap-3 overflow-auto overscroll-contain border border-line bg-panel p-4 text-sm shadow-lg max-md:fixed max-md:inset-x-3 max-md:w-auto">
-        <h2 id={`${dialog}-title`} ref={heading} tabIndex={-1} className="font-semibold">Daemon version: {display.text}</h2>
-        <p className="break-all">Installation: {installation?.kind ?? "Unavailable"} · {installation?.destination ?? "Unknown destination"}</p>
-        <InstallationControls installation={installation}>
-          <UpdatePreference preference={preferences} />
-          <ReleaseControls {...{ channel, setChannel, versions, actions }}
-            eligible={installation?.canApply === true && !desktopOwned(installation) && display.tone === "ok"} />
-        </InstallationControls>
+        className="absolute top-full right-0 z-10 mt-3 flex max-h-[min(44rem,calc(100dvh-6rem))] w-[min(34rem,calc(100vw-1.5rem))] flex-col border border-line-2 bg-panel text-sm shadow-lg max-md:fixed max-md:inset-x-3 max-md:top-28 max-md:mt-0 max-md:max-h-[calc(100dvh-8rem)] max-md:w-auto">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <div>
+            <h2 id={`${dialog}-title`} ref={heading} tabIndex={-1} className="font-display text-lg font-semibold">Arise updates</h2>
+            <p className="text-xs text-muted">Daemon {display.text}</p>
+          </div>
+          <button type="button" aria-label="Close updates" className="px-2 py-1 text-xs text-muted hover:text-fg focus-visible:text-accent"
+            onClick={() => { setOpen(false); trigger.current?.focus(); }}>Close</button>
+        </div>
+        <div className="grid min-h-0 gap-3 overflow-y-auto overscroll-contain px-4 py-3">
+          <InstallationControls installation={installation}>
+            <UpdatePreference preference={preferences} />
+            <ReleaseControls {...{ channel, setChannel, versions, actions }}
+              eligible={installation?.canApply === true && !desktopOwned(installation) && display.tone === "ok"} />
+          </InstallationControls>
+          <UpgradeDetails title="Installation details" text={`${installation?.kind ?? "Unavailable"} ${installation?.destination ?? "Unknown destination"}`}>
+            <p>Installation: {installation?.kind ?? "Unavailable"}</p>
+            <p>Destination: {installation?.destination ?? "Unknown destination"}</p>
+          </UpgradeDetails>
+        </div>
       </div>}
     </div>
   );
