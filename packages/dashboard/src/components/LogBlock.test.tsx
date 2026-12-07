@@ -98,9 +98,19 @@ describe("log blocks", () => {
   it("highlights fenced code in agent messages by its language", async () => {
     const view = await render(<Markdown text={"Run:\n\n```ts\nconst a = 1;\n```\n\n```text\nconst b\n```"} />);
     const blocks = view.querySelectorAll("pre code");
-    expect(hasToken(blocks[0], "const")).toBe(true);
-    expect(blocks[1]?.querySelector(".syntax-token")).toBeNull();
-    expect(blocks[1]?.textContent).toBe("const b\n");
+    const shikiToken = (element: Element | undefined) => Array.from(element?.querySelectorAll<HTMLElement>("span[style]") ?? []).find((token) => token.style.getPropertyValue("--sdm-c") !== "" && token.textContent === "const");
+    for (let attempt = 0; attempt < 100 && !shikiToken(blocks[0]); attempt += 1) await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(shikiToken(blocks[0])).toBeDefined();
+    expect(shikiToken(blocks[1])).toBeUndefined();
+    expect(blocks[1]?.textContent).toBe("const b");
+  });
+
+  it("keeps markdown table columns at word width instead of breaking every letter", async () => {
+    const view = await render(<Markdown text={"| Case | Assertion |\n| --- | --- |\n| B1 Readiness | `curl` GET `/health` gives 200 |"} />);
+    const className = view.firstElementChild?.className ?? "";
+    expect(className).toContain("wrap-break-word");
+    expect(className).not.toContain("wrap-anywhere");
+    expect(view.querySelector("table td code")?.textContent).toBe("curl");
   });
 
   it("renders standalone yaml and json blocks with the full text when asked", async () => {
