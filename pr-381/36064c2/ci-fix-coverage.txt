@@ -1,0 +1,74 @@
+$ bun scripts/test-phases.ts --ci --coverage --coverage-reporter=lcov
+bun test v1.4.4 (38afee6c8)
+
+ 1 pass
+ 0 fail
+ 6 expect() calls
+Ran 1 test across 1 file. [3.33s]
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/quest-repository.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 406 pass
+ 0 fail
+ 2541 expect() calls
+Ran 406 tests across 39 files. [138.65s]
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+packages/dashboard/src/pages/quest-freshness.test.ts:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+packages/dashboard/src/pages/quest-search-history.test.ts:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+packages/cli/src/config-command.test.ts:
+p.yaml:2:1: extra unknown key
+1 problem(s) in 1 file(s)
+initialised /home (3 schemas, 1 created)
+/home/config.yaml
+initialised /home (3 schemas, 1 created)
+/home/config.yaml
+ok (2 files)
+
+packages/cli/src/quest-commands.test.ts:
+ok
+ok
+ok
+ok
+ok
+
+packages/cli/src/script-command.test.ts:
+silent: nothing would be delivered
+silent: nothing would be delivered
+
+scripts/dashboard-baseline/run.test.ts:
+Per-file totals, comparison, decision and candidate references checked against builds A and B.
+
+scripts/desktop-macos.test.ts:
+created: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-macos-packaging-jFVPn6/bundle/dmg/Arise_1.2.0-rc.1_aarch64.dmg
+
+scripts/forbidden-paths.test.ts:
+forbidden-paths: tracked paths clean; no content or secret scan performed
+nested
+quoted/local/private.txt: local/ must never be tracked
+forbidden-paths: 1 finding(s)
+nested
+quoted/local/private.txt: local/ must never be tracked
+forbidden-paths: 1 finding(s)
+forbidden-paths: tracked paths clean; no content or secret scan performed
+
+scripts/release.test.ts:
+bun install v1.4.4 (38afee6c8)
+Saved lockfile
+
+Saved bun.lock (4 packages) [18.00ms]
+
+tests/pr-evidence.test.ts:
+warning: You appear to have cloned an empty repository.
+
+ 4168 pass
+ 13 skip
+ 0 fail
+ 19339 expect() calls
+Ran 4181 tests across 664 files. [66.42s]
