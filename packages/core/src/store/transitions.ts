@@ -51,4 +51,11 @@ export class TransitionsRepo {
   list(questId: string): TransitionRow[] {
     return this.db.all(this.db.qb.selectFrom("step_transitions").selectAll().where("quest_id", "=", questId).orderBy("id")).map(toRow);
   }
+
+  recent(questId: string, limit: number): TransitionRow[] {
+    return this.db
+      .all(this.db.qb.selectFrom("step_transitions").selectAll().where("quest_id", "=", questId).orderBy("id", "desc").limit(limit))
+      .reverse()
+      .map(toRow);
+  }
 }

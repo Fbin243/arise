@@ -93,6 +93,16 @@ it("persists a bounded summary with recoverable tail without changing stored act
   expect(t.store.outputs.all(t.questId)["build"]).toEqual({ validated: text, file: "user-value" });
 });
 
+it("retains bounded failure and revision evidence even when a route resets the step projection", async () => {
+  for (const kind of ["fail", "revise"] as const) {
+    const { t, run } = await rig();
+    const detail = "x".repeat(5000);
+    await run("check", outcome(kind, detail));
+    const evidence = t.store.questEvents.list(t.questId).find((e) => e.kind === `step.${kind}`);
+    expect(JSON.parse(evidence?.detail ?? "{}")).toEqual({ step: "check", detail: detail.slice(0, 4000) });
+  }
+});
+
 it("passes agent-sized detail above the former 2000-character cut intact to routing prompts", async () => {
   for (const size of [2001, 3000, 4000]) {
     const { t, run } = await rig();

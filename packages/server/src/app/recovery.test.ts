@@ -283,7 +283,7 @@ describe("watchdog and doctor", () => {
     const later = Date.now() + 2 * 3_600_000;
     const summary = await dog.scan(later);
     expect(summary.findings).toBe(1);
-    expect(s.fake.notes.at(-1)).toMatchObject({ kind: "needs_human", questId: s.id });
+    expect(s.fake.notes.findLast((note) => note.questId === s.id)).toMatchObject({ kind: "needs_human", questId: s.id });
     expect(s.engine.store.events.recent(5).some((e) => e.name === "arise.quest.reminder")).toBe(true);
     expect(s.engine.store.questEvents.list(s.id).map((e) => e.kind)).toContain("watchdog");
     expect((await dog.scan(later + 60_000)).findings).toBe(0);
