@@ -1,0 +1,23 @@
+$ gh run view 47730778024 --repo Fbin243/arise --log-failed
+Exit: 0 (retrieved failed CI step output; relevant groups below)
+check	Run bun run test:coverage	2026-12-07T01:46:26.9922960Z ##[group]scripts/local-linux-process.test.ts:
+check	Run bun run test:coverage	2026-12-07T01:47:07.0156030Z (fail) commands use owned log files and fail on unsuccessful exit [40000.10ms]
+check	Run bun run test:coverage	2026-12-07T01:47:07.0156750Z   ^ this test timed out after 40000ms.
+check	Run bun run test:coverage	2026-12-07T01:47:07.0678460Z (pass) commands are bounded by timeout and cancellation [65.54ms]
+check	Run bun run test:coverage	2026-12-07T01:47:07.1230360Z (pass) cancellation after spawn waits for process and streams to close [55.30ms]
+check	Run bun run test:coverage	2026-12-07T01:47:07.1613210Z (pass) commands fail on excessive logs or missing executables [38.20ms]
+check	Run bun run test:coverage	2026-12-07T01:47:07.2563880Z (pass) a single forty MiB burst exiting immediately cannot grow the retained log past its byte cap [94.95ms]
+check	Run bun run test:coverage	2026-12-07T01:47:07.3141440Z (pass) stdout and stderr share one cap including existing log bytes [57.84ms]
+check	Run bun run test:coverage	2026-12-07T01:47:07.3282350Z (pass) cancellation kills the owned process group so descendants cannot hold log streams open [14.13ms]
+check	Run bun run test:coverage	2026-12-07T01:47:07.3282810Z 
+check	Run bun run test:coverage	2026-12-07T01:47:59.0411310Z 1 tests failed:
+check	Run bun run test:coverage	2026-12-07T01:47:59.0411750Z (fail) commands use owned log files and fail on unsuccessful exit [40000.10ms]
+check	Run bun run test:coverage	2026-12-07T01:47:59.0412230Z   ^ this test timed out after 40000ms.
+check	Run bun run test:coverage	2026-12-07T01:47:59.0653240Z 
+check	Run bun run test:coverage	2026-12-07T01:47:59.0658110Z  407 pass
+check	Run bun run test:coverage	2026-12-07T01:47:59.0662070Z  1 fail
+check	Run bun run test:coverage	2026-12-07T01:47:59.0666800Z  2552 expect() calls
+check	Run bun run test:coverage	2026-12-07T01:47:59.0670240Z Ran 408 tests across 39 files. [175.80s]
+check	Run bun run test:coverage	2026-12-07T01:47:59.0877280Z bun test v1.4.4 (38afee6c8) 4x PARALLEL
+check	Run bun run test:coverage	2026-12-07T01:47:59.1533210Z 
+check	Run bun run test:coverage	2026-12-07T01:49:25.8219010Z ##[error]Process completed with exit code 1.

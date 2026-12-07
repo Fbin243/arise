@@ -1,0 +1,110 @@
+$ cd <origin/main preview>/packages/dashboard && bun run test:browser --grep "fresh mobile|mobile palette"
+$ playwright test browser/quest-events.spec.ts browser/quest-detail.spec.ts browser/health-checks.spec.ts browser/command-palette.spec.ts browser/extensions.spec.ts --browser=chromium --output=reports/browser --grep "fresh mobile|mobile palette"
+
+Running 4 tests using 1 worker
+
+  ✘  1 [chromium] › browser/command-palette.spec.ts:63:3 › a fresh mobile Logs route reveals its navigation link (869ms)
+  ✘  2 [chromium] › browser/command-palette.spec.ts:70:3 › the mobile palette reveals Logs and focuses the main content (740ms)
+  ✘  3 [chromium] › browser/command-palette.spec.ts:63:3 › a fresh mobile Keys route reveals its navigation link (321ms)
+  ✘  4 [chromium] › browser/command-palette.spec.ts:70:3 › the mobile palette reveals Keys and focuses the main content (714ms)
+
+
+  1) [chromium] › browser/command-palette.spec.ts:63:3 › a fresh mobile Logs route reveals its navigation link 
+
+    Error: Logs right edge
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 391
+    Received:    1124.640625
+
+      57 |   if (stripBounds === null || linkBounds === null) throw new Error("Missing navigation bounds");
+      58 |   expect.soft(linkBounds.x, `${name} left edge`).toBeGreaterThanOrEqual(stripBounds.x - 1);
+    > 59 |   expect.soft(linkBounds.x + linkBounds.width, `${name} right edge`).toBeLessThanOrEqual(stripBounds.x + stripBounds.width + 1);
+         |                                                                      ^
+      60 | }
+      61 |
+      62 | for (const { tab, name } of [{ tab: "logs", name: "Logs" }, { tab: "keys", name: "Keys" }]) {
+        at expectActiveLinkInStrip (/Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:59:70)
+        at /Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:67:5
+
+    Error Context: reports/browser/browser-command-palette-a--f5d40-reveals-its-navigation-link-chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-a--f5d40-reveals-its-navigation-link-chromium/error-context.md
+
+  2) [chromium] › browser/command-palette.spec.ts:70:3 › the mobile palette reveals Logs and focuses the main content 
+
+    Error: Logs right edge
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 391
+    Received:    1091.359375
+
+      57 |   if (stripBounds === null || linkBounds === null) throw new Error("Missing navigation bounds");
+      58 |   expect.soft(linkBounds.x, `${name} left edge`).toBeGreaterThanOrEqual(stripBounds.x - 1);
+    > 59 |   expect.soft(linkBounds.x + linkBounds.width, `${name} right edge`).toBeLessThanOrEqual(stripBounds.x + stripBounds.width + 1);
+         |                                                                      ^
+      60 | }
+      61 |
+      62 | for (const { tab, name } of [{ tab: "logs", name: "Logs" }, { tab: "keys", name: "Keys" }]) {
+        at expectActiveLinkInStrip (/Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:59:70)
+        at /Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:85:5
+
+    Error Context: reports/browser/browser-command-palette-th-bd238-nd-focuses-the-main-content-chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-th-bd238-nd-focuses-the-main-content-chromium/error-context.md
+
+  3) [chromium] › browser/command-palette.spec.ts:63:3 › a fresh mobile Keys route reveals its navigation link 
+
+    Error: Keys right edge
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 391
+    Received:    1232.4375
+
+      57 |   if (stripBounds === null || linkBounds === null) throw new Error("Missing navigation bounds");
+      58 |   expect.soft(linkBounds.x, `${name} left edge`).toBeGreaterThanOrEqual(stripBounds.x - 1);
+    > 59 |   expect.soft(linkBounds.x + linkBounds.width, `${name} right edge`).toBeLessThanOrEqual(stripBounds.x + stripBounds.width + 1);
+         |                                                                      ^
+      60 | }
+      61 |
+      62 | for (const { tab, name } of [{ tab: "logs", name: "Logs" }, { tab: "keys", name: "Keys" }]) {
+        at expectActiveLinkInStrip (/Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:59:70)
+        at /Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:67:5
+
+    Error Context: reports/browser/browser-command-palette-a--d6d01-reveals-its-navigation-link-chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-a--d6d01-reveals-its-navigation-link-chromium/error-context.md
+
+  4) [chromium] › browser/command-palette.spec.ts:70:3 › the mobile palette reveals Keys and focuses the main content 
+
+    Error: Keys right edge
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 391
+    Received:    1232.4375
+
+      57 |   if (stripBounds === null || linkBounds === null) throw new Error("Missing navigation bounds");
+      58 |   expect.soft(linkBounds.x, `${name} left edge`).toBeGreaterThanOrEqual(stripBounds.x - 1);
+    > 59 |   expect.soft(linkBounds.x + linkBounds.width, `${name} right edge`).toBeLessThanOrEqual(stripBounds.x + stripBounds.width + 1);
+         |                                                                      ^
+      60 | }
+      61 |
+      62 | for (const { tab, name } of [{ tab: "logs", name: "Logs" }, { tab: "keys", name: "Keys" }]) {
+        at expectActiveLinkInStrip (/Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:59:70)
+        at /Users/lap15223/.arise/worktrees/arise/preview-265-d836482d/packages/dashboard/browser/command-palette.spec.ts:85:5
+
+    Error Context: reports/browser/browser-command-palette-th-8b54a-nd-focuses-the-main-content-chromium/error-context.md
+
+    Error Context: reports/browser/browser-command-palette-th-8b54a-nd-focuses-the-main-content-chromium/error-context.md
+
+  4 failed
+    [chromium] › browser/command-palette.spec.ts:63:3 › a fresh mobile Logs route reveals its navigation link 
+    [chromium] › browser/command-palette.spec.ts:70:3 › the mobile palette reveals Logs and focuses the main content 
+    [chromium] › browser/command-palette.spec.ts:63:3 › a fresh mobile Keys route reveals its navigation link 
+    [chromium] › browser/command-palette.spec.ts:70:3 › the mobile palette reveals Keys and focuses the main content 
+error: script "test:browser" exited with code 1
+Exit: 1
