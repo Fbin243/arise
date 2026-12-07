@@ -136,6 +136,42 @@ test("integration and pack config validate in their own headers and send only on
   expect(writes.get("/api/packs/arise/code/settings")).toEqual({ config: { limit: 3 } });
 });
 
+test("Keys shows invalid name drafts inline and clears the error when corrected", async () => {
+  serve([], []);
+  const page = await render(<KeysPage />);
+  const editor = page.querySelector("form[aria-label='Key editor']");
+  const nameSelector = "input:not([type=password])";
+  const valueSelector = "input[type=password]";
+  const name = editor?.querySelector<HTMLInputElement>(nameSelector);
+  const value = editor?.querySelector<HTMLInputElement>(valueSelector);
+  const save = editor?.querySelector<HTMLButtonElement>("button[type=submit]");
+  if (!editor || !name || !value || !save) throw new Error("Missing Keys form controls");
+  const message = "Enter a valid environment variable name.";
+  expect(editor.textContent).not.toContain(message);
+  await editField(editor, "bad-name", nameSelector);
+  await editField(editor, "test-value", valueSelector);
+  expect(save.disabled).toBe(true);
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  const errorId = name.getAttribute("aria-describedby");
+  const error = errorId && document.getElementById(errorId);
+  if (!error) throw new Error("Missing Name error description");
+  expect(error.textContent).toBe(message);
+  expect(name.labels?.[0]?.textContent).toBe("Name");
+  expect(name.labels?.[0]?.nextElementSibling).toBe(error);
+  expect(error.hidden).toBe(false);
+  expect(error.getAttribute("aria-live")).toBe("polite");
+  await editField(editor, "   ", nameSelector);
+  expect(save.disabled).toBe(true);
+  expect(name.getAttribute("aria-describedby")).toBe(errorId);
+  expect(error.textContent).toBe(message);
+  await editField(editor, " TOKEN ", nameSelector);
+  expect(editor.textContent).not.toContain(message);
+  expect(name.hasAttribute("aria-invalid")).toBe(false);
+  expect(name.hasAttribute("aria-describedby")).toBe(false);
+  expect(value.value).toBe("test-value");
+  expect(save.disabled).toBe(false);
+});
+
 test("Facts and Keys keep distinct submit and browser-only validation controls", async () => {
   const writes = new Map<string, unknown>();
   serve([], [], writes);
@@ -155,6 +191,7 @@ test("Facts and Keys keep distinct submit and browser-only validation controls",
   expect(facts.querySelector("header [role=status]")?.textContent).toContain("Validation failed");
   expect(key.querySelector("header [role=status]")?.textContent).toContain("valid environment variable name");
   expect(key.querySelector("header [role=status]")?.textContent).toContain("non-empty, single-line value");
+  expect(key.querySelector("[aria-live=polite]")?.textContent).toBe("");
   await editField(facts, '{"ready":true}');
   await editField(key, " TOKEN ", "input:not([type=password])");
   await editField(key, "test-value", "input[type=password]");
