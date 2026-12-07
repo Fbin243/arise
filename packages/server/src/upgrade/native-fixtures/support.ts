@@ -8,7 +8,6 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
-  rmdirSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -20,6 +19,7 @@ import { type OwnedTree, createOwnedTree, removeOwnedTree } from "../safe-tree.j
 import { binaryStamp, keepOldCopy, stagingPaths } from "../swap.js";
 import type { Plan } from "../worker-types.js";
 import { spawnManaged } from "@arise/sdk/managed-process";
+import { registerResource, releaseResource, resourceLedgerRoot } from "@arise/sdk";
 
 export interface NativeCase {
   root: string;
@@ -38,6 +38,8 @@ interface Identity {
 export class NativeFixtures {
   readonly parent = realpathSync(mkdtempSync(join(tmpdir(), "arise-native-fixtures-")));
   readonly parentStat = lstatSync(this.parent);
+  readonly ledger = resourceLedgerRoot();
+  readonly ownership = registerResource(this.ledger, this.parent, { kind: "tree", scope: "native-fixtures" });
   readonly owner: OwnedTree = createOwnedTree(this.parent, "owned", "native", "fixtures");
   readonly root = join(this.parent, "owned");
   readonly cases: NativeCase[] = [];
@@ -157,7 +159,7 @@ export class NativeFixtures {
     const current = lstatSync(this.parent);
     if (current.dev !== this.parentStat.dev || current.ino !== this.parentStat.ino || readdirSync(this.parent).length !== 0)
       throw new Error("native fixture parent changed or is not empty");
-    rmdirSync(this.parent);
+    releaseResource(this.ledger, this.ownership);
   }
 }
 

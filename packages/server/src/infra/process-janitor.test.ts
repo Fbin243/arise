@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ReconcileReport } from "@arise/sdk/process-reconcile";
-import { ProcessJanitor } from "./process-janitor.js";
+import { ProcessJanitor, janitorSummary } from "./process-janitor.js";
 import { registerResource } from "@arise/sdk/resource-ledger";
 import { openProcessLedger } from "@arise/sdk/process-ledger";
 import { probeProcess } from "@arise/sdk/process";
@@ -167,4 +167,27 @@ test("applied report subscriptions exclude previews and stop on unsubscribe", as
   off();
   await janitor.run();
   expect(received).toEqual([false]);
+});
+
+test("summaries carry counts for both sections and the error only when present", async () => {
+  const janitor = new ProcessJanitor(
+    "/unused",
+    () => undefined,
+    async () => ({
+      dryRun: false,
+      actions: [{ id: "a", pid: 2, result: "stopped" }],
+      resources: { dryRun: false, actions: [{ id: "b", pid: 3, result: "removed" }] },
+    }),
+  );
+  const report = await janitor.run();
+  expect(janitorSummary(report)).toEqual({
+    dryRun: false,
+    completedAt: report.completedAt,
+    totalActions: 1,
+    counts: { stopped: 1 },
+    resources: { removed: 1 },
+  });
+  const { resources, ...processes } = report;
+  expect(resources?.totalActions).toBe(1);
+  expect(janitorSummary({ ...processes, error: "unreadable" })).toMatchObject({ error: "unreadable", resources: {} });
 });

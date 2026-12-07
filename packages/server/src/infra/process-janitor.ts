@@ -79,6 +79,17 @@ function boundedReport(report: ReconcileReport & { resources?: ResourceReport })
   };
 }
 
+export function janitorSummary(report: JanitorReport): Record<string, unknown> {
+  return {
+    dryRun: report.dryRun,
+    completedAt: report.completedAt,
+    totalActions: report.totalActions,
+    counts: report.counts,
+    resources: report.resources?.counts ?? {},
+    ...(report.error === undefined ? {} : { error: report.error }),
+  };
+}
+
 export class ProcessJanitor {
   private cancel: (() => void) | undefined;
   private pending: Promise<JanitorReport> | undefined;

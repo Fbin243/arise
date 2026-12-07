@@ -39,7 +39,7 @@ import { FileLog } from "../infra/logger.js";
 import { completionNamer } from "../infra/namer.js";
 import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
-import { ProcessJanitor } from "../infra/process-janitor.js";
+import { ProcessJanitor, janitorSummary } from "../infra/process-janitor.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
 import { awaitUpgradeLaunch, createUpgradeRuntime, resolveUpgradeBoot } from "./upgrade.js";
@@ -324,7 +324,13 @@ async function serveOwned(
   const hosts = new HostAllowlist(cfg.allowedHosts);
   const webhookHosts = new HostAllowlist(cfg.allowedHosts);
   const tunnels = tunnelState(cfg, log, { hosts: webhookHosts, url });
-  const janitor = new ProcessJanitor(join(cfg.home, "state", "ownership"), (report) => log.info({ report }, "ownership reconciliation"));
+  const janitor = new ProcessJanitor(join(cfg.home, "state", "ownership"), (report) => {
+    log.info({ report }, "ownership reconciliation");
+    service.bus.emit("arise.janitor.completed", janitorSummary(report), {
+      key: `janitor:${String(report.completedAt)}`,
+      source: "janitor",
+    });
+  });
   const activate = async () => {
     await tunnels.start();
     await producers.activate();
