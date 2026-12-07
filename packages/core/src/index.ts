@@ -150,7 +150,7 @@ export {
   isManualPause,
 } from "./recovery/policy.js";
 export { type ContinueOpts, type ContinuePlan, resumePrompt, planContinue } from "./recovery/continue.js";
-export { type ControlDeps, QuestControls } from "./recovery/controls.js";
+export { type ControlDeps, QuestControls, StepOpenError } from "./recovery/controls.js";
 export { GuardSet, type GuardArgs, guardedRun } from "./recovery/guard.js";
 export { agentConversation, continuationProblem, ContinuationBusy } from "./exec/agent-continuation.js";
 export { type DispatcherLimits, Dispatcher } from "./dispatcher.js";

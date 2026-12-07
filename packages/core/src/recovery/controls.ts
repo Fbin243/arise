@@ -16,17 +16,29 @@ export interface ControlDeps {
   resume: (questId: string, opts: ContinueOpts) => void;
 }
 
+export class StepOpenError extends Error {
+  constructor(
+    readonly kind: "unknown_step" | "state_conflict",
+    message: string,
+  ) {
+    super(message);
+    this.name = "StepOpenError";
+  }
+}
+
 export class QuestControls {
   constructor(private readonly d: ControlDeps) {}
 
   private open(questId: string, stepId?: string, preempt = false): Step | undefined {
-    if (pendingConversations(this.d.store, questId)) throw new Error("agent conversation is pending; wait before reopening steps");
+    if (pendingConversations(this.d.store, questId)) {
+      throw new StepOpenError("state_conflict", "agent conversation is pending; wait before reopening steps");
+    }
     const q = this.d.store.quests.must(questId);
-    if (q.terminated || q.completed) throw new Error("quest is already finished");
-    if (!preempt && this.d.busy(questId)) throw new Error("quest is running a step; interrupt it first");
+    if (q.terminated || q.completed) throw new StepOpenError("state_conflict", "quest is already finished");
+    if (!preempt && this.d.busy(questId)) throw new StepOpenError("state_conflict", "quest is running a step; interrupt it first");
     if (stepId === undefined) return undefined;
     const step = this.d.pipeline.definition(questId).steps.find((s) => s.id === stepId);
-    if (step === undefined) throw new Error(`unknown step ${stepId}`);
+    if (step === undefined) throw new StepOpenError("unknown_step", `unknown step ${stepId}`);
     return step;
   }
 
