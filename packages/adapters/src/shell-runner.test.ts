@@ -9,12 +9,18 @@ test("managed shell commands preserve environment, failures and bounded diagnost
   try {
     const runner = createShellRunner({ env: { PATH: "/usr/bin:/bin", ARISE_HOME: home, VALUE: "expected" } });
     const success = await runner.run(home, [{ name: "success", run: 'test "$VALUE" = expected', serial: false }]);
-    expect(success).toEqual({ ok: true, summary: "all 1 checks passed", results: [{ name: "success", ok: true }] });
+    expect(success).toMatchObject({ ok: true, summary: "all 1 checks passed", results: [{ name: "success", ok: true, output: "" }] });
+    expect(success.results?.[0]?.durationMs).toBeGreaterThanOrEqual(0);
     const failure = await runner.run(home, [
       { name: "failure", run: "printf bad >&2; exit 7", serial: true },
       { name: "not-run", run: "exit 0", serial: false },
     ]);
-    expect(failure).toEqual({ ok: false, summary: "## failure (exit 7)\nbad", results: [{ name: "failure", ok: false }] });
+    expect(failure).toMatchObject({
+      ok: false,
+      summary: "## failure (exit 7)\nbad",
+      results: [{ name: "failure", ok: false, output: "bad" }],
+    });
+    expect(failure.results).toHaveLength(1);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
