@@ -19,6 +19,7 @@
     "./resource-ledger": "./src/resource-ledger.ts",
     "./process-supervisor": "./src/process-supervisor.ts",
     "./process": "./src/process-identity.ts",
+    "./process-query": "./src/process-query.ts",
     "./protocol": "./src/protocol.ts"
   }
 }

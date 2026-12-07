@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ManagedCommandError, runManagedCommand } from "./index.js";
+import { ManagedCommandError, ManagedOutputLimitError, runManagedCommand, runManagedCommandBytes } from "./index.js";
 import { probeProcess } from "./process-identity.js";
 import { openProcessLedger } from "./process-ledger.js";
 
@@ -117,4 +117,41 @@ test("execution failures remain errors even when nonzero exits are accepted", as
   const { root, env } = environment();
   await expect(runManagedCommand([join(root, "missing")], { env, reject: false })).rejects.toThrow();
   expect(openProcessLedger(join(root, "state", "ownership")).read()).toEqual([]);
+});
+
+test("input reaches stdin while output drains, and final newlines can be preserved", async () => {
+  const { root, env } = environment();
+  const input = "x".repeat(300_000);
+  const result = await runManagedCommand(["/bin/sh", "-c", "cat; printf '\\n'"], { env, input, stripFinalNewline: false });
+  expect(result.stdout.length).toBe(input.length + 1);
+  expect(result.stdout.endsWith("x\n")).toBe(true);
+  expect(openProcessLedger(join(root, "state", "ownership")).read()).toEqual([]);
+});
+
+test("extended environments add variables to the inherited environment", async () => {
+  const { root, env } = environment();
+  Bun.env["ARISE_HOME"] = root;
+  Bun.env["ARISE_MANAGED_INHERITED"] = "inherited";
+  try {
+    const result = await runManagedCommand(["/bin/sh", "-c", 'printf "%s|%s" "$ARISE_MANAGED_INHERITED" "$EXTRA"'], {
+      env: { EXTRA: env.ARISE_HOME },
+      extendEnv: true,
+    });
+    expect(result.stdout).toBe(`inherited|${root}`);
+  } finally {
+    delete Bun.env["ARISE_MANAGED_INHERITED"];
+  }
+});
+
+test("byte output is returned unmodified and limit errors are typed", async () => {
+  const { env } = environment();
+  const bytes = await runManagedCommandBytes(["/bin/sh", "-c", "printf 'a\\000b\\n'"], { env });
+  expect([...bytes.stdout]).toEqual([97, 0, 98, 10]);
+  await expect(runManagedCommandBytes(["/bin/sh", "-c", "printf data; exit 3"], { env })).rejects.toMatchObject({
+    exitCode: 3,
+    stdout: "data",
+  });
+  await expect(runManagedCommand(["/bin/sh", "-c", "printf overflow"], { env, maxOutputBytes: 2 })).rejects.toBeInstanceOf(
+    ManagedOutputLimitError,
+  );
 });

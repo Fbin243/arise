@@ -386,7 +386,7 @@ export declare function fallbackValue<T>(task: Promise<T>, value: T, report: (me
 export * from "./plugin.js";
 export * from "./ports.js";
 export * from "./protocol.js";
-export { runManagedCommand, ManagedCommandError, type ManagedCommandOptions, type ManagedCommandResult } from "./managed-command.js";
+export { runManagedCommand, runManagedCommandBytes, ManagedCommandError, ManagedOutputLimitError, type ManagedCommandBytes, type ManagedCommandOptions, type ManagedCommandResult, } from "./managed-command.js";
 export { registerResource, releaseResource, resourceLedgerRoot } from "./resource-ledger.js";
 // ---- integration.d.ts ----
 import { z } from "zod";
@@ -463,7 +463,10 @@ export interface Module {
 export interface ManagedCommandOptions {
     cwd?: string | undefined;
     env?: Record<string, string | undefined> | undefined;
+    extendEnv?: boolean;
+    input?: string | Uint8Array;
     reject?: boolean;
+    stripFinalNewline?: boolean;
     maxOutputBytes?: number;
     timeoutMs?: number;
 }
@@ -472,13 +475,22 @@ export interface ManagedCommandResult {
     stdout: string;
     stderr: string;
 }
+export interface ManagedCommandBytes {
+    exitCode: number;
+    stdout: Uint8Array;
+    stderr: string;
+}
 export declare class ManagedCommandError extends Error {
     readonly exitCode: number;
     readonly stdout: string;
     readonly stderr: string;
     constructor(result: ManagedCommandResult);
 }
+export declare class ManagedOutputLimitError extends Error {
+    constructor();
+}
 export declare function runManagedCommand(command: string[], options?: ManagedCommandOptions): Promise<ManagedCommandResult>;
+export declare function runManagedCommandBytes(command: string[], options?: ManagedCommandOptions): Promise<ManagedCommandBytes>;
 // ---- managed-process.d.ts ----
 import { type ProcessIdentity } from "./process-identity.js";
 export interface ManagedProcessOptions {
@@ -773,6 +785,16 @@ interface QueryOptions {
 }
 type Execute = (command: string[], options: QueryOptions) => QueryResult;
 export declare function queryProcess(pid: number, execute?: Execute): string;
+type Probe = (command: string[], options: {
+    stdin: "ignore";
+    stdout: "ignore";
+    stderr: "ignore";
+    timeout: number;
+    killSignal: "SIGKILL";
+}) => {
+    exitCode: number | null;
+};
+export declare function probeCommand(command: string[], timeoutMs: number, execute?: Probe): boolean;
 export {};
 // ---- process-reconcile.d.ts ----
 import { type ProcessObservation } from "./process-identity.js";

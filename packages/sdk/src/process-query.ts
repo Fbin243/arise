@@ -30,3 +30,21 @@ export function queryProcess(pid: number, execute: Execute = (command, options) 
   if (result.exitCode !== 0) throw new Error("process identity query failed");
   return new TextDecoder().decode(result.stdout);
 }
+
+type Probe = (
+  command: string[],
+  options: { stdin: "ignore"; stdout: "ignore"; stderr: "ignore"; timeout: number; killSignal: "SIGKILL" },
+) => {
+  exitCode: number | null;
+};
+
+export function probeCommand(
+  command: string[],
+  timeoutMs: number,
+  execute: Probe = (argv, options) => Bun.spawnSync(argv, options),
+): boolean {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) throw new Error("invalid probe timeout");
+  return (
+    execute(command, { stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: timeoutMs, killSignal: "SIGKILL" }).exitCode === 0
+  );
+}
