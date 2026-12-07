@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { TranscriptEntry, TranscriptSession } from "./api";
-import { activeTranscriptTurns, isTruncated, sessionLabel, statusMark, transcriptTurns } from "./transcript";
+import { activeTranscriptTurns, isTruncated, sessionLabel, statusMark, transcriptTurns, turnTrigger } from "./transcript";
 
 const session: TranscriptSession = {
   sessionId: "s1",
@@ -100,4 +100,20 @@ describe("transcript helpers", () => {
     expect(turns.map((turn) => turn.id)).toEqual(["s1:0", "s1:1"]);
     expect([...activeTranscriptTurns(turns, [{ agent: "reviewer", startedAt: 2900 }], "s1")]).toEqual(["s1:1"]);
   });
+});
+
+it("each turn names what started it: the step prompt, a later prompt, a background job, or nothing", () => {
+  const job = "<background-result kind=\"shell\" id=\"sh_9\" state=\"completed\" command=\"go test\">\nok\nExit code: 0\n</background-result>";
+  const turns = transcriptTurns([{
+    sessionId: "s", agent: "tester", title: "Run", created: 0, cost: 0, entries: [
+      { kind: "text", ts: 1, text: "Resumed", truncated: false },
+      { kind: "prompt", ts: 2, text: "Run tests", truncated: false },
+      { kind: "prompt", ts: 3, text: job, truncated: false },
+      { kind: "prompt", ts: 4, text: "Fix it", truncated: false },
+    ],
+  }]);
+  expect(turns.map((turn) => turn.trigger.kind)).toEqual(["start", "prompt", "background", "prompt"]);
+  expect(turnTrigger([{ kind: "prompt", ts: 1, text: "Go", truncated: false }], 1)).toEqual({ kind: "step" });
+  const background = turns[2]?.trigger;
+  expect(background?.kind === "background" ? [background.result.id, background.result.exitCode] : []).toEqual(["sh_9", 0]);
 });

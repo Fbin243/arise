@@ -68,7 +68,7 @@ test("a prompt alone suppresses its marker and toggles its deferred, distinctly 
   const container = document.createElement("div");
   const root = createRoot(container);
   const session: TranscriptSession = { sessionId: "s", agent: "worker", title: "Work", created: 1, cost: 0, entries: [
-    { kind: "prompt", ts: 1, text: "Prompt body", truncated: false },
+    { kind: "prompt", ts: 1, text: "Prompt body\nPrompt detail", truncated: false },
     { kind: "reasoning", ts: 2, text: "Reasoning", truncated: false },
     { kind: "tool", ts: 3, name: "shell", summary: "Run tests", input: "", output: "", status: "completed", truncated: false },
   ] };
@@ -77,14 +77,16 @@ test("a prompt alone suppresses its marker and toggles its deferred, distinctly 
     const details = container.querySelector<HTMLDetailsElement>("[data-transcript-entry='0'] details");
     const summary = details?.querySelector("summary");
     expect(details?.open).toBe(false);
-    expect(container.textContent).not.toContain("Prompt body");
+    expect(summary?.textContent).toBe("promptPrompt body");
+    expect(container.textContent).not.toContain("Prompt detail");
     expect(summary?.classList.contains("list-none")).toBe(true);
     expect(summary?.classList.contains("[&::-webkit-details-marker]:hidden")).toBe(true);
-    expect(container.querySelector("[data-transcript-entry='2'] summary")?.classList.contains("list-none")).toBe(false);
-    expect(summary?.querySelector(".text-prompt.border-prompt")?.textContent).toBe("prompt");
+    const badge = summary?.querySelector("span");
+    expect(badge?.textContent).toBe("prompt");
+    expect(badge?.classList.contains("text-prompt") && badge.classList.contains("border-prompt/60")).toBe(true);
     await act(async () => summary?.click());
     expect(details?.open).toBe(true);
-    expect(details?.querySelector("pre.text-prompt")?.textContent).toBe("Prompt body");
+    expect(details?.querySelector("pre.text-prompt")?.textContent).toBe("Prompt body\nPrompt detail");
     expect(container.querySelectorAll("[data-transcript-entry]:not([data-transcript-entry='0']) .text-prompt")).toHaveLength(0);
     await act(async () => summary?.click());
     expect(details?.open).toBe(false);
@@ -192,29 +194,25 @@ test("unified logs keep tool input and output collapsed until explicitly expande
     expect(container.querySelectorAll("time")).toHaveLength(0);
     await act(async () => container.querySelector("summary")?.click());
     expect(container.textContent).toContain("first\nsecond");
-    expect(container.querySelectorAll("time")).toHaveLength(3);
-    expect(container.querySelector("time")?.getAttribute("dateTime")).toBe(new Date(3).toISOString());
-    expect(container.querySelector("time")?.textContent?.trim().length).toBeGreaterThan(0);
-    const name = container.querySelector("summary[title]");
-    expect(name?.className).toContain("truncate");
-    expect(name?.className).toContain("whitespace-nowrap");
-    const older = [...container.querySelectorAll("details")].find((element) => element.querySelector("summary")?.textContent === "Earlier logs (2)");
-    if (!older) throw new Error("Missing older logs toggle");
-    expect(older.open).toBe(false);
-    expect(older.querySelector("[data-transcript-anchor='2:reasoning:0']")).toBeNull();
-    await act(async () => older.querySelector("summary")?.click());
-    expect(older.open).toBe(true);
     expect(container.textContent).toContain("Older message");
-    const reasoning = older.querySelector("[data-transcript-anchor='2:reasoning:0']");
-    expect(reasoning?.querySelector("span")?.textContent).toBe("reasoning");
-    expect(reasoning?.querySelector("pre")?.textContent).toBe("Considered alternatives");
     expect(container.querySelectorAll("time")).toHaveLength(5);
+    expect(container.querySelector("time")?.getAttribute("dateTime")).toBe(new Date(1).toISOString());
+    expect(container.querySelector("time")?.getAttribute("title")?.trim().length).toBeGreaterThan(0);
+    const name = container.querySelector("summary[title]");
+    expect(name?.className).toContain("whitespace-nowrap");
+    expect([...container.querySelectorAll("summary")].some((element) => element.textContent?.startsWith("Earlier logs"))).toBe(false);
+    const reasoning = container.querySelector<HTMLDetailsElement>("[data-transcript-anchor='2:reasoning:0'] details");
+    expect(reasoning?.querySelector("span")?.textContent).toBe("reasoning");
+    expect(reasoning?.open).toBe(false);
+    expect(reasoning?.querySelector("pre")).toBeNull();
+    await act(async () => reasoning?.querySelector("summary")?.click());
+    expect(reasoning?.querySelector("pre")?.textContent).toBe("Considered alternatives");
     const tool = container.querySelector<HTMLDetailsElement>("[data-transcript-entry='4'] details");
     if (!tool) throw new Error("Missing tool details");
     expect(tool.open).toBe(false);
     const toolSummary = tool.querySelector("[data-find-document='4:summary']");
-    expect(toolSummary?.textContent).not.toContain("Summary middle");
-    expect(toolSummary?.querySelector("button")?.textContent).toBe("...");
+    expect(toolSummary?.textContent).toBe(summary);
+    expect(toolSummary?.className).toContain("truncate");
     expect(tool.textContent).not.toContain("bun test");
     expect(tool.textContent).not.toContain("Tests passed");
     await act(async () => tool.querySelector("summary")?.click());
@@ -227,8 +225,6 @@ test("unified logs keep tool input and output collapsed until explicitly expande
       await act(async () => body.querySelector("button")?.click());
       expect(body.textContent).toBe(full);
     }
-    await act(async () => toolSummary?.querySelector("button")?.click());
-    expect(toolSummary?.textContent).toBe(summary);
   } finally {
     await act(async () => root.unmount());
     container.remove();

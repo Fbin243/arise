@@ -1,5 +1,5 @@
 import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ghostButton } from "./ui";
+import { primaryButton } from "./ui";
 
 interface Navigation {
   following: boolean;
@@ -178,14 +178,12 @@ export function TranscriptViewport({ open, live, children }: { open: boolean; li
   const navigation = useMemo(() => ({ following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder }), [following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
-      <div className="relative">
-        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
+      <div className="relative border border-line">
+        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(65vh,44rem)] min-h-24 overflow-y-auto overscroll-y-contain [overflow-anchor:none] [scrollbar-gutter:stable]" onScroll={onScroll}>
           <div ref={body}>{children}</div>
         </div>
         {!following && (
-          <div className="absolute right-3 bottom-2 bg-bg-2 shadow-lg">
-            <button type="button" className={ghostButton} onClick={jump}>Jump to latest</button>
-          </div>
+          <button type="button" className={`${primaryButton} absolute right-4 bottom-3 z-20 shadow-lg`} onClick={jump}>Jump to latest</button>
         )}
       </div>
     </TranscriptNavigation.Provider>

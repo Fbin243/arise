@@ -133,6 +133,7 @@ test("transcript follows appends and growing output but preserves the visible en
     view.resize(1200);
     await frame();
     expect(view.viewport.scrollTop).toBe(1000);
+    await act(async () => required(view.container, "[data-transcript-entry='0'] summary").click());
     const grown = [{ ...tool, output: "Long output\n".repeat(50) }, ...entries.slice(1), text(10)];
     await view.update(grown);
     expect(view.container.querySelector("[data-find-document='0:output']")?.textContent).toContain("Long output");
@@ -150,8 +151,7 @@ test("transcript follows appends and growing output but preserves the visible en
     expect(view.viewport.scrollTop).toBe(360);
     expect(anchor.getBoundingClientRect().top).toBe(110);
     expect(view.container.querySelector("[data-transcript-entry='8']")).toBe(anchor);
-    expect(view.jump()).toBeDefined();
-    expect(view.viewport.contains(view.jump() ?? null)).toBe(false);
+    expect(view.viewport.contains(view.jump() ?? view.viewport)).toBe(false);
     await act(async () => view.jump()?.click());
     await frame();
     expect(view.viewport.scrollTop).toBe(1400);
@@ -170,13 +170,13 @@ test("5,000 appended lines keep a bounded DOM and follow again after manual and 
     await view.update(entries.slice(0, count));
     view.resize(1000 + count);
     await frame();
-    expect(rows().length).toBeLessThanOrEqual(29);
+    expect(rows().length).toBeLessThanOrEqual(50);
   };
   try {
     for (let count = 250; count <= 1000; count += 250) {
       await append(count);
       expect(view.viewport.scrollTop).toBe(800 + count);
-      expect(rows()).toHaveLength(3);
+      expect(rows()).toHaveLength(25);
     }
     await view.scroll(600);
     const anchor = required(view.container, "[data-transcript-entry='997']");
@@ -206,7 +206,7 @@ test("5,000 appended lines keep a bounded DOM and follow again after manual and 
     expect(view.viewport.scrollTop).toBe(5650);
     await append(5000);
     expect(view.viewport.scrollTop).toBe(5800);
-    expect(rows()).toHaveLength(3);
+    expect(rows()).toHaveLength(25);
     expect(rows().item(rows().length - 1).dataset["transcriptEntry"]).toBe("4999");
     expect(rows().item(rows().length - 1).textContent).toContain("Line 4999 reasoned");
   } finally {
@@ -263,12 +263,12 @@ test("older logs prepend in batches and preserve the same row's offset, even whe
     const rows = () => [...group.querySelectorAll("[data-transcript-entry]")];
     const button = () => showMore(group);
     const offset = () => anchor.getBoundingClientRect().top - view.viewport.getBoundingClientRect().top;
-    anchor.getBoundingClientRect = () => new window.DOMRect(0, 910 + rows().indexOf(anchor) * 20 + (button() ? 24 : 0) - view.viewport.scrollTop, 500, 20);
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 470 + rows().indexOf(anchor) * 20 + (button() ? 24 : 0) - view.viewport.scrollTop, 500, 20);
     required(group, "summary").getBoundingClientRect = () => new window.DOMRect(0, 105, 500, 20);
     const initial = offset();
     expect(group.textContent).not.toContain("Earlier logs");
-    expect(rows()).toHaveLength(3);
-    for (const [hidden, mounted] of [[52, 28], [27, 53], [2, 55]]) {
+    expect(rows()).toHaveLength(25);
+    for (const [hidden, mounted] of [[30, 50], [5, 55]]) {
       const more = button();
       expect(more?.textContent).toBe(`Show more logs (${hidden})`);
       expect(rows()[0]?.previousElementSibling === more).toBe(true);
@@ -297,16 +297,16 @@ test("10,000 mixed grouped rows stay searchable without mounting hidden history"
   try {
     view.resize(1000);
     await frame();
-    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(3);
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(25);
     const more = showMore(view.container);
-    expect(more?.textContent).toBe("Show more logs (9997)");
+    expect(more?.textContent).toBe("Show more logs (9975)");
     await act(async () => more?.click());
-    const first = required(view.container, "[data-transcript-entry='9972']");
+    const first = required(view.container, "[data-transcript-entry='9950']");
     first.getBoundingClientRect = () => new window.DOMRect(0, 970 - view.viewport.scrollTop, 500, 20);
     await frame();
     expect(first.getBoundingClientRect().top).toBe(100);
     expect(view.jump()).toBeDefined();
-    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(28);
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(50);
     expect(await search("Line")).toHaveLength(10_000);
     expect(await search("reasoned")).toHaveLength(5000);
     const query = "35 reasoned";
@@ -317,8 +317,8 @@ test("10,000 mixed grouped rows stay searchable without mounting hidden history"
     expect(match?.target).toBeUndefined();
     expect(match?.range).toBeNull();
     await act(async () => match?.reveal?.());
-    expect(showMore(view.container)?.textContent).toBe("Show more logs (9947)");
-    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(53);
+    expect(showMore(view.container)?.textContent).toBe("Show more logs (9925)");
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(75);
     const anchor = required(view.container, "[data-transcript-entry='35']");
     const revealed = (await search(query)).find((hit) => hit.identity === match?.identity);
     expect(revealed?.target).toBe(required(anchor, "[data-find-document='35:text']"));
@@ -391,6 +391,7 @@ test("a completing tool keeps its open output and reader position while paused",
     view.resize(1000);
     await frame();
     const anchor = required(view.container, "[data-transcript-entry='0']");
+    await act(async () => required(anchor, "summary").click());
     anchor.getBoundingClientRect = () => new window.DOMRect(0, 350 - view.viewport.scrollTop, 500, 250);
     await view.scroll(300);
     await view.update([{ ...tool, status: "completed", output: "Final output" }, ...entries.slice(1)]);
@@ -400,7 +401,7 @@ test("a completing tool keeps its open output and reader position while paused",
     expect(view.container.querySelector("[data-transcript-entry='0']")).toBe(anchor);
     expect(anchor.querySelector("details")?.hasAttribute("aria-busy")).toBe(false);
     expect(anchor.querySelector("[data-find-document='0:output']")?.textContent).toBe("Final output");
-    expect(showMore(view.container)?.textContent).toBe("Show more logs (97)");
+    expect(showMore(view.container)?.textContent).toBe("Show more logs (75)");
   } finally {
     await view.close();
   }
@@ -425,12 +426,12 @@ test("paused recent rows keep their identity and offset across out-of-order inse
     expect(anchor.textContent).toContain("Line 97");
     expect(anchor.getBoundingClientRect().top).toBe(120);
     expect(view.viewport.scrollTop).toBe(340);
-    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(3);
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(25);
     const match = [...view.sources].flatMap((source) => [...source.matches("Line 150")].flat())[0];
     expect(match?.target).toBeUndefined();
     await act(async () => match?.reveal?.());
     expect(view.container.querySelector("[data-find-document='148:text']")?.textContent).toBe("Line 150");
-    expect(view.container.querySelectorAll("[data-transcript-entry]").length).toBeLessThanOrEqual(28);
+    expect(view.container.querySelectorAll("[data-transcript-entry]").length).toBeLessThanOrEqual(50);
   } finally {
     await view.close();
   }

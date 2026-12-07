@@ -1,4 +1,5 @@
 import type { TranscriptEntry, TranscriptSession } from "./api";
+import { backgroundResult, type BackgroundResult } from "./transcript-background";
 
 type ToolStatus = Extract<TranscriptEntry, { kind: "tool" }>["status"];
 
@@ -27,8 +28,23 @@ export function sessionLabel(s: TranscriptSession, formatTime: (ms: number) => s
   return parts.filter((p) => p.length > 0).join(" · ");
 }
 
+export type TurnTrigger =
+  | { kind: "start" }
+  | { kind: "step" }
+  | { kind: "prompt" }
+  | { kind: "background"; result: BackgroundResult };
+
+export function turnTrigger(entries: readonly TranscriptEntry[], turnNumber: number): TurnTrigger {
+  const first = entries[0];
+  if (first?.kind !== "prompt") return { kind: "start" };
+  const result = backgroundResult(first);
+  if (result) return { kind: "background", result };
+  return turnNumber === 1 ? { kind: "step" } : { kind: "prompt" };
+}
+
 export interface TranscriptTurn {
   id: string;
+  trigger: TurnTrigger;
   session: TranscriptSession;
   sessionNumber: number;
   turnNumber: number;
@@ -66,6 +82,7 @@ function sessionTurns(session: TranscriptSession, sessionNumber: number): Transc
     session,
     sessionNumber,
     turnNumber: index + 1,
+    trigger: turnTrigger(group, index + 1),
     started: group[0]?.ts ?? session.created,
     entries: group,
   }));

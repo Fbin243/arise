@@ -363,6 +363,7 @@ The dashboard can open quests directly from Cron watch instances, and pack tests
 
 ### Changed
 
+- Quest logs are reorganized: each turn has a sticky header showing what started it (step, prompt, resume or a finished background job), background shell results show as job rows with their exit code instead of prompts, commands sent to the background get a live job chip, prompts and reasoning collapse to a one-line preview, running tools no longer open and close by themselves, new entries append without shifting the view, and the prompt label is violet.
 - Dashboard code blocks and workdir diffs use lazy Shiki highlighting with light and dark themes, bounded tokenization and searchable plain-text fallbacks.
 
 - The quest board has no pagination: each column shows its 10 newest quests and a Show more button under the column adds 10 at a time. Page find still reveals a hidden quest.
