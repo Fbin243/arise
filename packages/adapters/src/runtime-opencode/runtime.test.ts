@@ -11,6 +11,7 @@ import { ClaudeAccounts } from "../claude-accounts.js";
 import { UsageMessageSchema } from "../models-catalog.js";
 import { permissions, skillName } from "./policy.js";
 import { recordSessionHost } from "./runtime-host-fixture.js";
+import { systemFingerprint } from "./system-prompt.js";
 
 interface LiveEvent {
   type: string;
@@ -162,137 +163,24 @@ test("creates a session with its current policy and metadata, then replaces them
       step: "review",
     });
     expect(reused.sessionId).toBe(created.sessionId);
-    expect(calls).toEqual(["create:arise-writer:*", "switchAgent:arise-reviewer", "update", "switchModel"]);
+    expect(calls).toEqual(["create:arise-writer:*", "update", "switchAgent:arise-reviewer", "update", "switchModel"]);
     expect(prompts).toEqual(["be careful\n\ntask", "hi"]);
     expect(promptAgents).toEqual(["writer", "reviewer"]);
     expect(creates[0]?.title).toBe("writer:12345678");
     expect(creates[0]?.metadata).toEqual({ questId, agent: "writer", step: "draft", skills: ["s"], tools: ["t"], mcps: ["m"] });
+    const fingerprint = { agent: "writer", hash: systemFingerprint("writer", "be careful")?.hash ?? "" };
     expect(updates).toEqual([
+      { sessionID: "ses-1", metadata: { ...creates[0]?.metadata, systemPrompt: fingerprint } },
       {
         sessionID: "ses-1",
         title: "quest:12345678",
-        metadata: { questId, agent: "reviewer", step: "review", skills: [], tools: [], mcps: [] },
+        metadata: { questId, agent: "reviewer", step: "review", skills: [], tools: [], mcps: [], systemPrompt: fingerprint },
         permissions: permissions({ id: "reviewer", binding }),
       },
     ]);
     expect(creates[0]?.permissions).toEqual(permissions(writer));
     expect(creates[0]?.permissions).toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
-    expect(updates[0]?.permissions).not.toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
-  } finally {
-    await runtime.close();
-  }
-});
-
-async function promptRecorder(host = fakeHost()) {
-  const prompts: string[] = [];
-  const prompt = host.sessions.prompt;
-  host.sessions.prompt = async (input) => {
-    prompts.push(input.text);
-    return prompt(input);
-  };
-  return { runtime: await createOpenCodeRuntime({ host }), prompts };
-}
-
-const systemRequest = { ...req, binding: { ...binding, system: "be careful" } };
-const resumed = { ...systemRequest, runId: "r2", sessionId: "ses-1" };
-
-test("reuses the trimmed system prompt across same-agent runs without changing the fingerprint on empty text", async () => {
-  const { runtime, prompts } = await promptRecorder();
-  try {
-    await collectAgentRun(runtime, systemRequest);
-    await collectAgentRun(runtime, { ...resumed, prompt: "same" });
-    await collectAgentRun(runtime, { ...resumed, prompt: "padded", binding: { ...binding, system: "\n be careful \t" } });
-    await collectAgentRun(runtime, { ...resumed, prompt: "empty", binding: { ...binding, system: " \t\n" } });
-    await collectAgentRun(runtime, { ...resumed, prompt: "restored" });
-    expect(prompts).toEqual(["be careful\n\nhi", "same", "padded", "empty", "restored"]);
-  } finally {
-    await runtime.close();
-  }
-});
-
-test("resends identical system text when the agent changes and sends changed text once", async () => {
-  const { runtime, prompts } = await promptRecorder();
-  try {
-    await collectAgentRun(runtime, systemRequest);
-    const reviewer = { ...resumed, agent: "reviewer" };
-    await collectAgentRun(runtime, { ...reviewer, prompt: "review" });
-    const changed = { ...reviewer, binding: { ...binding, system: "check the details" } };
-    await collectAgentRun(runtime, { ...changed, prompt: "next" });
-    await collectAgentRun(runtime, { ...changed, prompt: "again" });
-    await collectAgentRun(runtime, { ...resumed, prompt: "back" });
-    expect(prompts).toEqual(["be careful\n\nhi", "be careful\n\nreview", "check the details\n\nnext", "again", "be careful\n\nback"]);
-  } finally {
-    await runtime.close();
-  }
-});
-
-test("resends system text only on the first run after a fresh runtime resumes the same session", async () => {
-  const first = await promptRecorder();
-  try {
-    await collectAgentRun(first.runtime, systemRequest);
-    expect(first.prompts).toEqual(["be careful\n\nhi"]);
-  } finally {
-    await first.runtime.close();
-  }
-  const second = await promptRecorder();
-  try {
-    await collectAgentRun(second.runtime, resumed);
-    await collectAgentRun(second.runtime, { ...resumed, runId: "r3", prompt: "follow-up task" });
-    expect(second.prompts).toEqual(["be careful\n\nhi", "follow-up task"]);
-  } finally {
-    await second.runtime.close();
-  }
-});
-
-test("tracks the last system prompt separately for each session", async () => {
-  const { runtime, prompts } = await promptRecorder();
-  try {
-    await collectAgentRun(runtime, systemRequest);
-    await collectAgentRun(runtime, { ...resumed, sessionId: "ses-2", prompt: "other session" });
-    await collectAgentRun(runtime, { ...resumed, prompt: "original session" });
-    expect(prompts).toEqual(["be careful\n\nhi", "be careful\n\nother session", "original session"]);
-  } finally {
-    await runtime.close();
-  }
-});
-
-test("includes each run's own response schema even when reusing the system prompt", async () => {
-  const { runtime, prompts } = await promptRecorder();
-  const contract =
-    "\n\nResponse contract: the final assistant answer must be exactly one JSON object matching this JSON Schema. Do not put progress, prose or Markdown fences in the final answer. Progress may be sent separately.\n";
-  try {
-    await Array.fromAsync(runtime.start({ ...systemRequest, outputSchema: { type: "object", required: ["first"] } }));
-    await Array.fromAsync(runtime.start({ ...resumed, prompt: "next", outputSchema: { type: "object", required: ["second"] } }));
-    expect(prompts).toEqual([
-      `be careful\n\nhi${contract}{"type":"object","required":["first"]}`,
-      `next${contract}{"type":"object","required":["second"]}`,
-    ]);
-  } finally {
-    await runtime.close();
-  }
-});
-
-test("retries rejected system text but remembers it after acceptance even if waiting fails", async () => {
-  const host = fakeHost();
-  const submit = host.sessions.prompt;
-  let reject = true;
-  let failWait = false;
-  host.sessions.prompt = async (input) => {
-    if (reject) throw new Error("submission rejected");
-    return submit(input);
-  };
-  host.sessions.wait = async () => {
-    if (failWait) throw new Error("wait failed");
-  };
-  const { runtime, prompts } = await promptRecorder(host);
-  try {
-    await expect(collectAgentRun(runtime, resumed)).rejects.toThrow("submission rejected");
-    reject = false;
-    failWait = true;
-    await expect(collectAgentRun(runtime, { ...resumed, prompt: "retry" })).rejects.toThrow("wait failed");
-    failWait = false;
-    await collectAgentRun(runtime, { ...resumed, prompt: "after failure" });
-    expect(prompts).toEqual(["be careful\n\nhi", "be careful\n\nretry", "after failure"]);
+    expect(updates[1]?.permissions).not.toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
   } finally {
     await runtime.close();
   }

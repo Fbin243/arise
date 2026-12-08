@@ -10,8 +10,9 @@ import type {
   TranscriptPagesPort,
 } from "@arise/sdk/ports";
 import { FULL_RUNTIME_CAPS, createEventStream } from "@arise/sdk/ports";
-import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity, toAgentEvent, type ActivityEvent } from "./activity.js";
+import { createActivityState } from "./activity.js";
 import { connectService, type Host } from "../opencode-client.js";
+import { errorText, watchActivity, type Owner } from "./watch.js";
 import { OpenCodeMissingError } from "./server.js";
 import { OPENCODE_UNAVAILABLE, unavailableHost } from "./unavailable.js";
 import { ancestorWarner } from "./ancestors.js";
@@ -22,15 +23,21 @@ import { createOpenCodeTranscript } from "./transcript.js";
 import { createOpenCodeTranscriptPages } from "./transcript-pages.js";
 import { contextMessages } from "../context-messages.js";
 import { sessionCost, type PriceMessage } from "./pricing.js";
-import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { isQuotaError } from "../provider-profiles.js";
-import { claudeQuota } from "../claude-quota.js";
 import { createRuntimeForms } from "./forms.js";
 import { readResult } from "./read-result.js";
 import { responsePrompt } from "./result.js";
+import {
+  clearFingerprint,
+  existingFingerprint,
+  needsSystem,
+  recordFingerprint,
+  systemFingerprint,
+  withFingerprint,
+  type Fingerprint,
+} from "./system-prompt.js";
 import type { AriseConfig } from "@arise/core";
 
 export interface OpenCodeRuntimeOptions {
@@ -70,84 +77,6 @@ function splitModel(model: string): { providerID: string; id: string; variant?: 
   const id = model.slice(i + 1, separator < 0 ? undefined : separator);
   const variant = separator < 0 ? undefined : model.slice(separator + 1);
   return { providerID: model.slice(0, i), id, ...(variant === undefined ? {} : { variant }) };
-}
-
-interface Owner {
-  questId: string;
-  agent: string;
-  provider?: string;
-  credential?: string;
-  rotation?: Promise<string | undefined>;
-  reported?: Map<string, Promise<string | undefined>>;
-}
-
-function sessionOf(event: { data?: unknown }): string | undefined {
-  const data = event.data;
-  if (typeof data !== "object" || data === null) return undefined;
-  const rec = data as Record<string, unknown>;
-  return typeof rec["sessionID"] === "string" ? rec["sessionID"] : undefined;
-}
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-function isActivityEvent(event: { type: string }): event is ActivityEvent {
-  return (ACTIVITY_EVENT_TYPES as readonly string[]).includes(event.type);
-}
-
-interface Watch {
-  owners: Map<string, Owner>;
-  buffers: Map<string, { push(item: AgentEvent): void }>;
-  touched: Map<string, number>;
-  activityState: ReturnType<typeof createActivityState>;
-  agentState: ReturnType<typeof createActivityState>;
-  emit: ((line: ActivityLine) => void) | undefined;
-}
-
-function noteActivity(event: ActivityEvent, id: string | undefined, watch: Watch): void {
-  const mapped = toActivity(event, watch.activityState);
-  if (mapped !== null && watch.emit !== undefined) {
-    const owner = watch.owners.get(mapped.sessionID);
-    if (owner !== undefined && mapped.text.trim() !== "") watch.emit({ ...owner, kind: mapped.kind, text: mapped.text, ts: mapped.ts });
-  }
-  const agentEvent = toAgentEvent(event, watch.agentState);
-  if (agentEvent !== null && id !== undefined && agentEvent.type !== "error") watch.buffers.get(id)?.push(agentEvent);
-}
-
-async function noteQuota(host: Host, event: ActivityEvent, watch: Watch): Promise<boolean> {
-  if (event.type !== "session.retry.scheduled" && event.type !== "session.step.failed") return false;
-  const owner = watch.owners.get(event.data.sessionID);
-  const error = owner?.provider === "claude-agent" ? claudeQuota(event.data.error) : event.data.error;
-  if (!isQuotaError(error)) return false;
-  if (!owner?.provider || !owner.credential || host.reportProviderQuota === undefined) return false;
-  const reported = owner.reported ?? new Map<string, Promise<string | undefined>>();
-  owner.reported = reported;
-  const known = reported.get(event.data.assistantMessageID);
-  const rotation = known ?? host.reportProviderQuota(owner.provider, error, owner.credential);
-  if (known === undefined) {
-    reported.set(event.data.assistantMessageID, rotation);
-    owner.rotation = rotation;
-  }
-  const switched = await rotation;
-  return owner.provider !== "claude-agent" && switched !== undefined;
-}
-
-function watchActivity(host: Host, watch: Watch): void {
-  void (async () => {
-    const stream = host.event.subscribe({ types: [...ACTIVITY_EVENT_TYPES] });
-    for await (const event of stream) {
-      if (event.type === "server.connected") continue;
-      const id = sessionOf(event);
-      if (id !== undefined) watch.touched.set(id, Date.now());
-      if (isActivityEvent(event)) {
-        await noteQuota(host, event, watch);
-        noteActivity(event, id, watch);
-      }
-    }
-  })().then(undefined, (err: unknown) => {
-    watch.emit?.({ questId: "", agent: "opencode", kind: "error", text: errorText(err), ts: Date.now() });
-  });
 }
 
 const PING_TIMEOUT_MS = 5000;
@@ -195,7 +124,6 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly owners = new Map<string, Owner>();
   private readonly touched = new Map<string, number>();
   private readonly sessions = new Map<string, string>();
-  private readonly systemPrompts = new Map<string, { agent: string; hash: string }>();
   private readonly activeSessions = new Set<string>();
   private readonly buffers = new Map<string, { push(item: AgentEvent): void }>();
   private readonly transcripts: ReturnType<typeof createOpenCodeTranscript>;
@@ -228,10 +156,11 @@ class OpenCodeSessions implements OpenCodeRuntime {
       activityState: createActivityState(),
       agentState: createActivityState(),
       emit: opts.onActivity,
+      compacted: (sessionID) => clearFingerprint(host, this.warn, sessionID),
     });
   }
 
-  private async sessionFor(a: AgentRunArgs, profile: Profile): Promise<string> {
+  private async sessionFor(a: AgentRunArgs, profile: Profile): Promise<{ sessionID: string; fingerprint?: Fingerprint }> {
     const model = splitModel(a.model);
     const rules = permissions(profile);
     const prefix = a.questId.slice(0, 8);
@@ -245,9 +174,19 @@ class OpenCodeSessions implements OpenCodeRuntime {
     };
     if (a.sessionId !== undefined) {
       await this.host.sessions.switchAgent({ sessionID: a.sessionId, agent: agentName(a.agent) });
-      await this.host.sessions.update({ sessionID: a.sessionId, title: `quest:${prefix}`, metadata, permissions: rules });
+      const fingerprint = await existingFingerprint(this.host, this.warn, {
+        sessionID: a.sessionId,
+        agent: a.agent,
+        system: a.binding.system,
+      });
+      await this.host.sessions.update({
+        sessionID: a.sessionId,
+        title: `quest:${prefix}`,
+        metadata: withFingerprint(metadata, fingerprint),
+        permissions: rules,
+      });
       await this.host.sessions.switchModel({ sessionID: a.sessionId, model });
-      return a.sessionId;
+      return { sessionID: a.sessionId, ...(fingerprint === undefined ? {} : { fingerprint }) };
     }
     const created = await this.host.sessions.create({
       title: `${a.agent}:${prefix}`,
@@ -257,7 +196,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
       location: { directory: a.directory },
       metadata,
     });
-    return created.id;
+    return { sessionID: created.id };
   }
 
   private async resultOf(a: AgentRunArgs, sessionID: string, promptId: string): Promise<AgentRunResult> {
@@ -329,14 +268,14 @@ class OpenCodeSessions implements OpenCodeRuntime {
   ): Promise<void> {
     this.checkAncestors(a.directory);
     if (a.sessionId !== undefined && this.buffers.has(a.sessionId)) throw new Error("OpenCode session already has an active run");
-    const sessionID = await this.sessionFor(a, profile);
+    const { sessionID, fingerprint } = await this.sessionFor(a, profile);
     this.sessions.set(req.runId, sessionID);
     this.owners.set(sessionID, req.owner);
     this.touched.set(sessionID, Date.now());
     this.buffers.set(sessionID, { push: (item) => stream.emit(item) });
     try {
       a.onSession?.(sessionID);
-      const promptId = await this.converse(a, req.owner, sessionID);
+      const promptId = await this.converse(a, req.owner, { sessionID, fingerprint });
       const result = await this.resultOf(a, sessionID, promptId);
       stream.emit({ type: "cost", usd: result.costUsd, tokens: result.tokens });
       stream.emit({
@@ -353,22 +292,27 @@ class OpenCodeSessions implements OpenCodeRuntime {
     }
   }
 
-  private async submitFirst(a: AgentRunArgs, sessionID: string) {
-    const system = a.binding.system.trim();
-    const hash = system === "" ? undefined : createHash("sha256").update(system).digest("hex");
-    const previous = this.systemPrompts.get(sessionID);
-    const prepend = hash !== undefined && (a.sessionId === undefined || previous?.agent !== a.agent || previous.hash !== hash);
-    const text = responsePrompt(prepend ? `${system}\n\n${a.prompt}` : a.prompt, a.outputSchema);
+  private async submitFirst(a: AgentRunArgs, sessionID: string, previous: Fingerprint | undefined) {
+    const next = systemFingerprint(a.agent, a.binding.system);
+    const prepend = needsSystem(previous, next);
+    const text = responsePrompt(prepend ? `${a.binding.system.trim()}\n\n${a.prompt}` : a.prompt, a.outputSchema);
     const prompt = await this.host.sessions.prompt({ sessionID, text });
-    if (prepend) this.systemPrompts.set(sessionID, { agent: a.agent, hash });
+    if (prepend) await recordFingerprint(this.host, this.warn, sessionID, next);
     return prompt;
   }
 
-  private async converse(a: AgentRunArgs, owner: Owner, sessionID: string): Promise<string> {
+  private async converse(
+    a: AgentRunArgs,
+    owner: Owner,
+    session: { sessionID: string; fingerprint?: Fingerprint | undefined },
+  ): Promise<string> {
+    const { sessionID } = session;
     for (let switches = 0; ; switches += 1) {
       delete owner.rotation;
       const prompt =
-        switches === 0 ? await this.submitFirst(a, sessionID) : await this.host.sessions.prompt({ sessionID, text: CONTINUE_TEXT });
+        switches === 0
+          ? await this.submitFirst(a, sessionID, session.fingerprint)
+          : await this.host.sessions.prompt({ sessionID, text: CONTINUE_TEXT });
       await waitPatiently(this.host, sessionID);
       const next = await owner.rotation;
       if (owner.provider === "claude-agent") return prompt.id;
