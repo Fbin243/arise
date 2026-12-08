@@ -1,5 +1,17 @@
 # HTTP API
 
+## Step focus
+
+`GET /api/quests/:id` includes `sessionIds` on each step: deduplicated current
+step-state sessions and historical sessions recorded with step costs. Steps
+without recorded sessions return an empty array.
+
+Selecting a pipeline node scopes dashboard logs to these sessions and filters
+timeline lanes, costs and events. Script output stays in the selected step panel.
+Click the node again or use Show all to restore the quest-wide view.
+Agent events without explicit step IDs are matched by agent and execution time;
+parallel steps sharing an agent can therefore show overlapping events.
+
 ## Step agent chat
 
 - `GET /api/quests/:id/chat?step=<step>&before=<cursor>` returns `step`, available

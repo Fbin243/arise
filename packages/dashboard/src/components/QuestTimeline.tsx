@@ -17,14 +17,14 @@ const FILL: Record<Tone, string> = {
 
 const LIVE_REFRESH_MS = 3000;
 
-export function QuestTimeline({ questId, live, now }: { questId: string; live: boolean; now: number }) {
+export function QuestTimeline({ questId, live, now, stepId = null }: { questId: string; live: boolean; now: number; stepId?: string | null }) {
   const { data } = useQuery({
     queryKey: ["timeline", questId],
     queryFn: () => api.timeline(questId),
     refetchInterval: live ? LIVE_REFRESH_MS : false,
   });
   const view = useMemo(() => timelineView(data?.transitions ?? [], live, now), [data?.transitions, live, now]);
-  const costs = data?.costs ?? [];
+  const costs = useMemo(() => (data?.costs ?? []).filter((cost) => stepId === null || cost.step === stepId), [data?.costs, stepId]);
   const byStep = useMemo(() => {
     const totals = new Map<string | null, number>();
     for (const cost of data?.costs ?? []) totals.set(cost.step, (totals.get(cost.step) ?? 0) + cost.usd);
@@ -38,13 +38,13 @@ export function QuestTimeline({ questId, live, now }: { questId: string; live: b
           const elapsed = segments.reduce((total, segment) => total + segment.end - segment.start, 0);
           return { lane, segments, elapsed };
         })
-        .filter(({ segments }) => segments.length > 0),
-    [view.lanes],
+        .filter(({ lane, segments }) => segments.length > 0 && (stepId === null || lane.stepId === stepId)),
+    [view.lanes, stepId],
   );
   return (
     <Collapsible title="Timeline">
       {lanes.length === 0 ? (
-        <p className={hint}>No step has started yet.</p>
+        <p className={hint}>{stepId === null ? "No step has started yet." : "This step has not started yet."}</p>
       ) : (
         <div className="border border-line bg-bg px-3 py-2">
           <p className={`${num} mb-2 flex justify-between text-xs text-dim`}>
@@ -82,7 +82,7 @@ export function QuestTimeline({ questId, live, now }: { questId: string; live: b
               );
             })}
           </ul>
-          {costs.some((cost) => cost.step === null) && (
+          {stepId === null && costs.some((cost) => cost.step === null) && (
             <p className={`${hint} mt-2`}>Not assigned to a step: ${costs.filter((cost) => cost.step === null).reduce((total, cost) => total + cost.usd, 0).toFixed(3)}</p>
           )}
         </div>
