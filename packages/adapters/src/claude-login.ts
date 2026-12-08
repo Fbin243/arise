@@ -28,7 +28,8 @@ export function claudeSubscription(value: unknown): boolean {
     "authMethod" in value &&
     value.authMethod === "claude.ai" &&
     "subscriptionType" in value &&
-    (value.subscriptionType === "pro" || value.subscriptionType === "max")
+    typeof value.subscriptionType === "string" &&
+    ["pro", "max", "team", "enterprise"].includes(value.subscriptionType)
   );
 }
 
@@ -75,7 +76,7 @@ export class ClaudeLogin {
       throw new Error("Claude Code could not report authentication status. Install or update Claude Code, then sign in again.");
     }
     if (code !== 0 || !claudeSubscription(value))
-      throw new Error("Sign in to Claude Code with a Claude Pro or Max subscription before saving this profile.");
+      throw new Error("Sign in to Claude Code with a Claude Pro, Max, Team, or Enterprise subscription before saving this profile.");
   }
 
   private async output(stream: ReadableStream<Uint8Array>, attempt: Attempt): Promise<void> {
@@ -136,8 +137,8 @@ export class ClaudeLogin {
       kind: "command",
       attemptId: id,
       instructions: directory
-        ? "Sign in with your Claude Pro or Max account in the browser opened by official Claude Code. This account has its own isolated login and history. Your other accounts are unchanged. No profile is saved until sign-in succeeds."
-        : "Sign in with your Claude Pro or Max account in the browser opened by official Claude Code. This changes the shared Claude Code login on the daemon host. No profile is saved until sign-in succeeds.",
+        ? "Sign in with your Claude Pro, Max, Team, or Enterprise account in the browser opened by official Claude Code. This account has its own isolated login and history. Your other accounts are unchanged. No profile is saved until sign-in succeeds."
+        : "Sign in with your Claude Pro, Max, Team, or Enterprise account in the browser opened by official Claude Code. This changes the shared Claude Code login on the daemon host. No profile is saved until sign-in succeeds.",
     };
   }
 

@@ -56,7 +56,7 @@ function authenticated(value: unknown, code = 0) {
 }
 
 test("only official Claude subscription login is accepted and only official URLs are exposed", () => {
-  for (const subscriptionType of ["pro", "max"])
+  for (const subscriptionType of ["pro", "max", "team", "enterprise"])
     expect(claudeSubscription({ loggedIn: true, authMethod: "claude.ai", subscriptionType })).toBe(true);
   for (const value of [
     null,
@@ -64,6 +64,10 @@ test("only official Claude subscription login is accepted and only official URLs
     { loggedIn: false },
     { loggedIn: true, authMethod: "api_key", subscriptionType: "pro" },
     { loggedIn: true, authMethod: "claude.ai", subscriptionType: "free" },
+    { loggedIn: true, authMethod: "claude.ai", subscriptionType: ["enterprise"] },
+    { loggedIn: false, authMethod: "claude.ai", subscriptionType: "enterprise" },
+    { loggedIn: true, authMethod: "api_key", subscriptionType: "enterprise" },
+    { loggedIn: true, authMethod: "claude.ai" },
   ]) {
     expect(claudeSubscription(value)).toBe(false);
   }
@@ -72,6 +76,29 @@ test("only official Claude subscription login is accepted and only official URLs
     claudeLoginUrl("https://claude.ai.evil.test/oauth/authorize https://console.anthropic.com/settings https://evil.test"),
   ).toBeUndefined();
   expect(claudeLoginUrl("https://[bad")).toBeUndefined();
+});
+
+test("Enterprise status verifies through the CLI boundary and invalid subscriptions stay rejected", async () => {
+  for (const subscriptionType of ["enterprise", "team"]) {
+    const calls: string[][] = [];
+    const login = new ClaudeLogin((args) => {
+      calls.push(args);
+      return authenticated({ loggedIn: true, authMethod: "claude.ai", subscriptionType });
+    });
+    await login.check("/isolated/claude");
+    expect(calls).toEqual([["auth", "status", "--json"]]);
+    await login.close();
+  }
+  for (const value of [
+    {},
+    { loggedIn: true, authMethod: "claude.ai", subscriptionType: "free" },
+    { loggedIn: false, authMethod: "claude.ai", subscriptionType: "enterprise" },
+    { loggedIn: true, authMethod: "api_key", subscriptionType: "enterprise" },
+  ]) {
+    const login = new ClaudeLogin(() => authenticated(value));
+    await expect(login.check()).rejects.toThrow("Enterprise subscription");
+    await login.close();
+  }
 });
 
 test("status stream failure waits for process exit before owned directory cleanup", async () => {

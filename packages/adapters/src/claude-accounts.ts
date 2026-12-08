@@ -89,6 +89,14 @@ export class ClaudeAccounts {
     this.save();
   }
 
+  move(session: string, expected: string, credential: string): void {
+    if (this.credential(session) !== expected) throw new Error("Native session account changed during transfer");
+    if (this.directory(credential) === undefined) throw new Error("Native account is not isolated");
+    const sessions = { ...this.state.sessions, [session]: credential };
+    this.save({ ...this.state, sessions });
+    this.state.sessions = sessions;
+  }
+
   private validate(directory: string): void {
     const path = relative(this.root, directory);
     if (!/^[0-9a-f-]{36}\/claude$/.test(path)) throw new Error("Native account namespace is outside the owned account root");

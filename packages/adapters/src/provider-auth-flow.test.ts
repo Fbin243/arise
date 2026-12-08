@@ -368,7 +368,7 @@ test("re-authenticating a standby profile restores the previously active profile
   expect(fixture.credentials.some((credential) => credential.id === "standby")).toBe(false);
 });
 
-test("official Claude login must finish and verify Pro or Max before a native profile is created", async () => {
+test("official Claude login must finish and verify Enterprise before a native profile is created", async () => {
   const exit = Promise.withResolvers<number>();
   const stream = () =>
     new ReadableStream<Uint8Array>({
@@ -382,7 +382,7 @@ test("official Claude login must finish and verify Pro or Max before a native pr
         ? stream()
         : new ReadableStream<Uint8Array>({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}'));
+              controller.enqueue(new TextEncoder().encode('{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"enterprise"}'));
               controller.close();
             },
           }),
@@ -393,14 +393,14 @@ test("official Claude login must finish and verify Pro or Max before a native pr
     },
   }));
   const fixture = setup(native);
-  const attempt = await fixture.flow.connect("claude-agent", { kind: "command", methodId: "claude-login", label: "My Pro" });
+  const attempt = await fixture.flow.connect("claude-agent", { kind: "command", methodId: "claude-login", label: "My Enterprise" });
   if (!attempt) throw new Error("Expected a native sign-in attempt");
   expect((await fixture.flow.status("claude-agent", attempt)).status).toBe("pending");
   expect(fixture.credentials.some((credential) => credential.integrationID === "claude-agent")).toBe(false);
   exit.resolve(0);
   await Bun.sleep(5);
   expect((await fixture.flow.status("claude-agent", attempt)).status).toBe("complete");
-  expect(fixture.credentials.find((credential) => credential.integrationID === "claude-agent")?.label).toBe("My Pro");
+  expect(fixture.credentials.find((credential) => credential.integrationID === "claude-agent")?.label).toBe("My Enterprise");
   await fixture.flow.status("claude-agent", attempt);
   expect(fixture.calls.filter((call) => call.endsWith("/external"))).toHaveLength(1);
   await native.close();
@@ -445,7 +445,7 @@ test("using an existing native session verifies the subscription without startin
   });
   const fixture = setup(native);
   valid = false;
-  await expect(fixture.flow.connect("claude-agent", { kind: "external", methodId: "claude-login-existing" })).rejects.toThrow("Pro or Max");
+  await expect(fixture.flow.connect("claude-agent", { kind: "external", methodId: "claude-login-existing" })).rejects.toThrow("Enterprise");
   expect(fixture.credentials.some((credential) => credential.integrationID === "claude-agent")).toBe(false);
   valid = true;
   expect(

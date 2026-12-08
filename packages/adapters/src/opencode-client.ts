@@ -19,6 +19,7 @@ export type Host = Client & {
   listModels?: () => Promise<Awaited<ReturnType<Client["model"]["list"]>> & { errors: { provider: string; message: string }[] }>;
   prepareNative?: (directory: string) => Promise<void>;
   nativeAuth?: (credential: string) => Promise<boolean>;
+  switchNativeAccount?: (sessionID: string, expected: string, credential: string) => Promise<void>;
   claudeUsageSources?: (credential: string) => ClaudeHostSources;
   withProvider?: <T>(provider: string, credential: string | undefined, run: () => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
