@@ -1,7 +1,5 @@
 use crate::config::Config;
 use crate::health::post_bearer;
-use std::env;
-use std::fs;
 use url::Url;
 
 pub fn pick_token(from_env: Option<&str>, from_file: Option<&str>) -> Option<String> {
@@ -45,22 +43,8 @@ pub fn login_target(body: &str, origin: &str) -> Result<String, String> {
     }
 }
 
-fn load_token(config: &Config) -> Result<String, String> {
-    let from_file = fs::read_to_string(config.token_file()).ok();
-    pick_token(
-        env::var("ARISE_API_TOKEN").ok().as_deref(),
-        from_file.as_deref(),
-    )
-    .ok_or_else(|| {
-        format!(
-            "no API token: set ARISE_API_TOKEN or create {}",
-            config.token_file().display()
-        )
-    })
-}
-
 pub fn request_login_url(config: &Config) -> Result<Url, String> {
-    let token = load_token(config)?;
+    let token = crate::credential::load(config)?;
     let origin = config.origin();
     let body = post_bearer(&format!("{origin}/api/dashboard/login"), &token)?;
     let target = login_target(&body, &origin)?;

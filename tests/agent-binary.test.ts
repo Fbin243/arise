@@ -380,7 +380,7 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
     expect(result.structuredContent).toMatchObject({ data: { ok: true, stop: false, janitor: { scope: "processes" } } });
     const resumed = await client.callTool({ name: "arise_system_resume", arguments: {} });
     expect(resumed.isError).not.toBe(true);
-    const token = (await Bun.file(join(fixture.ariseHome, "state/api-token")).text()).trim();
+    const token = fixture.token;
     const saved = await fetch(`http://127.0.0.1:${fixture.port}/api/pipelines/setup-smoke?scope=user`, {
       method: "PUT",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

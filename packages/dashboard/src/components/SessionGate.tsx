@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ActionLabel } from "./Icon";
 import { ApiError } from "@arise/client";
@@ -6,8 +6,24 @@ import { api } from "../api";
 import { button } from "../ui";
 import { LoadingIndicator } from "./EmptyState";
 import { ErrorPage } from "../pages/ErrorPage";
+import { desktopSession } from "../desktop-session";
 
 export function SessionGate({ children }: { children: ReactNode }) {
+  const native = desktopSession();
+  const [reconnecting, setReconnecting] = useState(false);
+  const [reconnectError, setReconnectError] = useState<string | null>(null);
+  const reconnect = async () => {
+    if (native === null || reconnecting) return;
+    setReconnecting(true);
+    setReconnectError(null);
+    try {
+      await native.reconnect();
+    } catch {
+      setReconnectError("Could not sign in again. Check that the daemon is running and allow Arise access to macOS Keychain if prompted.");
+    } finally {
+      setReconnecting(false);
+    }
+  };
   const session = useQuery({
     queryKey: ["health"],
     queryFn: api.health,
@@ -25,13 +41,18 @@ export function SessionGate({ children }: { children: ReactNode }) {
       <h1 className="font-display text-2xl font-semibold">{signIn ? "Sign in to Arise" : "Connecting to Arise"}</h1>
       {session.isPending ? <LoadingIndicator label="Checking dashboard session…" /> : <>
         {signIn ? <div className="grid gap-3 text-md text-muted">
-          <p>This browser needs its own dashboard session. Desktop sign-in is not shared with your browser, and sessions end when the API token changes.</p>
-          <p>In the Arise tray menu, choose <strong className="text-fg">Open in Browser</strong> to open a fresh, signed-in dashboard.</p>
-          <p>If you use the CLI, run <code className="text-fg">arise dashboard</code> and open the new login link. Links are single-use and expire after two minutes.</p>
+          {native ? <p>Your desktop session has expired or the API token has changed. Sign in again here without restarting the daemon.</p> : <>
+            <p>This browser needs its own dashboard session. Desktop sign-in is not shared with your browser, and sessions expire after 12 hours or when the API token changes.</p>
+            <p>In the Arise tray menu, choose <strong className="text-fg">Open in Browser</strong> to open a fresh, signed-in dashboard.</p>
+            <p>If you use the CLI, run <code className="text-fg">arise dashboard</code> and open the new login link. Links are single-use and expire after two minutes.</p>
+          </>}
         </div> : null}
-        <button type="button" className={`${button} justify-self-start`} disabled={session.isFetching} onClick={() => void session.refetch()}>
+        {reconnectError ? <p role="alert" className="text-md text-muted">{reconnectError}</p> : null}
+        {signIn && native ? <button type="button" className={`${button} justify-self-start`} disabled={reconnecting} onClick={() => void reconnect()}>
+          {reconnecting ? <LoadingIndicator label="Signing in…" /> : <ActionLabel icon="refresh" label="Sign in again" showLabel />}
+        </button> : <button type="button" className={`${button} justify-self-start`} disabled={session.isFetching} onClick={() => void session.refetch()}>
           {session.isFetching ? <LoadingIndicator label="Checking session…" /> : <ActionLabel icon="refresh" label="Check connection again" showLabel />}
-        </button>
+        </button>}
       </>}
     </main>
   );

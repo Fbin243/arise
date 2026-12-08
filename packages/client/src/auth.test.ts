@@ -22,17 +22,17 @@ test("token resolution prefers env, then ARISE_HOME state, and explains missing 
   dirs.push(home);
   process.env["ARISE_HOME"] = home;
   process.env["ARISE_API_TOKEN"] = "env-token";
-  expect(await readApiToken()).toBe("env-token");
+  expect(await readApiToken(null)).toBe("env-token");
   delete process.env["ARISE_API_TOKEN"];
-  await expect(readApiToken()).rejects.toThrow("Start the arise daemon first");
+  await expect(readApiToken(null)).rejects.toThrow("missing");
   mkdirSync(join(home, "state"));
   writeFileSync(join(home, "state", "api-token"), "file-token\n");
-  expect(await readApiToken()).toBe("file-token");
+  expect(await readApiToken(null)).toBe("file-token");
   writeFileSync(join(home, "state", "api-token"), "\n");
-  await expect(readApiToken()).rejects.toThrow("ARISE_API_TOKEN");
+  await expect(readApiToken(null)).rejects.toThrow("empty");
   rmSync(join(home, "state", "api-token"));
   mkdirSync(join(home, "state", "api-token"));
-  await expect(readApiToken()).rejects.toThrow();
+  await expect(readApiToken(null)).rejects.toThrow();
 });
 
 test("default typed client and SSE send the bearer token, preserving explicit credentials", async () => {
@@ -65,6 +65,25 @@ test("default typed client and SSE send the bearer token, preserving explicit cr
     stop?.();
     await server.stop(true);
   }
+});
+
+test("client reads the same home-scoped Keychain credential and propagates access failures", async () => {
+  const home = mkdtempSync(join(tmpdir(), "arise-token-vault-"));
+  dirs.push(home);
+  process.env["ARISE_HOME"] = home;
+  delete process.env["ARISE_API_TOKEN"];
+  const keys: unknown[] = [];
+  const vault = {
+    get: (key: { service: string; name: string }) => {
+      keys.push(key);
+      return Promise.resolve("stored-token");
+    },
+    set: () => Promise.reject(new Error("must not write")),
+  };
+  expect(await readApiToken(vault)).toBe("stored-token");
+  expect(keys).toHaveLength(1);
+  expect(keys[0]).toMatchObject({ service: "arise.local" });
+  await expect(readApiToken({ ...vault, get: () => Promise.reject(new Error("denied")) })).rejects.toThrow("denied");
 });
 
 test("default credential transport refuses remote URLs before reading the token", async () => {

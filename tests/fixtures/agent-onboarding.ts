@@ -36,6 +36,7 @@ export interface OnboardingFixture {
   home: string;
   existingConfig: string;
   ariseHome: string;
+  token: string;
   env: Record<string, string>;
   port: number;
   webhookPort: number;
@@ -95,6 +96,7 @@ export async function startOnboarding(
     PATH: systemPath,
     TMPDIR: join(root, "tmp"),
     ARISE_HOME: ariseHome,
+    ARISE_API_TOKEN: "isolated-onboarding-token",
     ARISE_HOST: "127.0.0.1",
     ARISE_PORT: String(port),
     ARISE_WEBHOOK_PORT: String(webhookPort),
@@ -107,7 +109,7 @@ export async function startOnboarding(
     stdout: "ignore",
     stderr: "ignore",
   });
-  return { command, root, home, existingConfig, ariseHome, env, port, webhookPort, child };
+  return { command, root, home, existingConfig, ariseHome, token: env.ARISE_API_TOKEN, env, port, webhookPort, child };
 }
 
 export async function stopOnboarding(fixture: OnboardingFixture): Promise<boolean> {
@@ -125,7 +127,7 @@ export async function stopOnboarding(fixture: OnboardingFixture): Promise<boolea
 }
 
 export async function api(fixture: OnboardingFixture, path: string, body?: unknown) {
-  const token = (await readFile(join(fixture.ariseHome, "state/api-token"), "utf8")).trim();
+  const token = fixture.token;
   return fetch(`http://127.0.0.1:${fixture.port}/api${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

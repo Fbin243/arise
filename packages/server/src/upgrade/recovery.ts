@@ -20,7 +20,7 @@ function digest(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-function recoverable(projection: Projection): void {
+export function assertRecoverable(projection: Projection): void {
   if (projection.has("committing") || projection.has("committed") || projection.has("resuming")) {
     throw new Error("commit may have enabled work; offline recovery will not restore data");
   }
@@ -90,7 +90,7 @@ function lastSequence(events: readonly JournalEvent[]): string {
 export async function recoverUpgrade(plan: Plan, ports: WorkerPorts, fs: WorkerFs = defaultFs): Promise<Outcome> {
   rejectProtectedTarget(plan.home);
   const journal = new Journal(journalDir(plan.home, plan.id), ports.now);
-  recoverable(journal.projection());
+  assertRecoverable(journal.projection());
   if (ports.lockHeld() || liveHolder(plan.home) !== undefined) throw new Error("the daemon must be offline before operator recovery");
   const before = lastSequence(journal.events());
   const release = acquireRecoveryTransaction(plan, () => {
@@ -104,7 +104,7 @@ export async function recoverUpgrade(plan: Plan, ports: WorkerPorts, fs: WorkerF
     if (!home.ok) throw new Error("another process owns the recovery home");
     try {
       recoverStaleAppendLock(journal.dir);
-      recoverable(journal.projection());
+      assertRecoverable(journal.projection());
       writersStopped(journal.projection(), ports);
       const old = verifyOld(plan);
       let held = true;

@@ -58,6 +58,7 @@ dependencies = [
  "minisign-verify",
  "reqwest",
  "rustls",
+ "security-framework",
  "semver",
  "serde",
  "serde_json",
@@ -70,6 +71,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
+ "tempfile",
  "ureq",
  "url",
 ]

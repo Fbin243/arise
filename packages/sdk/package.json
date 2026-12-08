@@ -10,6 +10,7 @@
     "zod": "^4.6.6"
   },
   "exports": {
+    "./local-secret": "./src/local-secret.ts",
     ".": "./src/index.ts",
     "./plugin": "./src/plugin.ts",
     "./ports": "./src/ports.ts",
