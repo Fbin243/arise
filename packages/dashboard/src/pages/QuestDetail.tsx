@@ -8,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
 import { shortTitle } from "../title";
-import { TranscriptPanel } from "../TranscriptPanel";
 import { DecisionPanel, type SubmissionLock } from "../DecisionPanel";
 import { decisionOf } from "../decision-context";
 import { useNow } from "./QuestBoard";
@@ -244,11 +243,6 @@ function Elapsed({ data }: { data: QuestDetail }) {
   return <span>{formatDuration(elapsedEnd(data, now) - data.startedAt)}</span>;
 }
 
-function TimelineClock({ id, live }: { id: string; live: boolean }) {
-  const now = useNow(live);
-  return <QuestTimeline questId={id} live={live} now={now} />;
-}
-
 function SessionIds({ data }: { data: QuestDetail }) {
   const transcript = useQuery({
     queryKey: ["transcript", data.id],
@@ -264,10 +258,6 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   const flags = flagsOf(data);
   const repository = useMemo(() => repositoryContext(data.facts), [data.facts]);
   const decision = useMemo(() => decisionOf(data), [data]);
-  const activeAgents = useMemo(() => data.steps.flatMap((step) =>
-    step.kind === "agent" && step.status === "running" && step.bot !== null
-      ? [{ agent: step.bot, startedAt: step.enteredAt }]
-      : []), [data.steps]);
   return (
     <RepositoryLinks.Provider value={repository}>
       <ProgressClock data={data} />
@@ -291,9 +281,8 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
           <Markdown text={data.prompt} />
         </div>
       </Collapsible>
-      <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} />
+      <QuestTimeline key={`timeline-${data.id}`} questId={data.id} live={data.activity === "active"} steps={data.steps} />
       <SteerForm id={data.id} />
-      <TimelineClock id={data.id} live={data.activity === "active"} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">
         <EventsTable events={data.events} />

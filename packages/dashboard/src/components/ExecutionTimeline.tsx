@@ -1,0 +1,107 @@
+import { memo, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, type QuestStep, type TimelineTransition } from "../api";
+import { storedAvatar, type StoredAvatar } from "../agent-avatar";
+import { useScope } from "../scope";
+import { executionRows, executions, type ExecutionRow } from "../execution-timeline";
+import { formatDuration } from "../lanes";
+import { useNow } from "../pages/QuestBoard";
+import { RuntimeQuestions } from "../RuntimeQuestions";
+import { TranscriptSessionView } from "../TranscriptPanel";
+import { activeTranscriptTurns, type RunningTranscriptAgent, type TranscriptTurn } from "../transcript";
+import { BackgroundJobs } from "../TranscriptEntryView";
+import { backgroundJobs } from "../transcript-background";
+import { TurnHeader } from "../TranscriptTurnHeader";
+import { formatDateTime } from "../time";
+import { toneOf, type Tone } from "../timeline";
+import { AgentAvatar } from "./AgentAvatar";
+import { Icon } from "./Icon";
+
+export interface ExecutionTimelineData {
+  transitions: readonly TimelineTransition[];
+  steps: readonly QuestStep[];
+}
+
+const colors: Record<Tone, string> = {
+  ok: "border-ok text-ok",
+  bad: "border-bad text-bad",
+  active: "border-accent text-accent",
+  wait: "border-warn text-warn",
+  idle: "border-line-2 text-dim",
+};
+
+function endingLabel(active: boolean, end: number | null | undefined): string {
+  if (active) return "in progress";
+  if (end === undefined || end === null) return "no end recorded";
+  return formatDateTime(end);
+}
+
+function Marker({ agent, isAgent, avatar, color }: { agent: string | null | undefined; isAgent: boolean; avatar?: StoredAvatar | null; color: string }) {
+  if (!isAgent) return <span className={`size-3 rotate-45 rounded-xs border-2 bg-bg-2 ${color}`} />;
+  if (!agent) return <Icon name="bot" />;
+  return <AgentAvatar id={agent} avatar={avatar} className="size-9" />;
+}
+
+function RowHeading({ row, order, active = false, avatar }: { row: ExecutionRow; order: number; active?: boolean; avatar?: StoredAvatar | null }) {
+  const { execution, turn } = row;
+  const agent = turn?.session.agent ?? execution?.agent;
+  const isAgent = turn !== undefined || execution?.isAgent === true;
+  const color = execution ? colors[toneOf(execution.state)] : colors.idle;
+  const now = useNow(active);
+  const start = row.started;
+  const end = turn ? turn.entries.at(-1)?.ts : execution?.ended;
+  const durationEnd = active ? now : end;
+  const endLabel = turn && !active && end !== undefined && end !== null ? `last log ${formatDateTime(end)}` : endingLabel(active, end);
+  return (
+    <span className="flex min-w-0 flex-1 items-start gap-3 whitespace-normal">
+      <span aria-hidden="true" data-timeline-marker="" className={`relative z-1 flex size-9 shrink-0 items-center justify-center bg-bg-2 ${color}`}>
+        <Marker agent={agent} isAgent={isAgent} avatar={avatar} color={color} />
+        {isAgent && <span className={`absolute right-0 bottom-0 size-2.5 rounded-full border-2 bg-current ${color}`} />}
+      </span>
+      <span className="min-w-0 flex-1 py-0.5">
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span className="font-mono text-xs font-semibold wrap-anywhere">{execution?.stepId ?? agent ?? "Step"}</span>
+          {durationEnd !== null && durationEnd !== undefined && <span className="font-mono text-xs text-muted">{formatDuration(Math.max(0, durationEnd - start))}</span>}
+        </span>
+        <span className="mt-1 block font-mono text-3xs text-dim wrap-anywhere">
+          {formatDateTime(start)} → {endLabel}
+          {execution && ` · run ${execution.attempt} · ${execution.state}`}
+        </span>
+        {turn && <><span className="mt-1 flex min-w-0 flex-wrap items-center gap-2"><TurnHeader turn={{ ...turn, order }} entries={turn.entries} compact /></span>
+          <span className="mt-1 block font-mono text-3xs text-dim wrap-anywhere">session <span className="select-all">{turn.session.sessionId}</span> · turn {turn.turnNumber}</span></>}
+      </span>
+    </span>
+  );
+}
+
+export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turns, timeline, activeAgents }: {
+  questId: string;
+  turns: readonly TranscriptTurn[];
+  timeline: ExecutionTimelineData;
+  activeAgents: readonly RunningTranscriptAgent[] | undefined;
+}) {
+  const { scope } = useScope();
+  const registry = useQuery({ queryKey: ["registry", "list", "agents", scope.repo], queryFn: () => api.registryList("agents", scope.repo), staleTime: 60_000 });
+  const avatars = useMemo(() => new Map((registry.data?.items ?? []).map((item) => [item.id, storedAvatar(item.value["avatar"])])), [registry.data]);
+  const runs = useMemo(() => executions(timeline.transitions, timeline.steps), [timeline.transitions, timeline.steps]);
+  const rows = useMemo(() => executionRows(runs, turns), [runs, turns]);
+  const active = useMemo(() => activeTranscriptTurns(turns, activeAgents), [turns, activeAgents]);
+  const jobs = useMemo(() => backgroundJobs(turns.flatMap((turn) => turn.entries)), [turns]);
+  const latest = new Map(turns.map((turn) => [turn.session.sessionId, turn.id]));
+  const tail = turns.findLast((turn) => turn.entries.length > 0)?.id;
+  const pending = timeline.steps.filter((step) => step.status === "pending");
+  return (
+    <BackgroundJobs.Provider value={jobs}>
+      <ol data-transcript-turns="" aria-label="Step timeline" className="m-0 list-none p-0">
+        {rows.map((row, index) => <li key={row.id} data-transcript-turn={row.id} data-log-turn={row.turn ? index + 1 : undefined} data-log-session={row.turn?.session.sessionId} className="relative min-w-0 pb-3 before:absolute before:top-6 before:bottom-0 before:left-7.5 before:border-l before:border-line last:before:hidden">
+          {row.turn ? <>
+            <TranscriptSessionView session={row.turn.session} turn={{ ...row.turn, order: index + 1 }} active={active.has(row.turn.id)} isTail={row.turn.id === tail} headingKey={`${row.execution?.id}:${row.execution?.state}:${row.execution?.ended}:${avatars.get(row.turn.session.agent)?.animal}:${avatars.get(row.turn.session.agent)?.color}`} heading={<RowHeading row={row} order={index + 1} active={active.has(row.turn.id)} avatar={avatars.get(row.turn.session.agent)} />} />
+            {latest.get(row.turn.session.sessionId) === row.turn.id && <div className="ml-15 mr-3"><RuntimeQuestions questId={questId} sessionId={row.turn.session.sessionId} active={active.has(row.turn.id)} /></div>}
+          </> : <div className="px-3 py-1.5"><RowHeading row={row} order={index + 1} active={activeAgents !== undefined && row.execution?.ended === null} avatar={avatars.get(row.execution?.agent ?? "")} /></div>}
+        </li>)}
+        {rows.length === 0 && <li className="px-3 py-2 text-xs text-dim">No step has started yet.</li>}
+        {pending.length > 0 && <li className="px-3 py-2 text-xs text-dim wrap-anywhere">{pending.length} steps not started · {pending.map((step) => step.id).join(", ")}</li>}
+      </ol>
+    </BackgroundJobs.Provider>
+  );
+});

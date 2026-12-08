@@ -1,5 +1,6 @@
 import { IconButton } from "./components/IconButton";
-import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "./components/Icon";
+import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type TranscriptEntry, type TranscriptSession } from "./api";
 import { transcriptReader } from "./transcript-query";
@@ -190,6 +191,8 @@ function useKeptRows(): [ReadonlySet<string>, (identity: string, open: boolean) 
 }
 
 interface SessionProps {
+  heading?: ReactNode;
+  headingKey?: string;
   session: TranscriptSession;
   active?: boolean;
   turn?: TranscriptTurn & { order: number };
@@ -200,6 +203,8 @@ function sameSessionView(previous: SessionProps, next: SessionProps): boolean {
   const a = previous.turn?.entries ?? previous.session.entries;
   const b = next.turn?.entries ?? next.session.entries;
   return previous.active === next.active
+    && previous.headingKey === next.headingKey
+    && (next.headingKey !== undefined || previous.heading === next.heading)
     && previous.isTail === next.isTail
     && previous.session.sessionId === next.session.sessionId && previous.session.agent === next.session.agent
     && previous.session.title === next.session.title && previous.session.created === next.session.created
@@ -208,7 +213,7 @@ function sameSessionView(previous: SessionProps, next: SessionProps): boolean {
     && a.length === b.length && a.every((entry, index) => entry === b[index]);
 }
 
-export const TranscriptSessionView = memo(function TranscriptSessionView({ session, active = false, turn, isTail }: SessionProps) {
+export const TranscriptSessionView = memo(function TranscriptSessionView({ session, active = false, turn, isTail, heading }: SessionProps) {
   const root = useRef<HTMLDetailsElement>(null);
   const navigation = useContext(TranscriptNavigation);
   const retainForReading = useTurnRetention(active, turn?.id);
@@ -231,13 +236,14 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   const view = { active, indexed, selected, revision, retainOnInactive: retainForReading, anchor: navigation?.readingEntry(turn?.id), kept, keep };
   const history = turn ? <GroupedRows older={older} recent={recent} view={view} /> : <><HistoryDetails rows={older.filter((row) => !kept.has(row.identity))} view={view} />{[...older.filter((row) => kept.has(row.identity)), ...recent].map((row) => renderRow(row, view))}</>;
   return (
-    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} pinned={kept.size > 0} className={`min-w-0 border-l-2 ${active ? "border-accent bg-accent/5" : "border-transparent"}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="@container sticky top-0 z-10 flex cursor-pointer list-none items-center gap-2 border-b border-line/60 bg-bg-2 px-3 py-1.5 whitespace-nowrap [&::-webkit-details-marker]:hidden" title={tooltip}>
-        {turn ? <TurnHeader turn={turn} entries={entries} /> : <span className="min-w-0 flex-1 truncate text-accent">{label}</span>}
+    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} pinned={kept.size > 0} className={`group/turn min-w-0 ${heading ? "" : "border-l-2"} ${active ? "border-accent bg-accent/5" : "border-transparent"}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="@container sticky top-0 z-10 flex cursor-pointer list-none items-center gap-2 border-b border-line/60 bg-bg-2 px-3 py-1.5 whitespace-nowrap outline-offset-2 hover:bg-bg-3 focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden" title={tooltip}>
+        {heading ?? (turn ? <TurnHeader turn={turn} entries={entries} /> : <span className="min-w-0 flex-1 truncate text-accent">{label}</span>)}
         {active && <span data-log-running="" className="shrink-0"><LoadingIndicator label="Running" /></span>}
+        {heading && <span className="shrink-0 text-dim"><span className="sr-only">Toggle logs</span><Icon name="right" className="group-open/turn:rotate-90" /></span>}
       </summary>}>
       {!turn && <div className="px-3 pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>}
       {entries.length === 0 && <div className={transcriptEmpty}>{active ? <TypingIndicator /> : "No entries"}</div>}
-      <div className="py-1">
+      <div className={heading ? "min-w-0 py-1 pr-3 pl-15" : "py-1"}>
         {history}
         <HistoryDetails rows={newer} view={view} newer />
       </div>
@@ -275,6 +281,8 @@ const Body = memo(function Body({ questId, turns, activeSessionId, activeAgents 
 });
 
 interface PanelProps {
+  renderTurns?: (turns: readonly TranscriptTurn[]) => ReactNode;
+  summary?: ReactNode;
   questId: string;
   running?: boolean;
   activeSessionId?: string | null;
@@ -299,7 +307,7 @@ function PanelTitle({ running, turns }: { running: boolean; turns: readonly Tran
   );
 }
 
-export const TranscriptPanel = memo(function TranscriptPanel({ questId, running = false, activeSessionId, activeAgents }: PanelProps) {
+export const TranscriptPanel = memo(function TranscriptPanel({ questId, running = false, activeSessionId, activeAgents, renderTurns, summary }: PanelProps) {
   const [open, setOpen] = useState(true);
   const read = useMemo(() => transcriptReader(questId), [questId]);
   const { data, error, isFetching, refetch } = useQuery({
@@ -313,7 +321,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({ questId, running 
   const turns = useMemo(() => (data ? transcriptTurns(data.sessions) : undefined), [data]);
   return (
     <Collapsible
-      title={<PanelTitle running={running} turns={turns} />}
+      title={<>{renderTurns && <span>Timeline ·</span>}<PanelTitle running={running} turns={turns} />{summary}</>}
       open={open}
       onToggle={setOpen}
       actions={
@@ -325,7 +333,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({ questId, running 
       {error && <div className="py-1.5 text-bad">{error.message}</div>}
       <TranscriptViewport key={questId} open={open} live={running}>
         {!turns && !error && <div className={transcriptEmpty}>Loading logs…</div>}
-        {turns && <Body questId={questId} turns={turns} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
+        {renderTurns ? renderTurns(turns ?? []) : turns && <Body questId={questId} turns={turns} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
       </TranscriptViewport>
     </Collapsible>
   );
