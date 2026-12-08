@@ -137,6 +137,22 @@ function required<T extends HTMLElement>(container: ParentNode, selector: string
 
 const promptSelector = 'input[aria-label="Quest prompt"]';
 
+test("board cards show the human reason once without a Stuck badge or duplicate doctor error", async () => {
+  const message = "OpenCode did not produce a completed terminal assistant response";
+  const quest: Quest = {
+    id: "blocked", repoId: null, title: "Blocked task", branch: null, slug: "blocked", stage: "work",
+    activity: "idle", status: "awaiting_approval", lane: "needs_you", needsHumanReason: `error: ${message}`, worktree: null,
+    pause: null, progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: 0, updatedAt: 0,
+    doctor: { stuck: [{ reason: "gate", detail: `Blocked: error: ${message}`, step: null, evidence: [], count: 1, key: "blocked" }], reminders: [] },
+  };
+  const { container } = await render(false, [quest]);
+  const card = required(container, '[data-nav-item="blocked"]');
+  expect(card.textContent?.split(message)).toHaveLength(2);
+  expect(card.textContent).not.toContain("Stuck");
+  expect(card.textContent).not.toContain("Blocked: error:");
+  expect(card.textContent).toContain(`error: ${message}`);
+});
+
 function type(input: HTMLInputElement, text: string) {
   return act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, text);

@@ -81,10 +81,8 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className={`min-w-0 max-w-full wrap-anywhere ${pill(q.status)}`}>{statusLabel(q.status)}</span>
         {pr && <span className={`min-w-0 max-w-full wrap-anywhere ${chip}`}>PR #{pr.number}</span>}
-        {q.doctor?.stuck.length ? <span className={reason}>Stuck</span> : null}
       </div>
       {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
-      {q.doctor?.stuck[0] && <div className={reason}>{q.doctor.stuck[0].detail}</div>}
     </button>
   );
 });
