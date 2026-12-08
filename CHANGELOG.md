@@ -11,6 +11,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Selecting a pipeline step in Quest Details scopes logs to its recorded sessions, filters the timeline and events, and keeps script output in the step panel. Show all restores the quest-wide view.
+
 - Pipeline approvals can show inline PNG screenshots in the dashboard before a decision, separately from approval notifications.
 
 - Desktop sessions can be renewed from the expired-session screen with Sign in again, without the menu-bar icon or a daemon restart.
