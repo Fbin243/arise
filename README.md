@@ -91,4 +91,4 @@ Examples live in `examples/arise/` and `examples/packs/`.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MIT. See [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
