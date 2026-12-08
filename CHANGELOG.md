@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Quest Details fills the viewport below the page header with no outer frame: the navigation, quest content, file preview and file explorer are separate full-height panes that scroll independently, and the quest title and Back button stay pinned at the top of the quest pane.
+
 ### Added
 
 - Dashboard Notifications history in the header: each quest alert is recorded once, survives reloads in the browser, and appears as a toast only the first time. Dismissing a toast marks it read and keeps it in a paginated, searchable list; the "more notifications" summary toast opens that list.

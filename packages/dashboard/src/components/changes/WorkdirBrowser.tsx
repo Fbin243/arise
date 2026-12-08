@@ -20,6 +20,7 @@ interface Props {
   questId: string;
   live: boolean;
   initialPath?: string | null | undefined;
+  header: ReactNode;
   children: ReactNode;
 }
 
@@ -149,15 +150,15 @@ function Preview({ browser: b }: { browser: Browser }) {
     onRevertHunk={b.change && !b.readOnly ? b.revertHunk : undefined} />;
 }
 
-export function WorkdirBrowser({ questId, live, initialPath = null, children }: Props) {
+export function WorkdirBrowser({ questId, live, initialPath = null, header, children }: Props) {
   const b = useBrowser(questId, live, initialPath);
   const [open, setOpen] = useState(true);
+  const toolbar = <div className="flex shrink-0 items-center justify-end gap-2 p-2">
+    {b.restored && !b.readOnly && <UndoBanner questId={questId} restored={b.restored} onDismiss={() => b.setRestored(null)} />}
+    <button type="button" className={iconButton} aria-pressed={open} onClick={() => setOpen(!open)}><ActionLabel icon="folder" label={open ? "Hide file explorer" : "Show file explorer"} /></button>
+  </div>;
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-    <div className="mb-2 flex shrink-0 items-center justify-end gap-2">
-      {b.restored && !b.readOnly && <UndoBanner questId={questId} restored={b.restored} onDismiss={() => b.setRestored(null)} />}
-      <button type="button" className={iconButton} aria-pressed={open} onClick={() => setOpen(!open)}><ActionLabel icon="folder" label={open ? "Hide file explorer" : "Show file explorer"} /></button>
-    </div>
-    <WorkspaceLayout viewer={b.path !== null && <Preview browser={b} />} explorer={open && <Explorer browser={b} />} onCloseViewer={() => b.onPath(null)}>
+    <WorkspaceLayout header={<div className="flex min-w-0 items-start gap-2"><div className="min-w-0 flex-1">{header}</div>{toolbar}</div>} viewer={b.path !== null && <Preview browser={b} />} explorer={open && <Explorer browser={b} />} onCloseViewer={() => b.onPath(null)}>
       {children}
     </WorkspaceLayout>
     {b.revert && <RevertDialog questId={questId} request={b.revert} onClose={() => b.setRevert(null)}
