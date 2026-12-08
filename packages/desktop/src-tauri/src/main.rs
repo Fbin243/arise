@@ -2,6 +2,7 @@
 
 mod commands;
 mod config;
+mod credential;
 mod daemon;
 mod flow;
 mod health;
@@ -135,6 +136,7 @@ fn main() -> Result<(), tauri::Error> {
         .invoke_handler(tauri::generate_handler![
             commands::status,
             commands::retry,
+            commands::reconnect,
             commands::open_logs,
             update_commands::updater_status,
             update_commands::updater_review,

@@ -67,7 +67,7 @@ test("shipped facts-only skill example runs end-to-end through real authenticate
     });
     expect(mcp.calls.some((call) => call.path === "/api/quests")).toBe(false);
     expect(mcp.calls.some((call) => /\/providers\/|\/agents\/ask|\/scripts\/test/.test(call.path))).toBe(false);
-    const token = (await readFile(join(input.ariseHome, "state/api-token"), "utf8")).trim();
+    const token = input.token;
     expect(JSON.stringify({ document, accepted, page })).not.toContain(token);
   } finally {
     await mcp.client.close();

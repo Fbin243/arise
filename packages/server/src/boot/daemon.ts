@@ -47,7 +47,7 @@ import { producerControl } from "./producers.js";
 import { type Acquired, acquireHomeLockWithin } from "./home-lock.js";
 import { removePidFile, writePidFile } from "./pidfile.js";
 import { createRuntimeRegistry } from "./runtime-setup.js";
-import { ensureApiToken, loadSecrets } from "./secrets.js";
+import { loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
 import { configureOpenCode } from "./opencode-config.js";
 import { startRegistryReload } from "./registry-reload.js";
@@ -112,7 +112,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   mkdirSync(cfg.home, { recursive: true, mode: 0o700 });
   const roots = await resolveAssetRoots(cfg.home);
   const { log, fileLog } = createLogger(cfg);
-  const env = await loadSecrets(cfg.home, vars, resolveGithubToken, !isLoopbackHost(cfg.host));
+  const env = await loadSecrets(cfg.home, vars, resolveGithubToken, { explicitApiToken: !isLoopbackHost(cfg.host) });
   const userConfig = loadConfigFile(userConfigPath(cfg.home)).config;
   const locale = cfg.locale ?? userConfig.notify.locale;
   const otlp = await startOtlp(userConfig.observability.otlp, { lookup: (name) => env.get(name) });
@@ -223,7 +223,7 @@ function httpApp(
   const { service, cdc, url, hosts } = parts;
   const { cfg, log, fileLog, activity, accounts, runtime, moduleHost } = infra;
   const dashboardDir = cfg.dashboardDir ?? infra.roots.dashboard;
-  const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
+  const auth = new ApiAuth(infra.env.get("ARISE_API_TOKEN") ?? "");
   const app = createApp({
     ...parts.upgrade,
     janitor: parts.janitor,

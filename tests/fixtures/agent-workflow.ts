@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createApiClient, createConnectionFetch } from "../../packages/client/src/index.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -19,7 +18,7 @@ export async function workflowMcp(fixture: OnboardingFixture, options: ServerOpt
   const calls: { method: string; path: string }[] = [];
   const fetcher = createConnectionFetch(
     { baseUrl: origin, origin },
-    async () => (await readFile(join(fixture.ariseHome, "state/api-token"), "utf8")).trim(),
+    () => Promise.resolve(fixture.token),
     async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
       calls.push({ method: init?.method ?? "GET", path });

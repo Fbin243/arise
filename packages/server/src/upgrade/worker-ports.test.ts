@@ -6,7 +6,7 @@ import { Journal, journalDir } from "./journal.js";
 import { createSim } from "./test-support.js";
 import { writePlan } from "./plan.js";
 import { workerMain } from "./worker-main.js";
-import { childOf, NONCE_ENV, OPERATION_ENV, realPorts } from "./worker-ports.js";
+import { childOf, NONCE_ENV, OPERATION_ENV, realPorts, workerToken } from "./worker-ports.js";
 import type { ProcessObservation } from "@arise/sdk/process";
 import { proofOf } from "./worker-types.js";
 
@@ -45,7 +45,7 @@ describe("realPorts over HTTP", () => {
       seen.push(`${req.method} ${new URL(req.url).pathname} ${req.headers.get("authorization") ?? ""}`);
       return Response.json(body());
     });
-    const ports = realPorts(plan, {});
+    const ports = realPorts(plan, {}, null);
     expect((await ports.readiness())?.buildId).toBe("build-new");
     expect(seen).toEqual(["GET /api/upgrade/readiness Bearer tok"]);
   });
@@ -62,11 +62,11 @@ describe("realPorts over HTTP", () => {
 
   test("anything but a valid ready answer is undefined", async () => {
     const bad = fixture(() => Response.json({ nope: true }));
-    expect(await realPorts(bad.plan, {}).readiness()).toBeUndefined();
+    expect(await realPorts(bad.plan, {}, null).readiness()).toBeUndefined();
     const err = fixture(() => new Response("x", { status: 503 }));
-    expect(await realPorts(err.plan, {}).readiness()).toBeUndefined();
+    expect(await realPorts(err.plan, {}, null).readiness()).toBeUndefined();
     const down = fixture(() => Response.json(body()));
-    expect(await realPorts({ ...down.plan, apiBase: "http://127.0.0.1:1" }, {}).readiness()).toBeUndefined();
+    expect(await realPorts({ ...down.plan, apiBase: "http://127.0.0.1:1" }, {}, null).readiness()).toBeUndefined();
   });
 
   test("commit and hold post the operation and nonce", async () => {
@@ -75,7 +75,7 @@ describe("realPorts over HTTP", () => {
       calls.push(`${new URL(req.url).pathname} ${await req.text()}`);
       return Response.json({ ok: true });
     });
-    const ports = realPorts(plan, {});
+    const ports = realPorts(plan, {}, null);
     expect(await ports.commit()).toBe(true);
     await ports.hold();
     expect(calls).toEqual([
@@ -83,9 +83,9 @@ describe("realPorts over HTTP", () => {
       `/api/upgrade/hold ${JSON.stringify({ operation: "op1", nonce: "nonce-1" })}`,
     ]);
     const refused = fixture(() => new Response("no", { status: 409 }));
-    expect(await realPorts(refused.plan, {}).commit()).toBe(false);
-    await expect(realPorts(refused.plan, {}).hold()).rejects.toThrow("acknowledge maintenance");
-    expect(await realPorts({ ...refused.plan, apiBase: "http://127.0.0.1:1" }, {}).commit()).toBe(false);
+    expect(await realPorts(refused.plan, {}, null).commit()).toBe(false);
+    await expect(realPorts(refused.plan, {}, null).hold()).rejects.toThrow("acknowledge maintenance");
+    expect(await realPorts({ ...refused.plan, apiBase: "http://127.0.0.1:1" }, {}, null).commit()).toBe(false);
   });
 });
 
@@ -144,18 +144,28 @@ describe("realPorts processes", () => {
     "a maintenance daemon gets the operation and nonce, never the desktop parent, and runs detached with its own log",
     async () => {
       const { sim, plan } = fixture(() => Response.json(body()));
+      rmSync(join(sim.home, "state", "api-token"));
+      const token = await workerToken(
+        plan,
+        {},
+        {
+          get: () => Promise.resolve("vault-token"),
+          set: () => Promise.reject(new Error("must not write")),
+        },
+      );
       const out = join(sim.root, "env.txt");
       const pgid = join(sim.root, "group.txt");
       const file = script(
         sim,
-        `echo "$ARISE_HOME|$${OPERATION_ENV}|$${NONCE_ENV}|$ARISE_PARENT_PID|$1" > "${out}"\nps -o pgid= -p $$ > "${pgid}"\nexec sleep 60`,
+        `echo "$ARISE_HOME|$${OPERATION_ENV}|$${NONCE_ENV}|$ARISE_PARENT_PID|$1|$ARISE_API_TOKEN" > "${out}"\nps -o pgid= -p $$ > "${pgid}"\nexec sleep 60`,
       );
-      const ports = realPorts(plan, { ARISE_PARENT_PID: "4242", EXTRA: "kept" });
+      const ports = realPorts(plan, { ARISE_PARENT_PID: "4242", EXTRA: "kept", ARISE_API_TOKEN: token });
       const child = await ports.spawn(file, "op1");
       cleanups.push(() => child.kill("SIGKILL"));
       const [env, group] = await Promise.all([readLine(out), readLine(pgid)]);
       expect(Number(group)).toBeGreaterThan(1);
-      expect(env).toBe(`${sim.home}|op1|nonce-1|${group}|daemon`);
+      expect(env).toBe(`${sim.home}|op1|nonce-1|${group}|daemon|vault-token`);
+      expect(existsSync(join(sim.home, "state", "api-token"))).toBe(false);
       expect(child.alive()).toBe(true);
       expect(child.stopped?.()).toBe(false);
       expect(ports.adopt(child.pid)).toBeUndefined();
@@ -187,10 +197,10 @@ describe("workerMain", () => {
     expect(await workerMain([])).toBe(2);
     new Journal(journalDir(sim.home, sim.plan.id)).append("committed");
     const path = writePlan(sim.plan);
-    expect(await workerMain([path])).toBe(0);
+    expect(await workerMain([path], {})).toBe(0);
     expect(JSON.parse(readFileSync(join(journalDir(sim.home, sim.plan.id), "result.json"), "utf8"))).toEqual({ outcome: "committed" });
     rmSync(join(journalDir(sim.home, sim.plan.id), "journal.jsonl"));
     new Journal(journalDir(sim.home, sim.plan.id)).append("aborted", { code: "x", message: "y" });
-    expect(await workerMain([path])).toBe(1);
+    expect(await workerMain([path], {})).toBe(1);
   });
 });

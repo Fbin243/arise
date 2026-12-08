@@ -1,26 +1,18 @@
 import type { Fetcher } from "./api.js";
+import type { SecretVault } from "@arise/sdk/local-secret";
 import { createConnectionFetch, requestOrigin, resolveDaemonConnection, type DaemonEnvironment } from "./connection.js";
 
 export function daemonEnvironment(): DaemonEnvironment {
   return { apiUrl: process.env["ARISE_API_URL"], port: process.env["ARISE_PORT"] };
 }
 
-export async function readApiToken(): Promise<string> {
+export async function readApiToken(vault?: SecretVault | null): Promise<string> {
   const override = process.env["ARISE_API_TOKEN"];
   if (override !== undefined && override !== "") return override;
-  const { readFile } = await import("node:fs/promises");
+  const { localSecret } = await import("@arise/sdk/local-secret");
   const { homedir } = await import("node:os");
   const { join } = await import("node:path");
-  const file = join(process.env["ARISE_HOME"] ?? join(homedir(), ".arise"), "state", "api-token");
-  try {
-    const token = (await readFile(file, "utf8")).trim();
-    if (token !== "") return token;
-  } catch (error) {
-    if (!(error instanceof Error) || !("code" in error) || error.code !== "ENOENT") throw error;
-  }
-  throw new Error(
-    `API token missing. Start the arise daemon first, set ARISE_API_TOKEN, or point ARISE_HOME at the daemon home (${file}).`,
-  );
+  return await localSecret({ home: process.env["ARISE_HOME"] ?? join(homedir(), ".arise"), name: "api-token" }, vault);
 }
 
 export const authenticatedFetch: Fetcher = async (input, init) => {

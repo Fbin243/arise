@@ -17,6 +17,7 @@ const root = resolve(import.meta.dir, "..");
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const BARE_PATH = "/usr/bin:/bin";
+const SMOKE_API_TOKEN = "isolated-binary-smoke-token";
 const idleMs = Number(flag("idle") ?? 3) * 1000;
 const memoryMetric = process.platform === "darwin" ? "physical footprint" : "rss";
 
@@ -95,7 +96,7 @@ async function measureDaemon(port: number, home: string, daemon: Bun.Subprocess,
   const startupMs = await waitForHealth(port, daemon, started, join(home, "smoke.log"));
   const index = await (await fetch(`http://127.0.0.1:${String(port)}/`, { signal: AbortSignal.timeout(5000) })).text();
   if (!index.includes('id="root"')) fail("dashboard index was not served");
-  const token = readFileSync(join(home, "state", "api-token"), "utf8").trim();
+  const token = SMOKE_API_TOKEN;
   if (!(await authed(port, token, "/api/pipelines")).includes('"code-quest"')) fail("registry has no code-quest pipeline");
   if (!(await authed(port, token, "/api/webhooks")).includes('"github"')) fail("registry has no github webhook");
   await Bun.sleep(idleMs);
@@ -118,6 +119,7 @@ async function sampleSmoke(sample: number): Promise<Metrics> {
         ...inherited(Bun.env),
         HOME: home,
         ARISE_HOME: home,
+        ARISE_API_TOKEN: SMOKE_API_TOKEN,
         ARISE_PORT: String(port),
         ARISE_WEBHOOK_PORT: String(webhookPort),
         ARISE_TUNNEL: "none",
