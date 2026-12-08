@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
-import { setHttpClient } from "../api";
+import { setHttpClient, type Quest } from "../api";
 import { ScopeProvider } from "../scope";
 import { QuestsPage } from "./QuestsPage";
 
@@ -50,13 +50,14 @@ function session(index: number) {
   };
 }
 
-async function render() {
+async function render(quests: Quest[] = []) {
   const paths: string[] = [];
   setHttpClient(
     createApiClient("http://quests.test", async (input) => {
       const url = new URL(String(input));
       paths.push(url.pathname);
       if (url.pathname === "/api/sessions") return Response.json(Array.from({ length: 1000 }, (_, index) => session(index)));
+      if (url.pathname === "/api/quests") return Response.json(quests);
       return Response.json([]);
     }),
   );
@@ -105,4 +106,28 @@ test("the board view never queries sessions; the sessions view windows 1000 of t
   await act(async () => toggle(container, "Board")?.click());
   expect(container.querySelector('input[aria-label="Search sessions"]')).toBeNull();
   expect(container.querySelector('input[aria-label="Search quests"]') ?? container.textContent).toBeTruthy();
+});
+
+test("the terminated lane filter keeps stopped history searchable without showing successful quests", async () => {
+  const stopped: Quest = {
+    id: "stopped", repoId: null, title: "Stopped task", branch: null, slug: "stopped", stage: "work",
+    activity: "idle", status: "terminated", lane: "terminated", needsHumanReason: null, worktree: null,
+    pause: null, progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: 0, updatedAt: 0,
+  };
+  const { container } = await render([stopped, { ...stopped, id: "finished", title: "Finished task", status: "done", lane: "done" }]);
+  expect(container.querySelector('[data-nav-item="stopped"]')).not.toBeNull();
+  expect(container.querySelector('[data-nav-item="finished"]')).not.toBeNull();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Lane"]')?.click());
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.querySelector("span:last-child")?.textContent === "Terminated");
+  expect(option).toBeDefined();
+  await act(async () => option?.click());
+  expect(container.querySelector('[data-nav-item="stopped"]')).not.toBeNull();
+  expect(container.querySelector('[data-nav-item="finished"]')).toBeNull();
+  const search = container.querySelector<HTMLInputElement>('input[aria-label="Search quests"]');
+  if (!search) throw new Error("Missing quest search");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(search, "missing");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(container.textContent).toContain("No matching quests");
 });

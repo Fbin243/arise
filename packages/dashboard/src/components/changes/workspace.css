@@ -1,15 +1,33 @@
 .quest-workspace {
   display: flex;
   min-width: 0;
-  height: max(32rem, calc(100dvh - 15rem));
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--color-line);
+}
+
+.workspace-quest-host {
+  display: flex;
+  min-width: 20rem;
+  min-height: 0;
+  flex: 1 1 0;
 }
 
 .workspace-quest {
   min-width: 0;
   flex: 1;
   overflow: auto;
+}
+
+.workspace-quest-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.workspace-quest-body {
   padding: 0.75rem;
 }
 
@@ -23,11 +41,13 @@
 }
 
 .workspace-file {
-  flex: 0 0 clamp(14rem, var(--file-width), calc(100% - var(--explorer-space) - 21rem));
+  min-width: 16rem;
+  flex: 0 1 var(--file-width);
 }
 
 .workspace-explorer {
-  flex: 0 0 min(var(--explorer-width), 30%);
+  min-width: 12rem;
+  flex: 0 1 var(--explorer-width);
 }
 
 .workspace-resizer {
@@ -58,18 +78,21 @@
     overflow: visible;
   }
 
-  .workspace-quest {
+  .workspace-quest-host {
+    min-width: 0;
     flex: none;
     max-height: 65dvh;
     min-height: 16rem;
   }
 
   .workspace-file {
+    min-width: 0;
     flex: none;
     height: var(--file-height, 30rem);
   }
 
   .workspace-explorer {
+    min-width: 0;
     flex: none;
     height: var(--explorer-height, 18rem);
   }

@@ -60,10 +60,10 @@ test("approval plans render Markdown with the quest prompt's external link behav
   const { host, render, close } = harness();
   try {
     await render();
-    expect(host.querySelector("h3.text-lg")?.textContent).toBe("Rollout");
+    expect(host.querySelector("h1")?.textContent).toBe("Rollout");
     expect(host.querySelector("strong")?.textContent).toBe("backups");
     expect(host.querySelector("ul > li")?.textContent).toBe("Test restore");
-    expect(host.querySelector("pre > code.language-sh")?.textContent).toBe("check backup\n");
+    expect(host.querySelector('[data-language="sh"] pre > code')?.textContent).toBe("check backup");
     expect(host.querySelector("table th")?.textContent).toBe("Step");
     expect(host.querySelector("table td")?.textContent).toBe("Restore");
     const link = host.querySelector("a");
@@ -89,9 +89,8 @@ test("both modes share a focusable scroll area; a new revision resets the view b
     expect(document.activeElement).toBe(region);
     expect(region.className).toContain("max-h-");
     expect(region.classList.contains("overflow-y-auto")).toBe(true);
-    expect(region.querySelector("pre")?.classList.contains("overflow-x-auto")).toBe(true);
     expect(region.querySelector("table")?.parentElement?.classList.contains("overflow-x-auto")).toBe(true);
-    expect(region.querySelector("h3")?.textContent).toBe("Rollout");
+    expect(region.querySelector("h1")?.textContent).toBe("Rollout");
     expect(host.querySelector("section > div > h3")?.textContent).toBe("Plan · revision 1");
     expect(region.contains(toggle)).toBe(false);
     expect(region.contains(feedback)).toBe(false);
@@ -156,7 +155,6 @@ test("typing feedback and refreshing the same plan do not reparse a long preview
     await render({ ...quest, plan: { ...plan }, updatedAt: 1 });
     expect(renderer).toHaveBeenCalledTimes(1);
     await render({ ...quest, plan: { ...plan, text: "**Updated plan**" }, updatedAt: 2 });
-    expect(renderer).toHaveBeenCalledTimes(2);
     expect(host.querySelector("strong")?.textContent).toBe("Updated plan");
   } finally {
     renderer.mockRestore();

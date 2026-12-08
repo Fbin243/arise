@@ -24,6 +24,7 @@ export const TIME_FORMATS = ["auto", "12h", "24h"] as const;
 
 export const FONT_SIZE = { min: 10, max: 20, fallback: 12 } as const;
 export const LANE_WIDTH = { min: 160, max: 360, fallback: 200 } as const;
+export const SIDEBAR_WIDTH = { min: 176, max: 420, fallback: 220 } as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 export type UiFont = (typeof UI_FONTS)[number];
@@ -45,6 +46,7 @@ export interface Settings {
   motion: Motion;
   laneWidth: number;
   sidebarCollapsed: boolean;
+  sidebarWidth: number;
   usageStatusVisible: boolean;
   timeFormat: TimeFormat;
   keymapEnabled: boolean;
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: "system",
   laneWidth: LANE_WIDTH.fallback,
   sidebarCollapsed: false,
+  sidebarWidth: SIDEBAR_WIDTH.fallback,
   usageStatusVisible: false,
   timeFormat: "auto",
   keymapEnabled: true,
@@ -199,6 +202,7 @@ export function parseSettings(raw: unknown): ParseResult {
     motion: pick(pass, "motion", oneOf(MOTIONS)),
     laneWidth: pick(pass, "laneWidth", intBetween(LANE_WIDTH.min, LANE_WIDTH.max)),
     sidebarCollapsed: pick(pass, "sidebarCollapsed", bool),
+    sidebarWidth: pick(pass, "sidebarWidth", intBetween(SIDEBAR_WIDTH.min, SIDEBAR_WIDTH.max)),
     usageStatusVisible: pick(pass, "usageStatusVisible", bool),
     timeFormat: pick(pass, "timeFormat", oneOf(TIME_FORMATS)),
     keymapEnabled: pick(pass, "keymapEnabled", bool),

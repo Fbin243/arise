@@ -25,6 +25,7 @@ const LANE_LABELS: Record<LaneFilter, string> = {
   working: "Hunting",
   waiting: "Waiting",
   done: "Done",
+  terminated: "Terminated",
 };
 
 function Stat({ name, value, alert = false }: { name: string; value: string; alert?: boolean }) {
@@ -153,6 +154,6 @@ function QuestList({ view, onView }: ViewProps) {
 }
 
 export function QuestsPage({ route }: { route: Route }) {
-  if (route.id !== null) return <PageLayout><Detail key={`${route.id}/${route.view ?? ""}`} id={route.id} initialPath={route.view === "files" ? new URLSearchParams(window.location.hash.split("?")[1]).get("path") : null} onClose={() => navigate("quests")} /></PageLayout>;
+  if (route.id !== null) return <div data-page-layout="" className="h-full min-w-0"><Detail key={`${route.id}/${route.view ?? ""}`} id={route.id} initialPath={route.view === "files" ? new URLSearchParams(window.location.hash.split("?")[1]).get("path") : null} onClose={() => navigate("quests")} /></div>;
   return <QuestsHome />;
 }

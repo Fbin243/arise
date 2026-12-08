@@ -32,7 +32,9 @@ export interface TranscriptTurn {
   session: TranscriptSession;
   sessionNumber: number;
   turnNumber: number;
+  lastTurnNumber: number;
   started: number;
+  resumed: number;
   entries: TranscriptEntry[];
 }
 
@@ -48,7 +50,7 @@ export function activeTranscriptTurns(turns: readonly TranscriptTurn[], agents: 
   }
   return new Set(agents.flatMap(({ agent, startedAt }) => {
     if (startedAt === null) return [];
-    const turn = turns.findLast((item) => item.session.agent === agent && item.started >= startedAt);
+    const turn = turns.findLast((item) => item.session.agent === agent && item.resumed >= startedAt);
     return turn ? [turn.id] : [];
   }));
 }
@@ -61,21 +63,32 @@ function sessionTurns(session: TranscriptSession, sessionNumber: number): Transc
     if (entry.kind === "prompt" && current && current.length > 0) groups.push([entry]);
     else current?.push(entry);
   }
-  return groups.map((group, index) => ({
-    id: `${session.sessionId}:${index}`,
-    session,
-    sessionNumber,
-    turnNumber: index + 1,
-    started: group[0]?.ts ?? session.created,
-    entries: group,
-  }));
+  return groups.map((group, index) => {
+    const started = group[0]?.ts ?? session.created;
+    return { id: `${session.sessionId}:${index}`, session, sessionNumber, turnNumber: index + 1, lastTurnNumber: index + 1, started, resumed: started, entries: group };
+  });
+}
+
+function mergeContinuations(turns: readonly TranscriptTurn[]): TranscriptTurn[] {
+  const merged: TranscriptTurn[] = [];
+  for (const turn of turns) {
+    const last = merged.at(-1);
+    if (last?.session.sessionId === turn.session.sessionId) {
+      last.entries.push(...turn.entries);
+      last.lastTurnNumber = turn.turnNumber;
+      last.resumed = turn.started;
+    } else {
+      merged.push({ ...turn, entries: [...turn.entries] });
+    }
+  }
+  return merged;
 }
 
 export function transcriptTurns(sessions: readonly TranscriptSession[]): TranscriptTurn[] {
-  return [...sessions]
+  return mergeContinuations([...sessions]
     .sort((a, b) => a.created - b.created || a.sessionId.localeCompare(b.sessionId))
     .flatMap((session, index) => sessionTurns(session, index + 1))
-    .sort((a, b) => a.started - b.started || a.sessionNumber - b.sessionNumber || a.turnNumber - b.turnNumber);
+    .sort((a, b) => a.started - b.started || a.sessionNumber - b.sessionNumber || a.turnNumber - b.turnNumber));
 }
 
 export function isTruncated(entry: TranscriptEntry): boolean {

@@ -1,9 +1,9 @@
 import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ScrollIndicator } from "./components/ScrollIndicator";
 import { ghostButton } from "./ui";
 
 interface Navigation {
   following: boolean;
-  tailRevealRevision: number;
   readingTurn: string | undefined;
   readingEntry: (turn: string | undefined) => string | undefined;
   pause: (reason?: "find") => void;
@@ -84,7 +84,6 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
   const revealing = useRef(false);
   const follow = useRef(true);
   const [following, setFollowing] = useState(true);
-  const [jumpRevision, setJumpRevision] = useState(0);
   const [readingTurn, setReadingTurn] = useState<string>();
   const capture = useCallback((node: HTMLElement | null) => {
     anchor.current = node ? visibleAnchor(node) : null;
@@ -152,14 +151,12 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     const next = nearTail && !finding.current && !revealing.current;
     capture(next ? null : node);
     setFollow(next);
-    schedule();
   };
   const jump = () => {
     const node = viewport.current;
     if (!node) return;
     revealing.current = false;
     capture(null);
-    setJumpRevision((revision) => revision + 1);
     setFollow(true);
     node.focus({ preventScroll: true });
     schedule();
@@ -168,25 +165,27 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     const current = anchor.current;
     return current?.turn === turn ? current?.entry : undefined;
   }, []);
-  return { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, revealOlder, onScroll, jump };
+  return { viewport, body, following, readingTurn, readingEntry, pause, revealOlder, onScroll, jump };
 }
 
-export function TranscriptViewport({ open, live, children }: { open: boolean; live: boolean; children: ReactNode }) {
-  const { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, revealOlder, onScroll, jump } = useTranscriptScroll(open, children);
-  const wasLive = useRef(live);
-  useLayoutEffect(() => { if (live) wasLive.current = true; }, [live]);
-  const tailRevealRevision = jumpRevision + Number(live || wasLive.current);
-  const navigation = useMemo(() => ({ following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder }), [following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder]);
+export function TranscriptViewport({ open, children }: { open: boolean; children: ReactNode }) {
+  const { viewport, body, following, readingTurn, readingEntry, pause, revealOlder, onScroll, jump } = useTranscriptScroll(open, children);
+  const navigation = useMemo(() => ({ following, readingTurn, readingEntry, pause, revealOlder }), [following, readingTurn, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
-      <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
-        <div ref={body}>{children}</div>
-      </div>
-      {!following && (
-        <div className="flex justify-end">
-          <button type="button" className={ghostButton} onClick={jump}>Jump to latest</button>
+      <div className="scroll-host relative">
+        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="scroll-quiet max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
+          <div ref={body}>{children}</div>
         </div>
-      )}
+        <ScrollIndicator target={viewport} enabled={open} />
+        {!following && (
+          <div data-transcript-jump="" className="pointer-events-none sticky bottom-0 z-10 h-0">
+            <div className="pointer-events-auto absolute right-3 bottom-2 bg-bg-2 shadow-lg">
+              <button type="button" className={ghostButton} onClick={jump}>Jump to latest</button>
+            </div>
+          </div>
+        )}
+      </div>
     </TranscriptNavigation.Provider>
   );
 }

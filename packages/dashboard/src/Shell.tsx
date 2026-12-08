@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Dropdown } from "./components/Dropdown";
 import { ExternalLink } from "./components/ExternalLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,8 @@ import { NAV, navTabOf } from "./nav";
 import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settings-store";
+import { SIDEBAR_WIDTH } from "./settings";
+import { ResizeHandle } from "./components/ResizeHandle";
 import { useListMemory } from "./use-list-memory";
 import { go, runCommand, useKeymap } from "./use-keymap";
 import { CommandPalette } from "./components/CommandPalette";
@@ -22,6 +24,7 @@ import { UpgradeBanner } from "./components/upgrade/UpgradeBanner";
 import { useUpgradeActions } from "./use-upgrade-actions";
 import { WhichKey } from "./components/WhichKey";
 import { UsageStatus } from "./components/UsageStatus";
+import { QuestAlerts } from "./components/QuestAlerts";
 import { Icon } from "./components/Icon";
 import { Presence } from "./components/Presence";
 import { IconButton } from "./components/IconButton";
@@ -170,12 +173,24 @@ function SidebarToggle({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+function SidebarResize({ layout }: { layout: RefObject<HTMLDivElement | null> }) {
+  return <ResizeHandle label="Resize sidebar" controls="sidebar" grow={1} className="sidebar-resizer max-md:hidden"
+    limits={() => {
+      const aside = layout.current?.querySelector<HTMLElement>("#sidebar");
+      if (!aside) return null;
+      return { size: aside.getBoundingClientRect().width, min: SIDEBAR_WIDTH.min, max: Math.min(SIDEBAR_WIDTH.max, window.innerWidth / 2), vertical: false };
+    }}
+    apply={(size) => layout.current?.style.setProperty("--sidebar-width", `${String(size)}px`)}
+    onCommit={(size) => updateSettings({ sidebarWidth: size })} />;
+}
+
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const upgrade = useUpgradeActions();
   const qc = useQueryClient();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const { sidebarCollapsed } = useSettings();
+  const { sidebarCollapsed, sidebarWidth } = useSettings();
+  const layout = useRef<HTMLDivElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
@@ -196,10 +211,13 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     onSuccess: () => qc.invalidateQueries({ queryKey: ["health"] }),
   });
   const stopped = health.data?.stop === true;
+  const fill = route.tab === "quests" && route.id !== null;
   return (
     <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
     <div
-      className={`grid min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
+      ref={layout}
+      style={{ "--sidebar-width": `${String(sidebarWidth)}px` } as CSSProperties}
+      className={`grid ${fill ? "md:h-dvh md:grid-rows-[minmax(0,1fr)] md:overflow-hidden" : ""} min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[var(--sidebar-width)_minmax(0,1fr)]"}`}
     >
       <button
         type="button"
@@ -209,6 +227,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         Skip to content
       </button>
       <aside
+        id="sidebar"
         className={`sticky top-0 z-5 flex h-dvh flex-col border-r border-line bg-bg-2 max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b ${sidebarCollapsed ? "hidden" : ""}`}
       >
         <div className="flex h-15 shrink-0 items-center justify-between border-b border-line pr-3 max-md:h-13 max-md:border-b-0">
@@ -223,11 +242,12 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           <SidebarToggle collapsed={false} />
         </div>
         <Sidebar route={route} />
+        <SidebarResize layout={layout} />
       </aside>
-      <div className="@container/page min-w-0">
+      <div className={`@container/page min-w-0 ${fill ? "md:flex md:h-dvh md:min-h-0 md:flex-col" : ""}`}>
         <RuntimeBanner />
         <UpgradeBanner actions={upgrade} />
-        <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
+        <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 shrink-0 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />
           <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
@@ -239,6 +259,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               shortcutAction="palette"
               onClick={openPalette}
             />
+            <QuestAlerts />
             <ModelsButton onOpen={openModels} />
             <UsageStatus onOpen={openModels} />
             <IconButton icon={stopped ? "play" : "stop"} label={stopped ? "Resume" : "Stop all"} disabled={toggle.isPending}
@@ -247,8 +268,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           </div>
         </header>
         <ScopeBanner />
-        <main id="main" data-nav-page={route.tab} tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
-          <div key={route.tab} className="motion-fade">{children}</div>
+        <main id="main" data-nav-page={route.tab} tabIndex={-1}
+          className={fill ? "min-h-0 w-full min-w-0 md:flex-1 md:overflow-y-auto focus:outline-none" : "mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none"}>
+          <div key={route.tab} className={fill ? "motion-fade h-full min-[1100px]:min-h-0" : "motion-fade"}>{children}</div>
         </main>
       </div>
       {hint !== null && <WhichKey hint={hint} />}

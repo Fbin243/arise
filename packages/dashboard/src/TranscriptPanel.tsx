@@ -221,7 +221,8 @@ function groupLabel(turn: TranscriptTurn, sessionId: string) {
   const trimmed = title.trim();
   const name = trimmed.toLowerCase() === agent.toLowerCase() ? "" : trimmed;
   const subject = agent && name.toLowerCase().startsWith(prefix.toLowerCase()) ? name.slice(prefix.length).trim() : name;
-  return [agent, subject, sessionId, `Session ${turn.sessionNumber}`, `Turn ${turn.turnNumber}`, formatTime(turn.started)].filter(Boolean).join(" · ");
+  const turns = turn.lastTurnNumber > turn.turnNumber ? `Turns ${turn.turnNumber}–${turn.lastTurnNumber}` : `Turn ${turn.turnNumber}`;
+  return [agent, subject, sessionId, `Session ${turn.sessionNumber}`, turns, formatTime(turn.started)].filter(Boolean).join(" · ");
 }
 
 function pausedWindow(rows: Row[], previous: Row[]) {
@@ -287,6 +288,7 @@ function sameSessionView(previous: SessionProps, next: SessionProps): boolean {
     && previous.session.title === next.session.title && previous.session.created === next.session.created
     && previous.turn?.order === next.turn?.order && previous.turn?.started === next.turn?.started
     && previous.turn?.sessionNumber === next.turn?.sessionNumber && previous.turn?.turnNumber === next.turn?.turnNumber
+    && previous.turn?.lastTurnNumber === next.turn?.lastTurnNumber && previous.turn?.resumed === next.turn?.resumed
     && a.length === b.length && a.every((entry, index) => entry === b[index]);
 }
 
@@ -294,7 +296,6 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   const root = useRef<HTMLDetailsElement>(null);
   const navigation = useContext(TranscriptNavigation);
   const retainForReading = useTurnRetention(active, turn?.id);
-  const revealRevision = isTail && navigation?.following ? navigation.tailRevealRevision : 0;
   const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
   const [kept, keep] = useKeptRows();
   const selected = selection?.index ?? null;
@@ -314,7 +315,7 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   const view = { active, indexed, selected, revision, retainOnInactive: retainForReading, anchor: navigation?.readingEntry(turn?.id), kept, keep };
   const history = turn ? <GroupedRows older={older} recent={recent} view={view} /> : <><HistoryDetails rows={older.filter((row) => !kept.has(row.identity))} view={view} />{[...older.filter((row) => kept.has(row.identity)), ...recent].map((row) => renderRow(row, view))}</>;
   return (
-    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} pinned={kept.size > 0} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={tooltip}>
+    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} retainOnInactive={retainForReading} pinned={kept.size > 0} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active || isTail === true} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={tooltip}>
         {turn && <span className="shrink-0 font-mono text-xs text-dim">#{turn.order}</span>}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {active && <span data-log-running="" className="shrink-0"><LoadingIndicator label="Running" /></span>}
@@ -342,7 +343,7 @@ const Body = memo(function Body({ questId, sessions, activeSessionId, activeAgen
   const tail = turns.findLast((turn) => turn.entries.length > 0)?.id;
   return (
     <div className={transcriptBox}>
-      <p className="mb-2 text-xs text-dim">Conversation order · oldest first · a new prompt starts a turn, not necessarily a retry.</p>
+      <p className="mb-2 text-xs text-dim">Conversation order · oldest first · a session gets a new entry only when it resumes after another session.</p>
       <ol data-transcript-turns="" aria-label="Log turn order" className="m-0 list-none divide-y divide-line border-l border-line p-0 pl-3">
         {turns.map((turn, index) => (
           <li key={turn.id} data-transcript-turn={turn.id} data-log-turn={index + 1} data-log-session={turn.session.sessionId} className="min-w-0 py-1">
@@ -387,7 +388,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({ questId, running 
       }
     >
       {error && <div className="py-1.5 text-bad">{error.message}</div>}
-      <TranscriptViewport key={questId} open={open} live={running}>
+      <TranscriptViewport key={questId} open={open}>
         {!data && !error && <div className={transcriptEmpty}>Loading logs…</div>}
         {data && <Body questId={questId} sessions={data.sessions} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
       </TranscriptViewport>

@@ -88,6 +88,9 @@ describe("settings validation", () => {
     expect(parseSettings({ fontSize: 14.5 }).problems).toEqual(["fontSize: invalid value"]);
     expect(parseSettings({ fontSize: 9 }).problems).toHaveLength(1);
     expect(parseSettings({ laneWidth: 500 }).problems).toHaveLength(1);
+    expect(parseSettings({ sidebarWidth: 100 }).problems).toEqual(["sidebarWidth: invalid value"]);
+    expect(parseSettings({ sidebarWidth: 300 }).settings.sidebarWidth).toBe(300);
+    expect(parseSettings({}).settings.sidebarWidth).toBe(220);
     expect(parseSettings({ fontSize: 20 }).problems).toHaveLength(0);
   });
 

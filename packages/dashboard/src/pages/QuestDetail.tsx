@@ -278,29 +278,39 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   );
 });
 
+function QuestHeader({ data }: { data: QuestDetail }) {
+  return (
+    <header className="flex min-w-0 items-start justify-between gap-3 px-3 pt-2 pb-3">
+      <div className="min-w-0">
+        <span className={pill(data.status)}><Swap value={statusLabel(data.status)} /></span>
+        <h2 className={`${panelTitle} line-clamp-2 wrap-anywhere`} title={data.title}>
+          {shortTitle(data.title)}
+        </h2>
+      </div>
+    </header>
+  );
+}
+
 export function Detail({ id, onClose, initialPath }: { id: string; onClose: () => void; initialPath?: string | null | undefined }) {
   const { data, error } = useQuery({ ...questDetailOptions(id), ...useQuestFallback() });
+  const back = <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>;
   return (
-    <section aria-label="Quest detail" className="min-w-0">
-      <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>
-      <div className="flex min-w-0 flex-col pb-5">
-        {error && <p role="alert" className={reason}>{error.message}</p>}
-        <Reveal loading={!data && !error} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
-        {data && <>
-        <header className="mb-1 flex min-w-0 items-start justify-between gap-3 border-b border-line bg-bg-2 px-3 pt-4 pb-3">
-          <div className="min-w-0">
-            <span className={pill(data.status)}><Swap value={statusLabel(data.status)} /></span>
-            <h2 className={`${panelTitle} line-clamp-2 wrap-anywhere`} title={data.title}>
-              {shortTitle(data.title)}
-            </h2>
-          </div>
-        </header>
-        {(data.worktree !== null || data.branch !== null) ?
-          <WorkdirBrowser key={data.id} questId={data.id} live={data.activity === "active"} initialPath={initialPath}>
+    <section aria-label="Quest detail" className="h-full min-h-0 min-w-0">
+      <div className="flex h-full min-w-0 flex-col">
+        {!data || (data.worktree === null && data.branch === null) ?
+          <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
+            <div className="sticky top-0 z-2 border-b border-line bg-bg-2">{back}{data && <QuestHeader data={data} />}</div>
+            <div className="p-3 pb-5">
+              {error && <p role="alert" className={reason}>{error.message}</p>}
+              <Reveal loading={!data && !error} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
+                {data && <DetailBody key={data.id} data={data} />}
+              </Reveal>
+            </div>
+          </div> :
+          <WorkdirBrowser key={data.id} questId={data.id} live={data.activity === "active"} initialPath={initialPath}
+            header={<>{back}<QuestHeader data={data} /></>}>
             <DetailBody data={data} />
-          </WorkdirBrowser> : <DetailBody key={data.id} data={data} />}
-        </>}
-        </Reveal>
+          </WorkdirBrowser>}
       </div>
     </section>
   );

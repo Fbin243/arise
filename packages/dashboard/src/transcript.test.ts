@@ -97,7 +97,22 @@ describe("transcript helpers", () => {
         { kind: "prompt", ts: 3000, text: "Review", truncated: false },
       ],
     }]);
-    expect(turns.map((turn) => turn.id)).toEqual(["s1:0", "s1:1"]);
-    expect([...activeTranscriptTurns(turns, [{ agent: "reviewer", startedAt: 2900 }], "s1")]).toEqual(["s1:1"]);
+    expect(turns.map((turn) => [turn.id, turn.turnNumber, turn.lastTurnNumber, turn.started, turn.resumed])).toEqual([["s1:0", 1, 2, 1100, 3000]]);
+    expect([...activeTranscriptTurns(turns, [{ agent: "reviewer", startedAt: 2900 }], "s1")]).toEqual(["s1:0"]);
+    expect([...activeTranscriptTurns(turns, [{ agent: "reviewer", startedAt: 3100 }], "s1")]).toEqual([]);
+  });
+
+  it("keeps follow-up prompts in one entry and splits only when a session resumes after another", () => {
+    const prompt = (ts: number, text: string): TranscriptEntry => ({ kind: "prompt", ts, text, truncated: false });
+    const implementer: TranscriptSession = {
+      ...session, sessionId: "impl", agent: "implementer",
+      entries: [prompt(1000, "Build"), prompt(1200, "Shell finished"), prompt(1300, "Background done"), prompt(4000, "Fix review")],
+    };
+    const reviewer: TranscriptSession = { ...session, sessionId: "rev", agent: "reviewer", created: 2000, entries: [prompt(2000, "Review"), prompt(2100, "Tool result")] };
+    const turns = transcriptTurns([implementer, reviewer]);
+    expect(turns.map((turn) => [turn.id, turn.turnNumber, turn.lastTurnNumber, turn.entries.length])).toEqual([
+      ["impl:0", 1, 3, 3], ["rev:0", 1, 2, 2], ["impl:3", 4, 4, 1],
+    ]);
+    expect(implementer.entries).toHaveLength(4);
   });
 });

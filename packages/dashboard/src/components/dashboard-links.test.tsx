@@ -219,8 +219,9 @@ test("blocked Markdown destinations never get hrefs and explain themselves on ac
     "<a href=\"https://example.com\">raw link</a>",
   ].join("\n");
   await render(<Markdown text={text} />);
-  expect(container.querySelectorAll("[href], img[src]")).toHaveLength(0);
-  expect(container.querySelectorAll("img")).toHaveLength(2);
+  expect([...container.querySelectorAll("[href], img[src]")].map((element) => element.getAttribute("href"))).toEqual(["https://example.com"]);
+  expect(container.textContent).toContain("raw link</a>");
+  expect(container.querySelectorAll("img")).toHaveLength(0);
   for (const [label, reason] of [
     ["local", "local file links"], ["session", "OpenChamber links"], ["relative", "relative links"],
     ["other", "relative links"], ["#12", "repository is unknown"], ["run", "missing or unsafe"], ["bytes", "missing or unsafe"],

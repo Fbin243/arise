@@ -296,7 +296,7 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
     expect(guidance.value).toBe("keep draft");
     expect(steer.value).toBe("independent draft");
     expect(turns.mock.calls.length).toBe(calls);
-    expect(host.querySelectorAll("time")).toHaveLength(0);
+    expect(host.querySelectorAll("time")).toHaveLength(3);
     await submit(guidance);
     expect(guidance.value).toBe("keep draft");
     expect(host.textContent).toContain("Please retry");

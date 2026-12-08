@@ -157,3 +157,21 @@ test("board reveals a hidden quest that page find selected", async () => {
   expect(laneCards("Quest done")).toHaveLength(23);
   expect(laneCards("Quest done").at(-1)).toBe("q003");
 });
+
+test("terminated history stays separate and bounded with ten thousand loaded quests", async () => {
+  const stopped = Array.from({ length: 10000 }, (_, index) => ({
+    ...quest(index + 1, "terminated"), status: "terminated",
+  }));
+  const opened: string[] = [];
+  await render(<Board quests={[...stopped, quest(10001)]} open={null} onOpen={(id) => opened.push(id)} />);
+  expect(laneCards("Terminated")).toHaveLength(10);
+  expect(laneCards("Terminated")[0]).toBe("q10000");
+  expect(laneCards("Quest done")).toEqual(["q10001"]);
+  expect(container.querySelectorAll("[data-nav-item]")).toHaveLength(11);
+  const more = container.querySelector<HTMLButtonElement>('[aria-label="Show more in Terminated"]');
+  expect(more?.textContent).toBe("Show more (9990)");
+  await act(async () => more?.click());
+  expect(laneCards("Terminated")).toHaveLength(20);
+  await act(async () => container.querySelector<HTMLButtonElement>('[data-nav-item="q10000"]')?.click());
+  expect(opened).toEqual(["q10000"]);
+});

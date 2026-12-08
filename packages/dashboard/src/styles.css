@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @import "./motion.css";
+@source "../node_modules/streamdown/dist/*.js";
+@source "../node_modules/@streamdown/code/dist/*.js";
+
+@custom-variant dark (&:where(:root:not([data-theme="light"]) *));
 
 @font-face {
   font-family: "Chakra Petch";
@@ -121,6 +125,16 @@
   }
 }
 
+@theme inline {
+  --color-foreground: var(--color-fg);
+  --color-background: var(--color-panel);
+  --color-border: var(--color-line);
+  --color-muted-foreground: var(--color-dim);
+  --color-sidebar: var(--color-bg-2);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: var(--color-accent-ink);
+}
+
 @utility frame {
   position: relative;
   &::before,
@@ -142,6 +156,36 @@
     right: -1px;
     bottom: -1px;
     border-width: 0 2px 2px 0;
+  }
+}
+
+@utility markdown-arise {
+  --color-muted: var(--color-panel-2);
+
+  & :where(h1, h2, h3, h4, h5, h6) {
+    margin-top: 0.75rem;
+    margin-bottom: 0.25rem;
+    font-family: var(--font-display);
+    letter-spacing: 0.025em;
+  }
+  & h1 {
+    font-size: var(--text-lg);
+  }
+  & h2 {
+    font-size: var(--text-base);
+  }
+  & h3 {
+    font-size: var(--text-md);
+  }
+  & :where(h4, h5, h6) {
+    font-size: var(--text-sm);
+  }
+  & :where(th, td) {
+    padding: 0.25rem 0.5rem;
+    font-size: var(--text-xs);
+  }
+  & :where(pre, code) {
+    font-size: var(--text-xs);
   }
 }
 
@@ -748,4 +792,66 @@ nav[aria-label="Main"] a:focus {
     sys-reveal 0.7s steps(14, end) backwards,
     sys-glitch 6s linear 1s infinite;
   text-shadow: 0 0 18px color-mix(in srgb, var(--color-bad) 35%, transparent);
+}
+
+.scroll-quiet {
+  scrollbar-width: none;
+}
+
+.scroll-quiet::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-host {
+  position: relative;
+}
+
+.scroll-indicator {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  z-index: 2;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--color-dim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out;
+}
+
+.scroll-host:hover > .scroll-indicator,
+.scroll-indicator[data-visible] {
+  opacity: 0.55;
+}
+
+.scroll-indicator[data-overflow="none"] {
+  display: none;
+}
+
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 6;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  position: absolute;
+  inset: 0 2px 0 3px;
+  content: "";
+  background: transparent;
+  transition: background 120ms ease-out;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after {
+  background: var(--color-accent);
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
 }

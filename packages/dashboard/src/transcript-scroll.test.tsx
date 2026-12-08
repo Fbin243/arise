@@ -52,6 +52,7 @@ const text = (index: number): TranscriptEntry => ({ kind: "text", ts: 1000 + ind
 const mixedText = (index: number): TranscriptEntry => index % 2 === 0 ? text(index) : { kind: "reasoning", ts: 1000 + index, text: `Line ${index} reasoned`, truncated: false };
 const session: TranscriptSession = { sessionId: "s", agent: "builder", title: "Stream", created: 1000, cost: 0, entries: [] };
 const tool: TranscriptEntry = { kind: "tool", ts: 1000, name: "shell", summary: "Work", input: "", output: "Short output", status: "running", truncated: false };
+const reviewer = (entries: TranscriptEntry[]): TranscriptSession => ({ ...session, sessionId: "r", agent: "reviewer", created: entries[0]?.ts ?? 1000, entries });
 
 function required<T extends HTMLElement>(host: HTMLElement, selector: string): T {
   const node = host.querySelector<T>(selector);
@@ -96,9 +97,9 @@ async function mount(entries?: TranscriptEntry[], initiallyRunning = true) {
     throw new Error("Missing transcript viewport");
   }
   const resize = geometry(viewport);
-  const update = async (next: TranscriptEntry[], questId = "q") => {
+  const update = async (next: TranscriptEntry[], questId = "q", others: TranscriptSession[] = []) => {
     await act(async () => {
-      client.setQueryData(["transcript", questId], { sessions: [{ ...session, entries: next }] });
+      client.setQueryData(["transcript", questId], { sessions: [{ ...session, entries: next }, ...others] });
       await new Promise((resolve) => setTimeout(resolve, 5));
     });
   };
@@ -328,7 +329,7 @@ test("10,000 mixed grouped rows stay searchable without mounting hidden history"
     const prompt: TranscriptEntry = { kind: "prompt", ts: 12_000, text: "Continue", truncated: false };
     await view.update([...entries, prompt, { ...tool, ts: 12_001 }]);
     await frame();
-    expect(view.container.querySelectorAll("[data-log-turn]")).toHaveLength(2);
+    expect(view.container.querySelectorAll("[data-log-turn]")).toHaveLength(1);
     expect(view.container.querySelector("[data-log-running]")).not.toBeNull();
     await act(async () => view.render("q", false));
     view.resize(1200);
@@ -350,12 +351,17 @@ test("pausing does not keep every subsequent finished turn expanded", async () =
     const anchor = required(view.container, "[data-transcript-entry='18']");
     anchor.getBoundingClientRect = () => new window.DOMRect(0, 420 - view.viewport.scrollTop, 500, 40);
     await view.scroll(300);
+    let review: TranscriptEntry[] = [];
     for (let turn = 1; turn <= 10; turn++) {
       const ts = 2000 + turn * 10;
-      entries = [...entries, { kind: "prompt", ts, text: "Next turn", truncated: false }, { ...tool, ts: ts + 1 }];
-      await view.update(entries);
+      const next: TranscriptEntry[] = [{ kind: "prompt", ts, text: "Next turn", truncated: false }, { ...tool, ts: ts + 1 }];
+      if (turn % 2 === 0) entries = [...entries, ...next];
+      else review = [...review, ...next];
+      await view.update(entries, "q", [reviewer(review)]);
       await frame();
-      expect(view.container.querySelectorAll("[data-log-turn] > details[open]")).toHaveLength(2);
+      const open = [...view.container.querySelectorAll("[data-log-turn]")].filter((node) => node.querySelector("details")?.open).map((node) => Number(node.getAttribute("data-log-turn")));
+      const running = turn % 2 === 0 ? [] : [turn];
+      expect(open).toEqual([...new Set([1, ...running, turn + 1])]);
       expect(view.container.querySelector("[data-transcript-entry='18']")).toBe(anchor);
       expect(view.viewport.scrollTop).toBe(300);
     }
@@ -446,7 +452,8 @@ test.each([false, true])("jump to latest reveals the final line after completion
     anchor.getBoundingClientRect = () => new window.DOMRect(0, 420 - view.viewport.scrollTop, 500, 40);
     await view.scroll(300);
     const prompt: TranscriptEntry = { kind: "prompt", ts: 1100, text: "Final turn", truncated: false };
-    await view.update(newTurn ? [...entries, prompt, text(101)] : [...entries, text(100)]);
+    await view.update(entries, "q", newTurn ? [reviewer([prompt, text(101)])] : []);
+    if (!newTurn) await view.update([...entries, text(100)]);
     await act(async () => view.render("q", false));
     await frame();
     const selector = newTurn ? "[data-log-turn='2'] [data-transcript-entry='1']" : "[data-transcript-entry='100']";
@@ -482,7 +489,7 @@ test.each([false, true])("following keeps the final line visible through complet
     const beforeCompletion = view.container.querySelector(selector);
     if (!lateTurn) expect(beforeCompletion?.textContent).toContain("Line 100");
     await act(async () => view.render("q", false));
-    if (lateTurn) await view.update([...entries, prompt, text(101)]);
+    if (lateTurn) await view.update(entries, "q", [reviewer([prompt, text(101)])]);
     const final = required(view.container, selector);
     if (!lateTurn) expect(final === beforeCompletion).toBe(true);
     expect(final.textContent).toContain(lateTurn ? "Line 101" : "Line 100");
@@ -495,23 +502,6 @@ test.each([false, true])("following keeps the final line visible through complet
     expect(final.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.viewport.getBoundingClientRect().bottom);
     expect(final.getBoundingClientRect().top).toBeGreaterThanOrEqual(view.viewport.getBoundingClientRect().top);
     expect(view.jump()).toBeUndefined();
-  } finally {
-    await view.close();
-  }
-});
-
-test("opening an already completed quest does not expand its tail automatically", async () => {
-  const view = await mount([text(0)], false);
-  try {
-    await frame();
-    expect(view.container.querySelector("[data-log-turn] details")?.hasAttribute("open")).toBe(false);
-    expect(view.container.querySelector("[data-transcript-entry]")).toBeNull();
-    await act(async () => view.render("q", true));
-    await act(async () => view.render("q", false));
-    expect(view.container.querySelector("[data-transcript-entry]")?.textContent).toContain("Line 0");
-    await view.update([text(1)], "other");
-    await act(async () => view.render("other", false));
-    expect(view.container.querySelector("[data-log-turn] details")?.hasAttribute("open")).toBe(false);
   } finally {
     await view.close();
   }

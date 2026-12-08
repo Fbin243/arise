@@ -7,7 +7,8 @@ import type { DiffLine, FileChange, FilePatch } from "../../workdir-api";
 import { DiffView } from "./DiffView";
 import { FileTree } from "./FileTree";
 import { changedRows } from "./tree-model";
-import { resizeValue, WorkspaceLayout } from "./WorkspaceLayout";
+import { paneLimits, WorkspaceLayout } from "./WorkspaceLayout";
+import { resizeValue } from "../ResizeHandle";
 
 const window = new Window({ url: "http://workdir.test" });
 const frames = new Map<number, FrameRequestCallback>();
@@ -169,6 +170,11 @@ test("quest workspace preserves interaction alongside independent file and explo
     const handle = handles[0];
     await act(async () => handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
     expect(view.container.querySelector<HTMLElement>(".quest-workspace")?.style.getPropertyValue("--file-width")).not.toBe("");
+    const workspace = view.container.querySelector<HTMLElement>(".quest-workspace");
+    if (!workspace) throw new Error("Missing workspace");
+    Object.defineProperty(workspace, "clientWidth", { get: () => 1400, configurable: true });
+    expect(paneLimits(workspace, "explorer")).toMatchObject({ vertical: false, min: 180, max: 1080 });
+    expect(view.container.querySelector("[data-workspace-quest-host] [data-scroll-indicator]")).not.toBeNull();
     const close = view.container.querySelector<HTMLButtonElement>('[data-workspace-file] button');
     await act(async () => close?.click());
     expect(closed).toBe(1);
