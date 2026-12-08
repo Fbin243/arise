@@ -1,8 +1,16 @@
-# arise
+<p align="center">
+  <img src="packages/dashboard/public/mark.svg" alt="arise logo" width="80" height="80">
+</p>
+
+<h1 align="center">arise</h1>
+
+<p align="center">Durable pipelines for agents, scripts and human decisions.</p>
 
 arise is a local daemon for durable pipelines of AI agents, scripts, approvals and event-driven waits. Each run is a **quest**: it survives restarts, can wait for a human decision and records an event timeline.
 
 Use the web dashboard, CLI, HTTP API, MCP server or chat channels. Extend arise with YAML configuration, scripts and reviewed packs.
+
+![Illustrated overview of arise: combine agents and scripts, wait for approvals and events, and keep a durable quest timeline.](docs/images/arise-overview.svg)
 
 ## Prerequisites
 
