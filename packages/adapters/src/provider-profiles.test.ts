@@ -2,15 +2,15 @@ import { expect, test } from "bun:test";
 import { OpenCode } from "@opencode/client";
 import { ProviderProfiles, isQuotaError, providerProfiles } from "./provider-profiles.js";
 import { memoryProfileSettings } from "./profile-settings.js";
-import type { UsageCredential } from "./profile-usage.js";
 import type { ProfileUsage } from "@arise/sdk/ports";
 import { ClaudeAccounts } from "./claude-accounts.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import type { Host } from "./opencode-client.js";
 
 function setup(
-  readUsage: (credential: UsageCredential) => Promise<ProfileUsage>,
+  readUsage: (credential: Awaited<ReturnType<Host["credential"]["list"]>>[number]) => Promise<ProfileUsage>,
   provider = "openai",
   autoSwitch = true,
   accounts?: ClaudeAccounts,
@@ -36,7 +36,7 @@ function setup(
     { preconnect: fetch.preconnect },
   );
   const client = OpenCode.make({ baseUrl: "http://runtime.test", fetch: request });
-  const host = {
+  const host: Host = {
     ...client,
     sessions: client.session,
     close: async () => undefined,
@@ -73,7 +73,7 @@ test("native Claude entries cannot pretend to rotate independent accounts in a s
   expect(calls.some((call) => call.endsWith("/activate"))).toBe(false);
 });
 
-test("isolated Claude accounts never auto-rotate before new sessions or on quota errors", async () => {
+test("isolated Claude accounts without transfer support never auto-rotate", async () => {
   const root = await mkdtemp(join(tmpdir(), "arise-native-profiles-"));
   try {
     const accounts = new ClaudeAccounts(root);
@@ -106,7 +106,71 @@ test("isolated Claude accounts never auto-rotate before new sessions or on quota
     expect((await fixture.manager.list()).find((profile) => profile.id === "b")?.usage.status).toBe("available");
     expect(await fixture.manager.report("claude-agent", error, "b")).toBeUndefined();
     expect(fixture.calls.filter((call) => call.endsWith("/activate"))).toHaveLength(0);
-    expect((await fixture.manager.list()).find((profile) => profile.id === "a")?.usage.message).toContain("New sessions only.");
+    expect((await fixture.manager.list()).find((profile) => profile.id === "a")?.usage.message).toContain("Isolated Claude Code account.");
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("transfer-capable Claude hosts switch isolated accounts and reuse an already active eligible target", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arise-native-rotation-"));
+  try {
+    const accounts = new ClaudeAccounts(root);
+    for (const id of ["a", "b"]) accounts.bind(id, join(accounts.root, crypto.randomUUID(), "claude"));
+    const f = setup(unknownUsage, "claude-agent", true, accounts);
+    f.host.switchNativeAccount = async () => undefined;
+    const error = { message: "Claude Code subscription limit reached." };
+    expect(await f.manager.report("claude-agent", error, "a")).toBe("b");
+    expect(await f.manager.report("claude-agent", error, "a")).toBe("b");
+    expect(f.calls.filter((call) => call.endsWith("/activate"))).toEqual(["POST /api/credential/b/activate"]);
+    expect((await f.manager.list()).find((profile) => profile.id === "b")?.usage.status).toBe("unavailable");
+    expect(await f.manager.report("claude-agent", error, "b")).toBeUndefined();
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("native preflight skips exhausted accounts and ranks isolated candidates by available quota", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arise-native-preflight-"));
+  try {
+    const accounts = new ClaudeAccounts(root);
+    for (const id of ["a", "b", "d"]) accounts.bind(id, join(accounts.root, crypto.randomUUID(), "claude"));
+    const f = setup(
+      async (credential) => ({
+        status: credential.id === "a" ? "exhausted" : "available",
+        windows: [{ name: "5-hour", usedPercent: credential.id === "b" ? 80 : 20 }],
+        checkedAt: Date.now(),
+      }),
+      "claude-agent",
+      true,
+      accounts,
+    );
+    f.credentials.push({ id: "d", integrationID: "claude-agent", label: "Work 2", active: false, value: { type: "key", key: "fake" } });
+    f.host.switchNativeAccount = async () => undefined;
+    expect(await f.manager.prepare("claude-agent")).toBe("d");
+    expect(await f.manager.prepare("claude-agent")).toBe("d");
+    expect(f.calls.filter((call) => call.endsWith("/activate"))).toEqual(["POST /api/credential/d/activate"]);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("native automatic switching excludes shared and unauthenticated profiles and respects the off toggle", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arise-native-exclusions-"));
+  try {
+    const accounts = new ClaudeAccounts(root);
+    accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
+    const f = setup(unknownUsage, "claude-agent", true, accounts);
+    f.host.switchNativeAccount = async () => undefined;
+    const error = { message: "usage_limit_reached", status: 429 };
+    expect(await f.manager.report("claude-agent", error, "a")).toBeUndefined();
+    accounts.bind("b", join(accounts.root, crypto.randomUUID(), "claude"));
+    f.host.nativeAuth = async (id) => id !== "b";
+    expect(await f.manager.report("claude-agent", error, "a")).toBeUndefined();
+    f.host.nativeAuth = async () => true;
+    f.manager.updateSettings({ autoSwitch: false });
+    expect(await f.manager.report("claude-agent", error, "a")).toBeUndefined();
+    expect(f.calls.some((call) => call.endsWith("/activate"))).toBe(false);
   } finally {
     await rm(root, { recursive: true });
   }

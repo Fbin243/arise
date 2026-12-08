@@ -25,6 +25,11 @@ test("account identity and session pins survive restart without storing authenti
     expect(() => accounts.bind("credential-one", second)).toThrow("cannot be changed");
     accounts.bind("two", second);
     expect(() => accounts.pin("session-one", "two")).toThrow("cannot be changed");
+    expect(() => accounts.move("session-one", "wrong", "two")).toThrow("changed during transfer");
+    expect(() => accounts.move("session-one", "credential-one", "unknown")).toThrow("not isolated");
+    accounts.move("session-one", "credential-one", "two");
+    expect(new ClaudeAccounts(root).credential("session-one")).toBe("two");
+    expect(accounts.credential("session-one")).toBe("two");
   } finally {
     await rm(root, { recursive: true });
   }
@@ -70,6 +75,25 @@ test("staged binding rollback persists atomically and never unbinds session-owne
     accounts.pin("session", "saved");
     expect(() => accounts.unbind("saved")).toThrow("still owns sessions");
     expect(accounts.directory("saved")).toBe(directory);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("failed account transfer persistence keeps both the in-memory and durable session pin unchanged", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arise-transfer-pin-"));
+  const file = join(root, "native-accounts.json");
+  try {
+    const accounts = new ClaudeAccounts(root);
+    for (const id of ["a", "b"]) accounts.bind(id, join(accounts.root, crypto.randomUUID(), "claude"));
+    accounts.pin("session", "a");
+    await rename(file, `${file}.backup`);
+    await mkdir(file);
+    expect(() => accounts.move("session", "a", "b")).toThrow();
+    expect(accounts.credential("session")).toBe("a");
+    await rm(file, { recursive: true });
+    await rename(`${file}.backup`, file);
+    expect(new ClaudeAccounts(root).credential("session")).toBe("a");
   } finally {
     await rm(root, { recursive: true });
   }

@@ -13,12 +13,14 @@ interface QuotaScenario {
   switchTo: (report: number) => string | undefined;
   model?: string;
   error?: { type: string; message: string; status?: number; response?: { body: string } };
+  nativeTransfer?: "success" | "failure";
 }
 
 async function quotaRun(scenario: QuotaScenario) {
   const subscribers: ReturnType<typeof createEventStream<RemoteEvent>>[] = [];
   const reports: string[] = [];
   const prompts: string[] = [];
+  const transfers: string[] = [];
   let signal = Promise.withResolvers<void>();
   let round = 0;
   const host = fakeHost(() => (round <= scenario.failed ? "failed" : "succeeded"));
@@ -28,6 +30,12 @@ async function quotaRun(scenario: QuotaScenario) {
     return stream;
   }) as Host["event"]["subscribe"];
   host.prepareProvider = async () => "profile-a";
+  if (scenario.nativeTransfer !== undefined) {
+    host.switchNativeAccount = async (session, expected, credential) => {
+      transfers.push(`${session}:${expected}:${credential}`);
+      if (scenario.nativeTransfer === "failure") throw new Error("Native transcript transfer failed");
+    };
+  }
   host.reportProviderQuota = async (provider, error, expected) => {
     reports.push(`${provider}:${expected}:${error.status}`);
     const next = scenario.switchTo(reports.length);
@@ -63,7 +71,7 @@ async function quotaRun(scenario: QuotaScenario) {
   );
   for (const subscriber of subscribers) subscriber.close();
   await runtime.close();
-  return { result, reports, prompts, activity };
+  return { result, reports, prompts, activity, transfers };
 }
 
 test("a quota failure with a switched credential re-prompts the same session once and finishes", async () => {
@@ -94,12 +102,68 @@ test("a quota failure without a switch fails the run and replays nothing", async
   expect(run.activity.filter((text) => text.startsWith("Usage limit"))).toEqual([]);
 });
 
-test("native Claude quota fails closed even if a host claims another account was selected", async () => {
+test("native Claude quota fails closed without a transcript transfer capability", async () => {
   const run = await quotaRun({ events: 1, failed: 1, switchTo: () => "profile-b", model: "claude-agent/same-model" });
   expect(run.result).toBeInstanceOf(Error);
   expect(run.reports).toEqual(["claude-agent:profile-a:429"]);
   expect(run.prompts).toEqual(["hi"]);
   expect(run.activity.filter((text) => text.startsWith("Usage limit"))).toEqual([]);
+});
+
+test("native Claude quota transfers the session before continuing with the same model", async () => {
+  const run = await quotaRun({
+    events: 1,
+    failed: 1,
+    switchTo: () => "profile-b",
+    model: "claude-agent/same-model",
+    nativeTransfer: "success",
+  });
+  expect(run.result).toMatchObject({ text: "hello from oc", sessionId: "ses-1", model: "claude-agent/same-model" });
+  expect(run.transfers).toEqual(["ses-1:profile-a:profile-b"]);
+  expect(run.reports).toEqual(["claude-agent:profile-a:429"]);
+  expect(run.prompts).toEqual(["hi", expect.stringContaining("continue from where you stopped")]);
+});
+
+test("native Claude transcript transfer failure stops without a continuation prompt", async () => {
+  const run = await quotaRun({
+    events: 1,
+    failed: 1,
+    switchTo: () => "profile-b",
+    model: "claude-agent/same-model",
+    nativeTransfer: "failure",
+  });
+  expect(String(run.result)).toContain("Native transcript transfer failed");
+  expect(run.transfers).toEqual(["ses-1:profile-a:profile-b"]);
+  expect(run.prompts).toEqual(["hi"]);
+});
+
+test("native Claude continuation uses each new account and stops at the switch limit", async () => {
+  const run = await quotaRun({
+    events: 20,
+    failed: 20,
+    switchTo: (n) => `profile-${n}`,
+    model: "claude-agent/same-model",
+    nativeTransfer: "success",
+  });
+  expect(run.result).toBeInstanceOf(Error);
+  expect(run.prompts).toHaveLength(9);
+  expect(run.transfers).toHaveLength(8);
+  expect(run.transfers.slice(0, 2)).toEqual(["ses-1:profile-a:profile-1", "ses-1:profile-1:profile-2"]);
+  expect(run.reports.slice(0, 3)).toEqual(["claude-agent:profile-a:429", "claude-agent:profile-1:429", "claude-agent:profile-2:429"]);
+});
+
+test("native Claude stops without transfer when no new account is available or the session recovered", async () => {
+  for (const scenario of [
+    { failed: 1, switchTo: () => undefined },
+    { failed: 1, switchTo: () => "profile-a" },
+    { failed: 0, switchTo: () => "profile-b" },
+  ]) {
+    const run = await quotaRun({ ...scenario, events: 1, model: "claude-agent/same-model", nativeTransfer: "success" });
+    expect(run.transfers).toEqual([]);
+    expect(run.prompts).toEqual(["hi"]);
+    if (scenario.failed === 1) expect(run.result).toBeInstanceOf(Error);
+    else expect(run.result).toMatchObject({ sessionId: "ses-1" });
+  }
 });
 
 test("a switch while the session recovered by itself does not re-prompt", async () => {

@@ -34,6 +34,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Isolated Claude Agent accounts can switch after quota exhaustion while preserving the session ID, model and transferable transcript. Claude Code sign-in accepts authenticated Team and Enterprise subscriptions as well as Pro and Max (#412).
 - Resuming an agent session no longer resends its system prompt after a daemon restart: the prompt fingerprint is kept in the OpenCode session metadata, legacy sessions are checked against their history once, and compaction clears the fingerprint so the prompt is sent again. Guardrail retries continue the session the first attempt created instead of opening a new one.
 - Override vulnerable transitive TOML and Zod versions pulled in by the OpenCode plugin with TOML 5.0.1 and Zod 4.6.7.
 

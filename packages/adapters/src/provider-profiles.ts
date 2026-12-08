@@ -99,7 +99,8 @@ export class ProviderProfiles {
   private async displayUsage(credential: Credential): Promise<ProfileUsage> {
     const usage = await this.quota(credential);
     if (credential.integrationID !== "claude-agent") return usage;
-    const identity = this.host.nativeAccounts?.directory(credential.id) === undefined ? "Shared Claude Code login." : "New sessions only.";
+    const identity =
+      this.host.nativeAccounts?.directory(credential.id) === undefined ? "Shared Claude Code login." : "Isolated Claude Code account.";
     return { ...usage, message: [identity, usage.message].filter(Boolean).join(" ") };
   }
 
@@ -157,20 +158,34 @@ export class ProviderProfiles {
     });
   }
 
+  private candidates(provider: string, credentials: ProviderProfile[], excluded: string): ProviderProfile[] {
+    return credentials
+      .filter((item) => item.id !== excluded && (provider !== "claude-agent" || this.host.nativeAccounts?.directory(item.id) !== undefined))
+      .map((item) => ({ ...item, active: provider === "claude-agent" ? false : item.active }));
+  }
+
+  private canRotate(provider: string, credential: string): boolean {
+    if (!this.store.read().autoSwitch) return false;
+    return (
+      provider !== "claude-agent" ||
+      (this.host.nativeAccounts?.directory(credential) !== undefined && this.host.switchNativeAccount !== undefined)
+    );
+  }
+
   private async selectAvailable(provider: string, error?: QuotaError, expected?: string): Promise<Selection> {
     const failure = provider === "claude-agent" && error !== undefined ? claudeQuota(error) : error;
     const credentials = (await this.list()).filter((item) => item.provider === provider);
     const nativeReport = provider === "claude-agent" && error !== undefined;
     const active = credentials.find((item) => (nativeReport && expected !== undefined ? item.id === expected : item.active));
     if (!active) return { switched: false };
-    const rotate = provider !== "claude-agent" && this.store.read().autoSwitch;
+    const rotate = this.canRotate(provider, active.id);
     if (expected !== undefined && active.id !== expected) return { id: active.id, switched: rotate };
     if (failure && isQuotaError(failure)) {
       const reset = Math.max(60_000, failure.retryAfterMs ?? 300_000);
       this.blockedUntil.set(active.id, Date.now() + reset);
       this.usage.set(active.id, { status: "exhausted", windows: [], checkedAt: Date.now(), message: "Provider reported exhausted quota." });
     } else if (active.usage.status !== "exhausted") return { id: active.id, switched: false };
-    const candidate = rotate ? selectProfile(credentials, Date.now()) : undefined;
+    const candidate = rotate ? selectProfile(this.candidates(provider, credentials, active.id), Date.now()) : undefined;
     if (candidate && !credentials.some((item) => item.id === candidate.id && item.active)) await this.activate(provider, candidate.id);
     return { id: candidate?.id ?? active.id, switched: candidate !== undefined };
   }

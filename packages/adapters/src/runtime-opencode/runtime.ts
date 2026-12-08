@@ -330,9 +330,12 @@ class OpenCodeSessions implements OpenCodeRuntime {
           : await this.host.sessions.prompt({ sessionID, text: CONTINUE_TEXT });
       await waitPatiently(this.host, sessionID);
       const next = await owner.rotation;
-      if (owner.provider === "claude-agent") return prompt.id;
       if (next === undefined || next === owner.credential || switches >= MAX_SWITCHES) return prompt.id;
       if ((await this.host.sessions.get({ sessionID })).outcome !== "failed") return prompt.id;
+      if (owner.provider === "claude-agent") {
+        if (this.host.switchNativeAccount === undefined || owner.credential === undefined) return prompt.id;
+        await this.host.switchNativeAccount(sessionID, owner.credential, next);
+      }
       owner.credential = next;
       this.onActivity?.({
         questId: a.questId,

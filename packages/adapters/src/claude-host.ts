@@ -10,6 +10,7 @@ import { defaultClaudeHostSources } from "./profile-usage-host.js";
 import { providerFailure } from "./claude-diagnostics.js";
 import { claudeModels } from "./claude-models.js";
 import { prepareClaude, validateClaude } from "./claude-preparation.js";
+import { transferClaudeSession } from "./claude-transfer.js";
 
 interface Options {
   root: string;
@@ -65,6 +66,8 @@ export function claudeHost(base: Host, options: Options): Host {
         : defaultClaudeHostSources(directory);
     },
     nativeAuth: (credential) => authenticated(login, accounts.directory(credential)),
+    switchNativeAccount: (sessionID, expected, credential) =>
+      transferClaudeSession(accounts, (id) => workers.worker(id), { sessionID, expected, credential }),
     withProvider: (provider, credential, run) => workers.withAccount(provider === "claude-agent" ? credential : undefined, run),
     configure: (profiles) => {
       workers.configure(profiles);
