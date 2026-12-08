@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execa } from "execa";
+import { runManagedCommand } from "@arise/sdk";
 import { git } from "./exec.js";
 import { removePaths, splitByPresence } from "./workdir-restore.js";
 import type { SnapshotInfo } from "./workdir-types.js";
@@ -28,7 +28,7 @@ function refOf(questId: string, id: string): string {
 }
 
 function withIndex(dir: string, index: string) {
-  return (args: string[]) => execa("git", args, { cwd: dir, env: { GIT_INDEX_FILE: index } });
+  return (args: string[]) => runManagedCommand(["git", ...args], { cwd: dir, env: { GIT_INDEX_FILE: index }, extendEnv: true });
 }
 
 async function headOf(dir: string): Promise<string | null> {

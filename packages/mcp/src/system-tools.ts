@@ -12,6 +12,14 @@ export function registerSystemTools(ctx: ToolContext): void {
   for (const name of ["arise_system_resume", "arise_resume"]) {
     register(ctx, { name, operation: "system_resume", shape: {}, run: () => unwrap(c.resume.$post()) });
   }
+  register(ctx, { name: "arise_janitor_status", operation: "janitor_status", shape: {}, run: () => unwrap(c.janitor.$get()) });
+  register(ctx, {
+    name: "arise_janitor_dry_run",
+    operation: "janitor_dry_run",
+    shape: {},
+    run: () => unwrap(c.janitor["dry-run"].$post()),
+  });
+  register(ctx, { name: "arise_janitor_run", operation: "janitor_run", shape: {}, run: () => unwrap(c.janitor.run.$post()) });
   register(ctx, { name: "arise_daemon_restart", operation: "daemon_restart", shape: {}, run: () => unwrap(c.restart.$post()) });
   register(ctx, {
     name: "arise_doctor_get",

@@ -51,6 +51,7 @@ export interface EntryInput {
   useCliRunner?: boolean;
   workerModule?: string;
   recoveryModule?: string;
+  supervisorModule?: string;
 }
 
 function surfaceImports(input: EntryInput): string[] {
@@ -99,6 +100,14 @@ export function renderEntry(input: EntryInput): string {
           'if (process.argv[2] === "__arise-upgrade-recover") {',
           `  const { recoveryMain } = await import(${JSON.stringify(input.recoveryModule)});`,
           "  process.exit(await recoveryMain(process.argv.slice(3)));",
+          "}",
+        ]),
+    ...(input.supervisorModule === undefined
+      ? []
+      : [
+          'if (process.argv[2] === "__arise-process-supervisor") {',
+          `  const { processSupervisorMain } = await import(${JSON.stringify(input.supervisorModule)});`,
+          "  process.exit(await processSupervisorMain());",
           "}",
         ]),
     ...(input.useCliRunner === true

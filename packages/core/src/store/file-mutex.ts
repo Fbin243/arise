@@ -1,5 +1,4 @@
 import { Database } from "bun:sqlite";
-import { spawnSync } from "node:child_process";
 import {
   type BigIntStats,
   closeSync,
@@ -14,6 +13,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { isMainThread } from "node:worker_threads";
+import { probeCommand } from "@arise/sdk/process-query";
 
 export interface MutexIo {
   sync: (fd: number) => void;
@@ -63,7 +63,7 @@ function regular(stat: BigIntStats): void {
 function localFilesystem(path: string, platform = process.platform): boolean {
   switch (platform) {
     case "darwin":
-      return spawnSync("/bin/df", ["-l", "-T", "apfs", path], { stdio: "ignore", timeout: 5000 }).status === 0;
+      return probeCommand(["/bin/df", "-l", "-T", "apfs", path], 5000);
     case "linux":
       return [0xef53, 0x794c7630, 0x01021994, 0x58465342, 0x9123683e].includes(statfsSync(path).type);
     default:

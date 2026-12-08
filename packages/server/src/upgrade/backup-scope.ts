@@ -6,6 +6,8 @@ export const BACKUP_EXCLUDES: readonly string[] = [
   "backups",
   "runtime/assets",
   "state/upgrades",
+  "state/ownership",
+  "state/resources",
   "worktrees",
   "tmp",
   "state/home.lock",

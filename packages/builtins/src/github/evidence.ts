@@ -1,4 +1,4 @@
-import { execa } from "execa";
+import { runManagedCommand } from "@arise/sdk";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { EVIDENCE_DIR, EVIDENCE_NOTES } from "../evidence.js";
@@ -55,7 +55,7 @@ export async function readEvidence(worktree: string): Promise<Evidence> {
 }
 
 function gitIn(repoPath: string, args: string[], env: Record<string, string> = {}) {
-  return execa("git", args, { cwd: repoPath, env, reject: false });
+  return runManagedCommand(["git", ...args], { cwd: repoPath, env, extendEnv: true, reject: false });
 }
 
 async function must(repoPath: string, args: string[], env: Record<string, string> = {}): Promise<string> {

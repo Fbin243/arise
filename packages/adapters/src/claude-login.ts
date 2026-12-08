@@ -1,4 +1,5 @@
 import type { ConnectionAttempt, OauthStatus } from "@arise/sdk/ports";
+import { spawnManaged } from "@arise/sdk/managed-process";
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { claudeEnvironment } from "./claude-environment.js";
@@ -11,7 +12,7 @@ interface Process {
 }
 
 interface Attempt {
-  process: Process;
+  process?: Process;
   status: OauthStatus;
   done: Promise<void>;
   directory?: string;
@@ -45,13 +46,21 @@ export class ClaudeLogin {
   private readonly attempts = new Map<string, Attempt>();
   private closed = false;
   constructor(
-    private readonly spawn: (args: string[], timeout: number, directory?: string) => Process,
+    private readonly spawn: (args: string[], timeout: number, directory?: string) => Process | Promise<Process>,
     private readonly allocate?: () => string,
     private readonly remove?: (directory: string) => void,
   ) {}
 
   async check(directory?: string): Promise<void> {
-    const process = this.spawn(["auth", "status", "--json"], 10_000, directory);
+    await this.verify(directory);
+  }
+
+  private async verify(directory?: string, attempt?: Attempt): Promise<void> {
+    const process = await this.spawn(["auth", "status", "--json"], 10_000, directory);
+    if (attempt) {
+      attempt.process = process;
+      if (attempt.status.status !== "pending") process.kill();
+    }
     const results = await Promise.allSettled([new Response(process.stdout).text(), process.exited, new Response(process.stderr).text()]);
     const output = results[0];
     const exited = results[1];
@@ -93,22 +102,22 @@ export class ClaudeLogin {
     }
     const id = `claude:${crypto.randomUUID()}`;
     const directory = this.allocate?.();
-    let process: Process;
+    let launched: Process | Promise<Process>;
     try {
-      process = this.spawn(["auth", "login", "--claudeai"], 600_000, directory);
+      launched = this.spawn(["auth", "login", "--claudeai"], 600_000, directory);
     } catch (error) {
       if (directory !== undefined) this.remove?.(directory);
       throw error;
     }
     const attempt: Attempt = {
-      process,
       status: { status: "pending" },
       done: Promise.resolve(),
       ...(directory === undefined ? {} : { directory }),
     };
     this.attempts.set(id, attempt);
-    attempt.done = this.finish(attempt)
+    attempt.done = this.finish(attempt, launched)
       .catch(() => {
+        if (attempt.status.status !== "pending") return;
         attempt.status = {
           status: "failed",
           message: "Claude Code sign-in could not be completed. Try again with the official Claude Code app.",
@@ -132,12 +141,12 @@ export class ClaudeLogin {
     };
   }
 
-  private async finish(attempt: Attempt): Promise<void> {
-    const results = await Promise.allSettled([
-      attempt.process.exited,
-      this.output(attempt.process.stdout, attempt),
-      this.output(attempt.process.stderr, attempt),
-    ]);
+  private async finish(attempt: Attempt, launched: Process | Promise<Process>): Promise<void> {
+    const process = await launched;
+    attempt.process = process;
+    if (attempt.status.status !== "pending") process.kill();
+    const results = await Promise.allSettled([process.exited, this.output(process.stdout, attempt), this.output(process.stderr, attempt)]);
+    delete attempt.process;
     const exited = results[0];
     if (results.some((result) => result.status === "rejected") || exited?.status !== "fulfilled")
       throw new Error("Claude sign-in process failed");
@@ -150,7 +159,7 @@ export class ClaudeLogin {
       };
       return;
     }
-    await this.check(attempt.directory);
+    await this.verify(attempt.directory, attempt);
     if (attempt.status.status === "pending") attempt.status = { status: "complete" };
   }
 
@@ -193,7 +202,7 @@ export class ClaudeLogin {
     if (!this.attempts.has(id)) return;
     const pending = attempt.status.status === "pending";
     attempt.status = { status: "expired" };
-    if (pending) attempt.process.kill();
+    if (pending) attempt.process?.kill();
     await attempt.done;
     this.cleanup(attempt);
     this.attempts.delete(id);
@@ -218,12 +227,9 @@ export function createClaudeLogin(env: NodeJS.ProcessEnv, root?: string): Claude
     (args, timeout, directory) => {
       const binary = Bun.which("claude", { PATH: env["PATH"] ?? "" });
       if (!binary) throw new Error("Claude Code is not available on the daemon PATH. Install Claude Code and restart Arise.");
-      return Bun.spawn([binary, ...args], {
-        env: claudeEnvironment(env, directory),
-        stdin: "pipe",
-        stdout: "pipe",
-        stderr: "pipe",
-        timeout,
+      return spawnManaged([binary, ...args], { env: claudeEnvironment(env, directory) }).then((process) => {
+        const timer = setTimeout(() => process.kill(), timeout);
+        return { ...process, exited: process.exited.finally(() => clearTimeout(timer)) };
       });
     },
     allocate,

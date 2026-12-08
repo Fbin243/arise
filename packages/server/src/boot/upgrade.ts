@@ -1,5 +1,5 @@
-import { closeSync, existsSync, mkdirSync, openSync, realpathSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { spawnManaged } from "@arise/sdk/managed-process";
 import { join } from "node:path";
 import { UpgradeBootControl } from "../upgrade/boot-control.js";
 import { desktopBoot, desktopCanCommit } from "../upgrade/desktop-handoff.js";
@@ -57,26 +57,23 @@ export async function awaitUpgradeLaunch(home: string, vars: Vars, within = 5000
   throw new Error("upgrade launch acknowledgement timed out before database startup");
 }
 
-function spawnWorker(oldCopy: string, planFile: string, vars: Vars, report: (error: unknown) => void): void {
+async function spawnWorker(oldCopy: string, planFile: string, vars: Vars): Promise<void> {
   const home = readPlan(planFile).home;
   mkdirSync(join(home, "logs"), { recursive: true, mode: 0o700 });
-  const log = openSync(join(home, "logs", "upgrade-worker.log"), "a", 0o600);
   const env = { ...vars };
   delete env["ARISE_PARENT_PID"];
+  delete env["ARISE_PARENT_START_ID"];
   delete env[OPERATION_ENV];
   delete env[NONCE_ENV];
-  try {
-    const child = spawn(oldCopy, [WORKER_ARG, planFile], {
-      cwd: process.cwd(),
-      env,
-      detached: true,
-      stdio: ["ignore", log, log],
-    });
-    child.on("error", report);
-    child.unref();
-  } finally {
-    closeSync(log);
-  }
+  const child = await spawnManaged([oldCopy, WORKER_ARG, planFile], {
+    cwd: process.cwd(),
+    env,
+    handoff: true,
+    output: "ignore",
+    logFile: join(home, "logs", "upgrade-worker.log"),
+  });
+  await child.stdin.end();
+  child.detach();
 }
 
 export interface UpgradeRuntimeDeps {
@@ -112,7 +109,7 @@ export function createUpgradeRuntime(d: UpgradeRuntimeDeps) {
     readinessMs: policy.readinessMs,
     windowMs: 30_000,
     stopWaitMs: SHUTDOWN_GRACE_MS + 2000,
-    spawnWorker: (old, file) => spawnWorker(old, file, d.vars, d.report),
+    spawnWorker: (old, file) => spawnWorker(old, file, d.vars),
     handoff: () => process.kill(process.pid, "SIGTERM"),
     report: d.report,
     deferDrain: (run) => {

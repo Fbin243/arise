@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { ProcessObservation } from "@arise/sdk/process";
 import { type LockDeps, acquireHomeLock, acquireHomeLockWithin, homeLockPath, liveHolder, processLockDeps } from "./home-lock.js";
 
 const dirs: string[] = [];
@@ -39,6 +40,84 @@ function seedGuard(dir: string, evidence: string | Buffer = JSON.stringify({ pid
 }
 
 describe("home lock", () => {
+  test("one coherent observation preserves unknown owners and detects death or reuse", () => {
+    const dir = home();
+    mkdirSync(dirname(homeLockPath(dir)), { recursive: true });
+    const holder = { pid: 10, startId: "recorded" };
+    writeFileSync(homeLockPath(dir), JSON.stringify(holder));
+    let observation: ProcessObservation = { status: "unknown" };
+    let queries = 0;
+    const d: LockDeps = {
+      alive: () => {
+        throw new Error("duplicate liveness query");
+      },
+      startId: () => {
+        throw new Error("duplicate identity query");
+      },
+      observe: () => {
+        queries++;
+        return observation;
+      },
+    };
+    expect(liveHolder(dir, d)).toEqual(holder);
+    expect(queries).toBe(1);
+    observation = { status: "alive", identity: { pid: 10, startId: "recorded", groupId: 10 } };
+    expect(liveHolder(dir, d)).toEqual(holder);
+    observation = { status: "alive", identity: { pid: 10, startId: "reused", groupId: 10 } };
+    expect(liveHolder(dir, d)).toBeUndefined();
+    observation = { status: "dead" };
+    expect(liveHolder(dir, d)).toBeUndefined();
+    expect(queries).toBe(4);
+    expect(JSON.parse(readFileSync(homeLockPath(dir), "utf8"))).toEqual(holder);
+  });
+
+  test("acquisition observes its own start identity only once", () => {
+    let queries = 0;
+    const dir = home();
+    const acquired = acquireHomeLock(dir, 10, {
+      alive: () => true,
+      startId: () => {
+        queries++;
+        return "mine";
+      },
+    });
+    expect(acquired.ok).toBe(true);
+    expect("holder" in acquired ? acquired.holder : undefined).toEqual({ pid: 10, startId: "mine" });
+    expect(queries).toBe(1);
+    if (acquired.ok) {
+      acquired.holder.startId = "changed";
+      acquired.release();
+    }
+    expect(existsSync(homeLockPath(dir))).toBe(false);
+  });
+
+  test("legacy macOS start times cannot evict a live owner after identity normalization", () => {
+    const dir = home();
+    mkdirSync(dirname(homeLockPath(dir)), { recursive: true });
+    const evidence = JSON.stringify({ pid: 10, startId: "Wed Dec  2 09:00:00 2026" });
+    writeFileSync(homeLockPath(dir), evidence);
+    const d = {
+      ...deps({ 10: "utc:Wed Dec  2 02:00:00 2026", 11: "utc:Wed Dec  2 02:00:01 2026" }),
+      sameStart: processLockDeps.sameStart,
+    };
+    expect(acquireHomeLock(dir, 11, d).ok).toBe(false);
+    expect(liveHolder(dir, d)?.pid).toBe(10);
+    expect(readFileSync(homeLockPath(dir), "utf8")).toBe(evidence);
+    expect(acquireHomeLock(dir, 11, { ...d, gone: (pid) => pid === 10 }).ok).toBe(true);
+  });
+
+  test("normalized macOS identities still detect PID reuse and preserve matching live owners", () => {
+    const dir = home();
+    mkdirSync(dirname(homeLockPath(dir)), { recursive: true });
+    writeFileSync(homeLockPath(dir), JSON.stringify({ pid: 10, startId: "utc:Wed Dec  2 02:00:00 2026" }));
+    const d = {
+      ...deps({ 10: "utc:Wed Dec  2 02:00:00 2026", 11: "utc:Wed Dec  2 02:00:01 2026" }),
+      sameStart: processLockDeps.sameStart,
+    };
+    expect(liveHolder(dir, d)?.pid).toBe(10);
+    expect(liveHolder(dir, { ...d, startId: () => "utc:Wed Dec  2 02:00:02 2026" })).toBeUndefined();
+  });
+
   test("unknown liveness or unavailable live start identity cannot evict existing ownership", () => {
     const dir = home();
     mkdirSync(dirname(homeLockPath(dir)), { recursive: true });

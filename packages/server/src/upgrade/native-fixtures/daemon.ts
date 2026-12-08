@@ -3,24 +3,25 @@ import { join } from "node:path";
 import { acquireHomeLock, processLockDeps } from "../../boot/home-lock.js";
 import { readProcessEnv } from "../../boot/env.js";
 import { proofOf, type Readiness } from "../worker-types.js";
+import { spawnManaged } from "@arise/sdk/managed-process";
+import { processSupervisorMain } from "@arise/sdk/process-supervisor";
 
 declare const NATIVE_VERSION: string;
+
+if (process.argv[2] === "__arise-process-supervisor") process.exit(await processSupervisorMain());
 
 const vars = readProcessEnv();
 const control = vars["NATIVE_CONTROL"] ?? "";
 const home = vars["ARISE_HOME"] ?? "";
 const mode = readFileSync(join(control, "mode"), "utf8");
 
-function record(role: string): void {
-  appendFileSync(
-    join(control, "processes"),
-    `${JSON.stringify({ pid: process.pid, startId: processLockDeps.startId(process.pid), role })}\n`,
-  );
+function record(role: string, startId = processLockDeps.startId(process.pid)): void {
+  appendFileSync(join(control, "processes"), `${JSON.stringify({ pid: process.pid, startId, role })}\n`);
 }
 
 if (process.argv[2] === "orphan") {
   record("orphan");
-  writeFileSync(join(control, "orphan-ready"), "ready");
+  writeFileSync(join(control, "orphan-ready"), String(process.pid));
   setInterval(() => {}, 1000);
 } else {
   await daemon();
@@ -28,8 +29,11 @@ if (process.argv[2] === "orphan") {
 
 async function daemon(): Promise<void> {
   const acquired = acquireHomeLock(home, process.pid);
-  if (!acquired.ok) process.exit(21);
-  record(NATIVE_VERSION);
+  if (!acquired.ok) {
+    process.stderr.write(`native home ownership unavailable: ${JSON.stringify(acquired)}\n`);
+    process.exit(21);
+  }
+  record(NATIVE_VERSION, acquired.holder.startId);
   writeFileSync(join(control, `${NATIVE_VERSION}-input`), readFileSync(join(home, "state", "data.txt"), "utf8"));
   const stop = () => {
     acquired.release();
@@ -44,8 +48,8 @@ async function daemon(): Promise<void> {
     process.exit(23);
   }
   if (NATIVE_VERSION === "new" && mode === "orphan") {
-    const orphan = Bun.spawn([process.execPath, "orphan"], { env: vars, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
-    orphan.unref();
+    const orphan = await spawnManaged([process.execPath, "orphan"], { env: vars, output: "ignore" });
+    await orphan.stdin.end();
     while (!existsSync(join(control, "orphan-ready"))) await Bun.sleep(10);
     acquired.release();
     process.exit(24);

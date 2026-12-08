@@ -13,6 +13,7 @@ import { createApp, type HttpDeps } from "../http/app.js";
 import { defaultOrigins } from "../http/origin.js";
 import { ApiAuth } from "../http/auth.js";
 import { Hono } from "hono";
+import type { ProcessJanitor } from "../infra/process-janitor.js";
 
 const fakeAccounts: AccountsPort = {
   models: () => Promise.resolve([{ ref: "anthropic/claude-haiku-5-5", provider: "anthropic", name: "Haiku" }]),
@@ -57,6 +58,7 @@ export function setup(
     doctorTranscript?: ServiceOptions["doctorTranscript"];
     dbPath?: string;
     modules?: ServiceOptions["modules"];
+    janitor?: ProcessJanitor;
   } = {},
 ) {
   const { telemetry, onRegistriesReload, staticHandler } = hooks;
@@ -100,6 +102,7 @@ export function setup(
     allowedOrigins: defaultOrigins(7777),
     stopFile: join(dir, "STOP"),
     staticHandler,
+    janitor: hooks.janitor,
     ...(transcript === undefined ? {} : { transcript }),
   });
   const app = new Hono()

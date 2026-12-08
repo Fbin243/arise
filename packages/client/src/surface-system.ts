@@ -3,6 +3,9 @@ import { surfaceOperation as op } from "./surface-contract.js";
 export const systemSurface = {
   system_health: op("GET", "/api/health", "R"),
   system_status: op("GET", "/api/status", "R"),
+  janitor_status: op("GET", "/api/janitor", "R"),
+  janitor_dry_run: op("POST", "/api/janitor/dry-run", "N"),
+  janitor_run: op("POST", "/api/janitor/run", "D"),
   system_stop: op("POST", "/api/stop", "W"),
   system_resume: op("POST", "/api/resume", "D"),
   daemon_restart: op("POST", "/api/restart", "D"),

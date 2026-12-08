@@ -6,7 +6,8 @@ import { Journal, journalDir } from "./journal.js";
 import { createSim } from "./test-support.js";
 import { writePlan } from "./plan.js";
 import { workerMain } from "./worker-main.js";
-import { NONCE_ENV, OPERATION_ENV, realPorts } from "./worker-ports.js";
+import { childOf, NONCE_ENV, OPERATION_ENV, realPorts } from "./worker-ports.js";
+import type { ProcessObservation } from "@arise/sdk/process";
 import { proofOf } from "./worker-types.js";
 
 const cleanups: (() => void)[] = [];
@@ -92,6 +93,29 @@ describe("realPorts processes", () => {
   const waitMs = 30_000;
   const testTimeout = 2 * waitMs + 5_000;
 
+  test("each liveness observation uses one identity query and unknown identities never authorize signalling or restoration", () => {
+    const identity = { pid: 900000, startId: "original", groupId: 900000 };
+    let observation: ProcessObservation = { status: "alive", identity };
+    let queries = 0;
+    const child = childOf(identity.pid, identity.startId, () => {
+      queries++;
+      return observation;
+    });
+    queries = 0;
+    expect(child.alive()).toBe(true);
+    expect(queries).toBe(1);
+    observation = { status: "unknown" };
+    expect(child.alive()).toBe(true);
+    expect(child.stopped?.()).toBe(false);
+    expect(() => child.kill("SIGKILL")).not.toThrow();
+    expect(queries).toBe(4);
+    observation = { status: "alive", identity: { ...identity, startId: "reused" } };
+    expect(child.alive()).toBe(false);
+    expect(() => child.kill("SIGKILL")).not.toThrow();
+    observation = { status: "dead" };
+    expect(child.alive()).toBe(false);
+  });
+
   function script(sim: ReturnType<typeof createSim>, text: string): string {
     const file = join(sim.root, "fake-daemon");
     writeFileSync(file, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
@@ -127,11 +151,11 @@ describe("realPorts processes", () => {
         `echo "$ARISE_HOME|$${OPERATION_ENV}|$${NONCE_ENV}|$ARISE_PARENT_PID|$1" > "${out}"\nps -o pgid= -p $$ > "${pgid}"\nexec sleep 60`,
       );
       const ports = realPorts(plan, { ARISE_PARENT_PID: "4242", EXTRA: "kept" });
-      const child = ports.spawn(file, "op1");
+      const child = await ports.spawn(file, "op1");
       cleanups.push(() => child.kill("SIGKILL"));
       const [env, group] = await Promise.all([readLine(out), readLine(pgid)]);
-      expect(group).toBe(String(child.pid));
-      expect(env).toBe(`${sim.home}|op1|nonce-1||daemon`);
+      expect(Number(group)).toBeGreaterThan(1);
+      expect(env).toBe(`${sim.home}|op1|nonce-1|${group}|daemon`);
       expect(child.alive()).toBe(true);
       expect(child.stopped?.()).toBe(false);
       expect(ports.adopt(child.pid)).toBeUndefined();

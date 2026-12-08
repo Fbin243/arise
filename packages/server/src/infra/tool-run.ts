@@ -1,7 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { procId, procName, resolveRefs } from "@arise/adapters";
+import { spawnManaged } from "@arise/sdk/managed-process";
+import { registerResource, releaseResource, resourceLedgerRoot } from "@arise/sdk";
 import type { AppEnv } from "../app/env.js";
 import type { Tool } from "@arise/core";
 
@@ -24,37 +26,55 @@ export function fillTemplate(text: string, vars: Record<string, string>): string
 export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs = 15000, env: AppEnv): Promise<ToolRun> {
   const argv = [fillTemplate(t.command, vars), ...t.args.map((a) => fillTemplate(a, vars))];
   const dir = await mkdtemp(join(tmpdir(), "arise-tool-"));
+  const ledger = resourceLedgerRoot(env.get("ARISE_HOME"));
+  const ownership = registerResource(ledger, dir, { kind: "tree" });
   const started = Date.now();
   let timedOut = false;
+  let terminated = true;
   try {
-    const childEnv: Record<string, string> = {
+    const childEnv: Record<string, string | undefined> = {
       PATH: env.get("PATH") ?? "",
       HOME: env.get("HOME") ?? "",
+      ARISE_HOME: env.get("ARISE_HOME"),
       ...resolveRefs(t.env, (name) => env.get(name)),
     };
-    const proc = Bun.spawn(argv, {
+    const proc = await spawnManaged(argv, {
       argv0: procName("tool", procId(argv[0] ?? "")),
       cwd: dir,
       env: childEnv,
-      stdout: "pipe",
-      stderr: "pipe",
-      stdin: "ignore",
     });
+    terminated = false;
     const timer = setTimeout(() => {
       timedOut = true;
       proc.kill();
     }, timeoutMs);
-    const [stdout, stderr, exitCode] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
-    clearTimeout(timer);
-    return {
-      ok: exitCode === 0 && !timedOut,
-      exitCode: timedOut ? null : exitCode,
-      timedOut,
-      durationMs: Date.now() - started,
-      stdout: stdout.slice(-LIMIT),
-      stderr: stderr.slice(-LIMIT),
-      argv,
-    };
+    try {
+      await proc.stdin.end();
+      const [stdout, stderr, exitCode] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited.then((code) => {
+          terminated = true;
+          return code;
+        }),
+      ]);
+      return {
+        ok: exitCode === 0 && !timedOut,
+        exitCode: timedOut ? null : exitCode,
+        timedOut,
+        durationMs: Date.now() - started,
+        stdout: stdout.slice(-LIMIT),
+        stderr: stderr.slice(-LIMIT),
+        argv,
+      };
+    } finally {
+      clearTimeout(timer);
+      if (!terminated) {
+        proc.kill();
+        await proc.exited;
+        terminated = true;
+      }
+    }
   } catch (e) {
     return {
       ok: false,
@@ -66,6 +86,6 @@ export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs =
       argv,
     };
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    if (terminated) releaseResource(ledger, ownership);
   }
 }

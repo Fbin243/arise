@@ -1,4 +1,4 @@
-import { execa } from "execa";
+import { runManagedCommand } from "@arise/sdk";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { git } from "./exec.js";
@@ -58,7 +58,7 @@ export async function revertHunks(dir: string, file: RestorePath, ids: string[],
   const missing = ids.filter((id) => !found.has(id));
   if (parsed.binary || missing.length > 0) return { ok: false, reason: "stale", missing };
   const patch = selectedPatch(parsed, rel, chosen);
-  const applied = await execa("git", ["apply", "-R", "--whitespace=nowarn", "-"], { cwd: dir, input: patch, reject: false });
+  const applied = await runManagedCommand(["git", "apply", "-R", "--whitespace=nowarn", "-"], { cwd: dir, input: patch, reject: false });
   if (applied.exitCode !== 0) return { ok: false, reason: "conflict", message: applied.stderr.trim() };
   return { ok: true };
 }

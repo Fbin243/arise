@@ -39,6 +39,7 @@ import { FileLog } from "../infra/logger.js";
 import { completionNamer } from "../infra/namer.js";
 import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
+import { ProcessJanitor, janitorSummary } from "../infra/process-janitor.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
 import { awaitUpgradeLaunch, createUpgradeRuntime, resolveUpgradeBoot } from "./upgrade.js";
@@ -139,7 +140,10 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
     runtime,
     repo: createGitRepo(cfg.worktreeRoot),
     workdir: createScratchDirs(),
-    shell: createShellRunner(summaryModel === undefined ? {} : { summarize: completionSummarizer(runtime.complete, summaryModel) }),
+    shell: createShellRunner({
+      env: env.inherited(),
+      ...(summaryModel === undefined ? {} : { summarize: completionSummarizer(runtime.complete, summaryModel) }),
+    }),
   };
   const moduleHost = new ModuleHost({
     assetsDir: roots.builtins,
@@ -192,12 +196,12 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
   );
 }
 
-function prepare(service: QuestService, infra: Infrastructure, maintenance: boolean): void {
+async function prepare(service: QuestService, infra: Infrastructure, maintenance: boolean): Promise<void> {
   const { cfg, log } = infra;
   infra.pricing.messageCost = createModelsPricing(service.store.catalogs, { warn: (message) => log.warn(message) }).messageCost;
   service.config.loadRepos();
   try {
-    if (!maintenance) ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
+    if (!maintenance) await ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
   } catch (e) {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
@@ -213,6 +217,7 @@ function httpApp(
     url: PublicUrl;
     hosts: HostAllowlist;
     upgrade: ReturnType<typeof createUpgradeRuntime>;
+    janitor: ProcessJanitor;
   },
 ) {
   const { service, cdc, url, hosts } = parts;
@@ -221,6 +226,7 @@ function httpApp(
   const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
   const app = createApp({
     ...parts.upgrade,
+    janitor: parts.janitor,
     auth,
     engine: service,
     accounts,
@@ -277,7 +283,7 @@ function startupLockError(home: string, lock: Extract<Acquired, { ok: false }>):
 async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boot: BootUpgrade | undefined): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
   const service = await initializeOwned(infra, boot);
-  prepare(service, infra, boot !== undefined);
+  await prepare(service, infra, boot !== undefined);
   const cdc = new ChangeBroadcaster(service.store);
   let ready = false;
   const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, { cdc, ready: () => ready });
@@ -318,6 +324,13 @@ async function serveOwned(
   const hosts = new HostAllowlist(cfg.allowedHosts);
   const webhookHosts = new HostAllowlist(cfg.allowedHosts);
   const tunnels = tunnelState(cfg, log, { hosts: webhookHosts, url });
+  const janitor = new ProcessJanitor(join(cfg.home, "state", "ownership"), (report) => {
+    log.info({ report }, "ownership reconciliation");
+    service.bus.emit("arise.janitor.completed", janitorSummary(report), {
+      key: `janitor:${String(report.completedAt)}`,
+      source: "janitor",
+    });
+  });
   const activate = async () => {
     await tunnels.start();
     await producers.activate();
@@ -332,7 +345,7 @@ async function serveOwned(
     activate,
     report: (error) => log.error({ err: errMessage(error) }, "upgrade failed"),
   });
-  const { app, auth } = httpApp(infra, { service, cdc, url, hosts, upgrade });
+  const { app, auth } = httpApp(infra, { service, cdc, url, hosts, upgrade, janitor });
 
   const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host, idleTimeout: 0 });
   const webhooks = Bun.serve({ fetch: createWebhookApp(service, webhookHosts).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });
@@ -340,6 +353,7 @@ async function serveOwned(
   announceUrl(url, `http://127.0.0.1:${cfg.webhookPort}`);
   if (boot === undefined) await activate();
   writePidFile(cfg.home, process.pid, cfg.parentPid);
+  janitor.start();
 
   return {
     service,
@@ -352,6 +366,7 @@ async function serveOwned(
       removePidFile(cfg.home, process.pid);
       service.automation.cron.stop();
       watchdog.stop();
+      janitor.stop();
       cdc.stop();
       tunnels.stop();
       await moduleHost.stopAll();

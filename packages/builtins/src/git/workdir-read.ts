@@ -1,4 +1,4 @@
-import { execa } from "execa";
+import { runManagedCommandBytes } from "@arise/sdk";
 import { existsSync } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -105,8 +105,8 @@ async function readRevision(dir: string, rel: string, opts: ContentOptions): Pro
   const sized = await git(dir, ["cat-file", "-s", spec], false);
   if (sized.exitCode !== 0) return empty;
   const size = Number(sized.stdout.trim());
-  const blob = await execa("git", ["cat-file", "blob", spec], { cwd: dir, encoding: "buffer", reject: false, stripFinalNewline: false });
-  const bytes = blob.stdout.subarray(0, opts.maxBytes);
+  const blob = await runManagedCommandBytes(["git", "cat-file", "blob", spec], { cwd: dir, reject: false });
+  const bytes = Buffer.from(blob.stdout.subarray(0, opts.maxBytes));
   return { ...empty, exists: true, size, truncated: size > bytes.length, ...decoded(bytes) };
 }
 

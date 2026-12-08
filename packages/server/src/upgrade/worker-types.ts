@@ -44,7 +44,7 @@ export interface WorkerPorts {
   now(): number;
   sleep(ms: number): Promise<void>;
   lockHeld(): boolean;
-  spawn(binary: string, operation: string | null): Child;
+  spawn(binary: string, operation: string | null): Child | Promise<Child>;
   adopt(pid: number, startId?: string): Child | undefined;
   readiness(): Promise<Readiness | undefined>;
   commit(): Promise<boolean>;

@@ -52,6 +52,8 @@ describe("MCP structured surface", () => {
 
   it.each([
     ["arise_system_resume", {}],
+    ["arise_janitor_dry_run", {}],
+    ["arise_janitor_run", {}],
     ["arise_daemon_restart", {}],
     ["arise_quest_restart", { id: "q", fromStart: true }],
     ["arise_quest_decide", { id: "q", choice: "approve" }],
@@ -73,6 +75,21 @@ describe("MCP structured surface", () => {
       expect(result.isError).toBe(true);
       expect(result.structuredContent).toMatchObject({ error: { httpStatus: 403 } });
       expect(calls).toHaveLength(0);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("maps janitor preview and apply to their explicit HTTP operations", async () => {
+    const { client, calls } = await setup();
+    try {
+      for (const name of ["arise_janitor_dry_run", "arise_janitor_run"]) {
+        expect((await client.callTool({ name, arguments: {} })).isError).not.toBe(true);
+      }
+      expect(calls.map((call) => [call.method, call.url.pathname])).toEqual([
+        ["POST", "/api/janitor/dry-run"],
+        ["POST", "/api/janitor/run"],
+      ]);
     } finally {
       await client.close();
     }

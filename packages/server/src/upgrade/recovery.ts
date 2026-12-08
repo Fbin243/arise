@@ -68,7 +68,7 @@ function restoreOffline(plan: Plan, journal: Journal, fs: WorkerFs): void {
 
 async function restartUnchanged(plan: Plan, journal: Journal, ports: WorkerPorts): Promise<Outcome> {
   journal.append("aborted", { code: "offline-recovery", message: "pre-swap operation cancelled offline without restoring data" });
-  ports.spawn(plan.dest, null);
+  await ports.spawn(plan.dest, null);
   const deadline = ports.now() + plan.readinessMs;
   while (ports.now() < deadline) {
     const ready = await ports.readiness();

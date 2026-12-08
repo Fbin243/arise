@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { probeProcess, type ProcessObservation } from "@arise/sdk/process";
 import { inspectGuard, type LockHolder, removeStaleGuard, sameInode } from "./home-guard.js";
 
 export interface LockDeps {
@@ -8,6 +9,8 @@ export interface LockDeps {
   startId(pid: number): string;
   gone?(pid: number): boolean;
   comparableGuardIds?(recorded: string, current: string): boolean;
+  sameStart?(recorded: string, current: string): boolean;
+  observe?(pid: number): ProcessObservation;
 }
 
 type GuardConflict = { kind: "live"; pid: number } | { kind: "unverifiable" } | { kind: "stale"; cause?: unknown };
@@ -18,7 +21,7 @@ interface GuardBlocked {
   conflict: GuardConflict;
 }
 
-export type Acquired = { ok: true; release(): void } | { ok: false; holder: LockHolder } | GuardBlocked;
+export type Acquired = { ok: true; holder: LockHolder; release(): void } | { ok: false; holder: LockHolder } | GuardBlocked;
 
 const HolderSchema = z.strictObject({ pid: z.number().int().positive(), startId: z.string() });
 
@@ -26,46 +29,27 @@ export function homeLockPath(home: string): string {
   return join(home, "state", "home.lock");
 }
 
-function processStartId(pid: number): string {
-  try {
-    const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
-    return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19] ?? "";
-  } catch {
-    return psStartId(pid);
-  }
-}
-
-function psStartId(pid: number): string {
-  try {
-    const result = Bun.spawnSync(["/bin/ps", "-o", "lstart=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" });
-    return result.exitCode === 0 ? result.stdout.toString().trim() : "";
-  } catch {
-    return "";
-  }
-}
-
-export const processLockDeps: LockDeps = {
-  alive(pid) {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (error) {
-      return error instanceof Error && "code" in error && error.code === "EPERM";
-    }
+export const processLockDeps = {
+  observe: probeProcess,
+  alive(pid: number) {
+    return probeProcess(pid).status !== "dead";
   },
-  startId: processStartId,
-  comparableGuardIds(recorded, current) {
+  startId(pid: number) {
+    const observed = probeProcess(pid);
+    return observed.status === "alive" ? observed.identity.startId : "";
+  },
+  comparableGuardIds(recorded: string, current: string) {
+    if (recorded.startsWith("utc:") && current.startsWith("utc:")) return true;
     return process.platform === "linux" && /^\d+$/.test(recorded) && /^\d+$/.test(current);
   },
-  gone(pid) {
-    try {
-      process.kill(pid, 0);
-      return false;
-    } catch (error) {
-      return error instanceof Error && "code" in error && error.code === "ESRCH";
-    }
+  gone(pid: number) {
+    return probeProcess(pid).status === "dead";
   },
-};
+  sameStart(recorded: string, current: string) {
+    if (current.startsWith("utc:") && !recorded.startsWith("utc:")) return true;
+    return recorded === current;
+  },
+} satisfies LockDeps;
 
 function readHolder(path: string): LockHolder | undefined {
   try {
@@ -78,10 +62,15 @@ function readHolder(path: string): LockHolder | undefined {
 
 function live(holder: LockHolder, deps: LockDeps): boolean {
   if (holder.startId === "") return true;
+  if (deps.observe !== undefined) {
+    const current = deps.observe(holder.pid);
+    if (current.status !== "alive") return current.status === "unknown";
+    return deps.sameStart?.(holder.startId, current.identity.startId) ?? current.identity.startId === holder.startId;
+  }
   if (deps.gone?.(holder.pid) === true) return false;
   if (!deps.alive(holder.pid)) return true;
   const current = deps.startId(holder.pid);
-  return current === "" || current === holder.startId;
+  return current === "" || (deps.sameStart?.(holder.startId, current) ?? current === holder.startId);
 }
 
 function create(path: string, holder: LockHolder): boolean {
@@ -158,6 +147,7 @@ function acquireGuarded(path: string, me: LockHolder, deps: LockDeps): Acquired 
     if (create(path, me)) {
       return {
         ok: true,
+        holder: { ...me },
         release() {
           const holder = readHolder(path);
           if (holder?.pid === me.pid && holder.startId === me.startId) unlinkSync(path);

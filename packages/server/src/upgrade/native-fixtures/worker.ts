@@ -13,6 +13,9 @@ import { acquireAppendLock } from "../journal-lock.js";
 import { journalDir } from "../journal.js";
 import { restoreSnapshot, snapshotDir } from "../backup.js";
 import { competeRecovery } from "./compete.js";
+import { processSupervisorMain } from "@arise/sdk/process-supervisor";
+
+if (process.argv[2] === "__arise-process-supervisor") process.exit(await processSupervisorMain());
 
 const path = process.argv[2];
 if (path === undefined) throw new Error("native fixture plan is required");

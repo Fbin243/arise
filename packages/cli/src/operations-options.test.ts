@@ -5,11 +5,13 @@ import { operationsCommands } from "./operations-command.js";
 import { runOutput } from "./output.js";
 
 const calls: URL[] = [];
+const methods: string[] = [];
 let response = () => Response.json({ native: { values: [1, false] } });
 const client = new AriseApi({
   baseUrl: "http://127.0.0.1:12345",
-  fetchImpl: (input) => {
+  fetchImpl: (input, init) => {
     calls.push(new URL(String(input)));
+    methods.push(init?.method ?? "GET");
     return Promise.resolve(response());
   },
 });
@@ -19,6 +21,7 @@ afterAll(() => log.mockRestore());
 
 afterEach(() => {
   calls.length = 0;
+  methods.length = 0;
   log.mockClear();
   process.exitCode = 0;
   response = () => Response.json({ native: { values: [1, false] } });
@@ -86,4 +89,18 @@ test("analytics forwards every actual server filter without inventing constraint
   });
   await runCommand(command, { rawArgs: ["analytics"] });
   expect(calls[1]?.search).toBe("");
+});
+
+test("janitor commands use only explicit HTTP operations and preserve bounded reports", async () => {
+  response = () => Response.json({ scope: "processes", dryRun: true, totalActions: 1000, truncated: true, actions: [] });
+  for (const rawArgs of [["janitor"], ["janitor", "--dry-run"], ["janitor", "status"], ["janitor", "run"]]) {
+    await runOutput(true, () => runCommand(command, { rawArgs }));
+  }
+  expect(calls.map((url) => url.pathname)).toEqual(["/api/janitor", "/api/janitor/dry-run", "/api/janitor", "/api/janitor/run"]);
+  expect(methods).toEqual(["GET", "POST", "GET", "POST"]);
+  expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ data: { scope: "processes", totalActions: 1000 } });
+  response = () => Response.json({ error: "ownership reconciliation already running" }, { status: 409 });
+  await runOutput(true, () => runCommand(command, { rawArgs: ["janitor", "run"] }));
+  expect(process.exitCode).toBe(1);
+  expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ error: { httpStatus: 409 } });
 });

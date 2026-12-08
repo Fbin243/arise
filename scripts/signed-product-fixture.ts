@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { assetSources, assetsHash, collectAssets, renderEntry } from "./embed-assets.ts";
 import { buildInfoJson, buildManifest } from "./upgrade-manifest.ts";
@@ -36,6 +36,7 @@ export async function buildSignedProductFixture(
   const files = collectAssets(sources);
   const hash = assetsHash(files);
   const entry = join(root, "entry.ts");
+  const supervisorModule = join(sourceRoot, "packages/sdk/src/process-supervisor.ts");
   writeFileSync(
     entry,
     renderEntry({
@@ -47,6 +48,7 @@ export async function buildSignedProductFixture(
       useCliRunner,
       workerModule: join(sourceRoot, "packages/server/src/upgrade/worker-main.ts"),
       recoveryModule: join(sourceRoot, "packages/server/src/upgrade/recovery-main.ts"),
+      ...(existsSync(supervisorModule) ? { supervisorModule } : {}),
     }),
   );
   const version: unknown = JSON.parse(readFileSync(join(sourceRoot, "package.json"), "utf8")).version;

@@ -1,10 +1,10 @@
 import { existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import type { ScriptPort, ScriptRunArgs, ScriptRunResult } from "@arise/sdk/ports";
+import { spawnManaged } from "@arise/sdk/managed-process";
 import { procId, procName } from "./proc-name.js";
 
 const DEFAULT_MAX_BYTES = 1_000_000;
-const KILL_GRACE_MS = 2000;
 const DRAIN_GRACE_MS = 500;
 
 const INTERPRETERS: Record<string, string[]> = {
@@ -64,23 +64,18 @@ export function createScriptRunner(inherited: InheritedEnv): ScriptPort {
   return {
     async run(a: ScriptRunArgs): Promise<ScriptRunResult> {
       const max = a.maxOutputBytes ?? DEFAULT_MAX_BYTES;
-      const proc = Bun.spawn(commandFor(a.path, a.args), {
+      const proc = await spawnManaged(commandFor(a.path, a.args), {
         argv0: procName("script", procId(a.path)),
         cwd: a.cwd,
         env: { ...inherited(), ...a.env },
-        stdin: "pipe",
-        stdout: "pipe",
-        stderr: "pipe",
       });
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;
-        proc.kill("SIGTERM");
-        setTimeout(() => proc.kill("SIGKILL"), KILL_GRACE_MS).unref();
+        proc.kill();
       }, a.timeoutSec * 1000);
       const abort = (): void => {
-        proc.kill("SIGTERM");
-        setTimeout(() => proc.kill("SIGKILL"), KILL_GRACE_MS).unref();
+        proc.kill();
       };
       if (a.signal?.aborted === true) abort();
       a.signal?.addEventListener("abort", abort, { once: true });

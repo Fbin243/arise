@@ -9,9 +9,11 @@ All notable changes to this project are documented in this file. The format is b
 - Stopped or rejected quests move to a separate Terminated lane on the board, the quest list filter and the CLI instead of mixing with completed quests, and raise no alerts.
 - Quest Doctor detects repeated failures, revision cycles, event silence and old human waits using the existing watchdog. Dashboard, CLI and MCP expose evidence and a bounded doctor child with explicit solution approval and short-lived parent-scoped recovery tools. Direct filesystem/YAML repair is intentionally denied.
 - Discuss with a pipeline step's existing agent through the dashboard, HTTP, CLI or MCP without revising or advancing the quest. Apply refreshes structured outputs while approval remains waiting.
+- A built-in janitor runs at startup and every fifteen minutes. It stops process groups whose recorded owner is gone and removes registered scratch, staging and native-fixture directories, with a sixty-second grace, a per-run cap and no action on unreadable ledgers. `arise janitor`, `arise janitor --dry-run` and `arise janitor run`, the MCP janitor tools, `/api/janitor`, `/api/status`, an `arise.janitor.completed` event, the daemon log and Preferences report what was found, released and skipped.
 
 ### Fixed
 
+- Child processes no longer outlive Arise when the daemon, a script step or a test run is killed. Scripts, shell checks, the OpenCode server, Claude sign-in, MCP discovery and built-in Git and GitHub commands run under a supervisor that binds them to their parent's start identity, records them in an ownership ledger and terminates their whole process group on exit, timeout, cancel or parent death. A lint rule rejects new unsupervised spawns.
 - Quest Details keeps the outer window fixed while quest content, file previews and the explorer scroll independently, including stacked layouts. Screen-reader labels no longer escape the quest scroll container.
 - Quest logs no longer jitter near the bottom: small manual scrolls are not snapped back to the tail, and the Jump to latest button floats over the log view instead of resizing the page.
 - Saving quest work no longer fails with "paths are ignored by one of your .gitignore files" when the project's own `.gitignore` lists `.arise-evidence`. Evidence files are still never committed.

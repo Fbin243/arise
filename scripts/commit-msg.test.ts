@@ -5,6 +5,7 @@ describe("commit message", () => {
   it("accepts conventional subjects", () => {
     expect(isValidSubject("feat: add pack install")).toBe(true);
     expect(isValidSubject("fix(core): stop double settle")).toBe(true);
+    expect(isValidSubject("fix(sdk): address process ownership for #104")).toBe(true);
     expect(isValidSubject("refactor(core)!: drop engine facts")).toBe(true);
     expect(isValidSubject('Revert "feat: x"')).toBe(true);
     expect(isValidSubject("Merge branch 'main'")).toBe(true);
@@ -12,6 +13,8 @@ describe("commit message", () => {
 
   it("rejects everything else", () => {
     expect(isValidSubject("update stuff")).toBe(false);
+    expect(isValidSubject("quest: #104")).toBe(false);
+    expect(isValidSubject("quest: address review")).toBe(false);
     expect(isValidSubject("feat:missing space")).toBe(false);
     expect(isValidSubject("Feat: capitalised")).toBe(false);
     expect(isValidSubject("fix(): empty scope")).toBe(false);

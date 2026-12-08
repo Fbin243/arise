@@ -20,6 +20,7 @@ export function operationsCommands(client: AriseApi) {
         resume: readCommand("resume", () => client.resume()),
       },
     }),
+    janitor: janitorCommand(client),
     metrics: metricsCommand(client),
     logs: defineCommand({
       meta: { name: "logs", description: "Read bounded daemon logs or observe bounded NDJSON with --follow" },
@@ -91,6 +92,25 @@ function logLevel(value: string | undefined): { level?: "trace" | "debug" | "inf
   )
     throw new CliError("INVALID_ARGUMENT", "Unsupported --level");
   return { level: value };
+}
+
+function janitorCommand(client: AriseApi) {
+  const api = client.hc.api.janitor;
+  return defineCommand({
+    meta: {
+      name: "janitor",
+      description: "Show the last janitor report, preview leaked resources with --dry-run, or release them with run",
+    },
+    args: { "dry-run": { type: "boolean", default: false, description: "Report what a run would release without changing anything" } },
+    subCommands: {
+      status: readCommand("status", () => unwrap(api.$get())),
+      run: readCommand("run", () => unwrap(api.run.$post())),
+    },
+    async run({ args, rawArgs }) {
+      if (rawArgs[0] === "status" || rawArgs[0] === "run") return;
+      printResult(args["dry-run"] ? await unwrap(api["dry-run"].$post()) : await unwrap(api.$get()));
+    },
+  });
 }
 
 function metricsCommand(client: AriseApi) {

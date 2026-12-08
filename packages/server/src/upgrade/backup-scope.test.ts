@@ -46,9 +46,29 @@ test("exclusions match whole path segments only", () => {
   expect(excluded("cron/output-old")).toBe(false);
   expect(excluded("state/upgrades/a")).toBe(true);
   expect(excluded("state/upgrade")).toBe(false);
+  for (const path of ["state/ownership", "state/ownership/record.json", "state/resources", "state/resources/record.json"]) {
+    expect(excluded(path)).toBe(true);
+  }
+  expect(excluded("state/ownership-old")).toBe(false);
+  expect(excluded("state/resources-old")).toBe(false);
   for (const path of ["state/home.lock", "state/home.lock.guard", "state/upgrade.lock", "state/upgrade.lock.gate", "state/daemon.pid"]) {
     expect(excluded(path)).toBe(true);
   }
+});
+
+test("live ownership evidence stays outside snapshots even when it changes between inventories", () => {
+  const dir = home();
+  for (const name of ["ownership", "resources"]) {
+    mkdirSync(join(dir, "state", name), { recursive: true });
+    writeFileSync(join(dir, "state", name, "first.json"), "live evidence");
+  }
+  writeFileSync(join(dir, "state", "included"), "application state");
+  const before = inventoryHome(dir);
+  writeFileSync(join(dir, "state", "ownership", "second.json"), "new execution");
+  writeFileSync(join(dir, "state", "resources", "first.json"), "new resource identity");
+  expect(inventoryHome(dir)).toEqual(before);
+  expect(before.files.map((file) => file.rel)).toEqual(["state/included"]);
+  expect(readFileSync(join(dir, "state", "resources", "first.json"), "utf8")).toBe("new resource identity");
 });
 
 test("permanent mutex databases, their sidecars and nested installation markers are excluded", () => {

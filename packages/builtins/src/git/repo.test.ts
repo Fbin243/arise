@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { execa } from "execa";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,6 +6,19 @@ import { join } from "node:path";
 import { createGitRepo } from "./repo.js";
 
 const QUEST = "0123456789abcdef";
+let home: string;
+const originalHome = process.env["ARISE_HOME"];
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), "arise-repo-home-"));
+  process.env["ARISE_HOME"] = home;
+});
+
+afterEach(() => {
+  if (originalHome === undefined) delete process.env["ARISE_HOME"];
+  else process.env["ARISE_HOME"] = originalHome;
+  rmSync(home, { recursive: true, force: true });
+});
 
 async function initRepo() {
   const root = mkdtempSync(join(tmpdir(), "arise-git-"));

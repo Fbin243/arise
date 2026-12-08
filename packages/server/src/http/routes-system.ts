@@ -4,6 +4,7 @@ import { streamSSE } from "hono/streaming";
 import type { ActivityHub } from "../infra/activity.js";
 import type { ChangeBroadcaster } from "../infra/cdc.js";
 import type { Identity } from "../upgrade/identity.js";
+import type { ProcessJanitor } from "../infra/process-janitor.js";
 
 export interface SystemRouteDeps {
   stopFile: string;
@@ -11,6 +12,7 @@ export interface SystemRouteDeps {
   activity: ActivityHub;
   restart: () => void;
   identity: () => Identity;
+  janitor?: ProcessJanitor | undefined;
 }
 
 export function systemRoutes(d: SystemRouteDeps) {
@@ -20,7 +22,10 @@ export function systemRoutes(d: SystemRouteDeps) {
       c.header("cache-control", "no-store");
       return c.json(d.identity());
     })
-    .get("/status", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }))
+    .get("/status", (c) => {
+      c.header("cache-control", "no-store");
+      return c.json({ ok: true, stop: existsSync(d.stopFile), janitor: d.janitor?.status() ?? null });
+    })
     .post("/stop", (c) => {
       writeFileSync(d.stopFile, String(Date.now()));
       return c.json({ ok: true });

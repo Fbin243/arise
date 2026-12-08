@@ -43,7 +43,7 @@ export interface CoordinatorDeps {
   readinessMs: number;
   windowMs: number;
   stopWaitMs: number;
-  spawnWorker: (oldCopy: string, planFile: string) => void;
+  spawnWorker: (oldCopy: string, planFile: string) => void | Promise<void>;
   handoff: () => void;
   report: (error: unknown) => void;
   smoke?: typeof runSmoke;
@@ -242,7 +242,7 @@ export class UpgradeCoordinator {
 
   private async handoff(journal: Journal, plan: Plan): Promise<ApplyResult> {
     const file = writePlan(plan);
-    this.d.spawnWorker(plan.oldCopy, file);
+    await this.d.spawnWorker(plan.oldCopy, file);
     const ready = await this.waitFor(journal, "worker-ready", this.d.workerWaitMs ?? 10_000);
     if (!ready) {
       this.cleanup(plan.dest, plan.id);

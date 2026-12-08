@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type SourceOptions, discard, fetchPack } from "./source.js";
+import { type SourceOptions, type Fetched, discard, fetchPack } from "./source.js";
 import { type PackSpec, specText } from "./spec.js";
 import type { FileChange } from "./diff.js";
 import type { Manifest } from "./manifest.js";
@@ -21,6 +21,7 @@ export interface PlannedPack {
   hash: string;
   stage: string;
   root: string;
+  ownership: Fetched["ownership"];
   manifest: Manifest;
   report: TrustReport;
   explicit: boolean;
@@ -43,6 +44,7 @@ export async function stagePack(spec: PackSpec, ctx: StageContext, pin: string |
       hash: hashTree(fetched.dir),
       stage: fetched.dir,
       root: fetched.root,
+      ownership: fetched.ownership,
       manifest,
       report,
       explicit: true,
@@ -57,7 +59,7 @@ export async function stagePack(spec: PackSpec, ctx: StageContext, pin: string |
   }
 }
 
-export function discardPlanned(packs: readonly Pick<PlannedPack, "root">[]): void {
+export function discardPlanned(packs: readonly Pick<PlannedPack, "root" | "ownership">[]): void {
   for (const pack of packs) discard(pack);
 }
 

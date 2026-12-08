@@ -1,5 +1,5 @@
 import { git } from "./exec.js";
-import { execa } from "execa";
+import { ManagedOutputLimitError, runManagedCommand } from "@arise/sdk";
 import { parsePatch } from "./patch-parse.js";
 import { baseRef } from "./base.js";
 import { EMPTY_TREE, type Comparison, parseNameStatus, parseNumstat, SCOPE, untrackedPaths } from "./workdir-changes.js";
@@ -49,8 +49,16 @@ export async function revisionPatch(
 }
 
 async function patchCommand(dir: string, args: string[]): Promise<string> {
-  const result = await execa("git", args, { cwd: dir, reject: false, stripFinalNewline: false, maxBuffer: 1_000_000, timeout: 5000 });
-  if (result.isMaxBuffer) throw new PatchLimitError("patch exceeds download limit");
+  const result = await runManagedCommand(["git", ...args], {
+    cwd: dir,
+    reject: false,
+    stripFinalNewline: false,
+    maxOutputBytes: 1_000_000,
+    timeoutMs: 5000,
+  }).catch((error: unknown) => {
+    if (error instanceof ManagedOutputLimitError) throw new PatchLimitError("patch exceeds download limit");
+    throw error;
+  });
   if (result.exitCode !== 0 && result.exitCode !== 1) throw new Error(result.stderr || "unable to export patch");
   return result.stdout;
 }

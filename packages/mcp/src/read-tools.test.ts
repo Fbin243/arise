@@ -4,6 +4,7 @@ import { setup } from "./test-fixture.js";
 it.each([
   ["system_health", {}, "/health"],
   ["system_status", {}, "/status"],
+  ["janitor_status", {}, "/janitor"],
   ["doctor_get", { cached: true }, "/health/doctor"],
   ["metrics_get", {}, "/metrics"],
   ["model_list", {}, "/models"],

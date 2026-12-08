@@ -46,6 +46,7 @@ async function binaryFixture(): Promise<{ root: string; binary: string }> {
       useCliRunner: true,
       workerModule: join(source, "packages/server/src/upgrade/worker-main.ts"),
       recoveryModule: join(source, "packages/server/src/upgrade/recovery-main.ts"),
+      supervisorModule: join(source, "packages/sdk/src/process-supervisor.ts"),
     }),
   );
   const build = Bun.spawn([process.execPath, "build", "--compile", "--minify", "--sourcemap=none", entry, "--outfile", binary], {
@@ -341,7 +342,7 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
   try {
     await ready(fixture);
     await assertQuestSubmitHelp(artifact.binary, fixture);
-    expect((await cliStatus(fixture)).body).toEqual({ data: { ok: true, stop: false } });
+    expect((await cliStatus(fixture)).body).toMatchObject({ data: { ok: true, stop: false, janitor: { scope: "processes" } } });
     expect(Bun.which("bun", { PATH: fixture.env["PATH"] ?? "/usr/bin:/bin" })).toBeNull();
     const listed = await binaryCommand(artifact.binary, ["agent", "skills", "list", "--json"], fixture.root, fixture.env);
     expect(listed.code).toBe(0);
@@ -376,7 +377,7 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
     expect(recovery.code).not.toBe(0);
     expect(recovery.stderr).toContain("offline recovery requires one operation id and explicit ARISE_HOME");
     const result = await client.callTool({ name: "arise_system_status", arguments: {} });
-    expect(result.structuredContent).toEqual({ data: { ok: true, stop: false } });
+    expect(result.structuredContent).toMatchObject({ data: { ok: true, stop: false, janitor: { scope: "processes" } } });
     const resumed = await client.callTool({ name: "arise_system_resume", arguments: {} });
     expect(resumed.isError).not.toBe(true);
     const token = (await Bun.file(join(fixture.ariseHome, "state/api-token")).text()).trim();

@@ -71,7 +71,7 @@ function fail(c: Context, f: Failure): void {
 }
 
 async function bootAndCommit(c: Context, expect: Plan["target"]): Promise<Failure | undefined> {
-  const child = c.ports.spawn(c.plan.dest, c.plan.id);
+  const child = await c.ports.spawn(c.plan.dest, c.plan.id);
   c.child = child;
   mark(c, "candidate-started", { pid: child.pid, startId: child.startId ?? null, build: expect.buildId });
   const problem = await awaitReady(c.plan, c.ports, () => child.alive(), expect);
@@ -97,7 +97,7 @@ async function handoff(c: Context): Promise<void> {
 }
 
 async function restartOld(c: Context): Promise<void> {
-  const child = c.ports.spawn(c.plan.dest, null);
+  const child = await c.ports.spawn(c.plan.dest, null);
   c.child = child;
   const deadline = c.ports.now() + c.plan.readinessMs;
   while (c.ports.now() < deadline) {
