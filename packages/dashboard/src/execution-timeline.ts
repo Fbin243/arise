@@ -1,5 +1,5 @@
 import type { QuestStep, TimelineTransition } from "./api";
-import type { TranscriptTurn } from "./transcript";
+import type { SessionSegment } from "./session-segments";
 
 export interface Execution {
   id: string;
@@ -16,7 +16,7 @@ export interface ExecutionRow {
   id: string;
   started: number;
   execution?: Execution;
-  turn?: TranscriptTurn;
+  turn?: SessionSegment;
 }
 
 const settled = new Set<TimelineTransition["to"]>(["succeeded", "failed", "cancelled", "skipped"]);
@@ -65,14 +65,10 @@ export function executions(transitions: readonly TimelineTransition[], steps: re
   return result;
 }
 
-export function executionRows(runs: readonly Execution[], turns: readonly TranscriptTurn[]): ExecutionRow[] {
-  const matched = new Set<string>();
-  const rows: ExecutionRow[] = turns.map((turn) => {
-    const candidates = runs.filter((run) =>
-      run.agent !== null && run.agent === turn.session.agent && turn.started >= run.started
-      && (run.ended === null || turn.started < run.ended));
-    const execution = candidates.length === 1 ? candidates[0] : undefined;
-    if (execution) matched.add(execution.id);
+export function executionRows(runs: readonly Execution[], segments: readonly SessionSegment[]): ExecutionRow[] {
+  const matched = new Set(segments.flatMap((segment) => segment.runs.map((run) => run.id)));
+  const rows: ExecutionRow[] = segments.map((turn) => {
+    const execution = turn.runs.at(-1);
     return { id: turn.id, started: turn.started, turn, ...(execution ? { execution } : {}) };
   });
   for (const execution of runs) {
