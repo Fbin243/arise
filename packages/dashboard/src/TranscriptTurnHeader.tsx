@@ -47,20 +47,20 @@ function counts(entries: readonly TranscriptEntry[]) {
   return { tools, errors };
 }
 
-export function TurnHeader({ turn, entries }: { turn: TranscriptTurn & { order: number }; entries: readonly TranscriptEntry[] }) {
+export function TurnHeader({ turn, entries, compact = false }: { turn: TranscriptTurn & { order: number }; entries: readonly TranscriptEntry[]; compact?: boolean }) {
   const subject = turnSubject(turn);
   const { tools, errors } = counts(entries);
   return (
     <>
-      <span className="w-9 shrink-0 font-mono text-xs text-dim">#{turn.order}</span>
-      <span className="min-w-24 flex-1 truncate">
+      {!compact && <span className="w-9 shrink-0 font-mono text-xs text-dim">#{turn.order}</span>}
+      <span className={compact ? "min-w-0 truncate text-xs" : "min-w-24 flex-1 truncate"}>
         <span className="text-accent">{turn.session.agent}</span>
-        {subject && <span className="text-muted"> · {subject}</span>}
+        {!compact && subject && <span className="text-muted"> · {subject}</span>}
       </span>
       <Trigger trigger={turn.trigger} />
       {errors > 0 && <span className={`${transcriptChip} border-bad/50 text-bad`}>{errors} failed</span>}
       <span className="hidden shrink-0 text-3xs text-dim @2xl:inline">{tools} tools · {entries.length} entries</span>
-      <span title={formatDateTime(turn.started)} className="hidden shrink-0 text-3xs text-dim @md:inline">{formatTime(turn.started)}</span>
+      {!compact && <span title={formatDateTime(turn.started)} className="hidden shrink-0 text-3xs text-dim @md:inline">{formatTime(turn.started)}</span>}
     </>
   );
 }

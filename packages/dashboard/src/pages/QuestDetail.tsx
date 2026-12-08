@@ -1,6 +1,6 @@
 import { IconButton } from "../components/IconButton";
 import { memo, useMemo, useState } from "react";
-import { focusedStep, logsNote, stepEvents } from "../step-focus";
+import { focusedStep, stepEvents } from "../step-focus";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
 import { Swap } from "../components/Motion";
@@ -9,7 +9,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
 import { shortTitle } from "../title";
-import { TranscriptPanel } from "../TranscriptPanel";
 import { DecisionPanel, type SubmissionLock } from "../DecisionPanel";
 import { decisionOf } from "../decision-context";
 import { useNow } from "./QuestBoard";
@@ -245,11 +244,6 @@ function Elapsed({ data }: { data: QuestDetail }) {
   return <span>{formatDuration(elapsedEnd(data, now) - data.startedAt)}</span>;
 }
 
-function TimelineClock({ id, live, stepId }: { id: string; live: boolean; stepId: string | null }) {
-  const now = useNow(live);
-  return <QuestTimeline questId={id} live={live} now={now} stepId={stepId} />;
-}
-
 function SessionIds({ data }: { data: QuestDetail }) {
   const transcript = useQuery({
     queryKey: ["transcript", data.id],
@@ -268,10 +262,6 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   const [picked, setPicked] = useState<string | null>(null);
   const focus = useMemo(() => focusedStep(data.steps, picked), [data.steps, picked]);
   const events = useMemo(() => focus === null ? data.events : stepEvents(focus, data.events), [focus, data.events]);
-  const activeAgents = useMemo(() => data.steps.flatMap((step) =>
-    step.kind === "agent" && step.status === "running" && step.bot !== null && (focus === null || focus.id === step.id)
-      ? [{ agent: step.bot, startedAt: step.enteredAt }]
-      : []), [data.steps, focus]);
   return (
     <RepositoryLinks.Provider value={repository}>
       <ProgressClock data={data} picked={picked} onPick={setPicked} />
@@ -295,13 +285,8 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
           <Markdown text={data.prompt} />
         </div>
       </Collapsible>
-      {focus !== null && focus.sessionIds.length === 0 ? (
-        <Collapsible title="Logs"><p className={`${muted} py-1.5 text-sm`}>{logsNote(focus)}</p></Collapsible>
-      ) : (
-        <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} sessionIds={focus?.sessionIds ?? null} />
-      )}
+      <QuestTimeline key={`timeline-${data.id}`} questId={data.id} live={data.activity === "active"} steps={data.steps} focus={focus} />
       <SteerForm id={data.id} />
-      <TimelineClock id={data.id} live={data.activity === "active"} stepId={focus?.id ?? null} />
       {focus === null && <FactsPanel questId={data.id} facts={data.facts} />}
       <Collapsible title={focus === null ? "Events" : `Events · ${focus.id}`}>
         <EventsTable events={events} />

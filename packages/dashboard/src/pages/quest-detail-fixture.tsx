@@ -51,6 +51,7 @@ export async function decisionView(data: QuestDetail, post: (request: Request) =
     if (request.method === "POST") return post(request);
     if (request.url.endsWith("/transcript")) return Response.json({ sessions: [session] });
     if (request.url.endsWith("/forms")) return Response.json({ forms: [] });
+    if (new URL(request.url).pathname === "/api/agents") return Response.json({ items: [] });
     if (request.url.endsWith("/timeline")) return Response.json({ transitions: [], costs: [] });
     if (request.url.endsWith("/chat")) return Response.json({ step: null, targets: [], items: [], before: null });
     refreshes += 1;

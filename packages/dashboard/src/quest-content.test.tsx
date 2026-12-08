@@ -7,6 +7,8 @@ import { TranscriptSessionView } from "./TranscriptPanel";
 import type { TranscriptSession } from "./api";
 import { Detail } from "./pages/QuestDetail";
 import { QuestTimeline } from "./components/QuestTimeline";
+import { ExecutionTimeline } from "./components/ExecutionTimeline";
+import { transcriptTurns } from "./transcript";
 import { EventsTable } from "./components/EventsTable";
 import { ExpandableText } from "./components/ExpandableText";
 import { ExpandableMarkdown } from "./components/Markdown";
@@ -157,14 +159,56 @@ test("timeline shows step elapsed time and accumulated retry costs in a single s
     costs: [{ step: "implement", usd: 0.12 }, { step: "implement", usd: 0.23 }],
   });
   const html = renderToStaticMarkup(
-    <QueryClientProvider client={client}><QuestTimeline questId="q" live={false} now={5000} /></QueryClientProvider>,
+    <QueryClientProvider client={client}><QuestTimeline questId="q" live={false} steps={[]} /></QueryClientProvider>,
   );
   expect(html).toContain("Timeline");
   expect(html).toContain("implement");
   expect(html).toContain("3s");
   expect(html).toContain("0.350");
+  expect(html).toContain("rotate-45 rounded-xs bg-current");
   expect(html).not.toContain(">Costs<");
   client.clear();
+});
+
+test("timeline keeps resumed sessions distinct and opens bounded logs from agent headings", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  client.setQueryData(["registry", "list", "agents", null], { items: [{ id: "builder", value: { avatar: { animal: "owl", color: "ember" } } }] });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const turns = transcriptTurns([{
+    sessionId: "reused-session", agent: "builder", title: "Build", created: 1000, cost: 1,
+    entries: [
+      { kind: "prompt", ts: 1000, text: "First attempt", truncated: false },
+      ...Array.from({ length: 10_000 }, (_, index) => ({ kind: "text" as const, ts: index + 1001, text: `history ${index}`, truncated: false })),
+      { kind: "prompt", ts: 20_000, text: "Resume attempt", truncated: false },
+    ],
+  }]);
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><ExecutionTimeline questId="q" turns={turns} timeline={{ transitions: [], steps: [] }} activeAgents={undefined} /></QueryClientProvider>));
+    expect(container.querySelectorAll("[data-log-session]")).toHaveLength(2);
+    expect(container.querySelectorAll("svg[data-animal='owl'][data-palette='ember']")).toHaveLength(2);
+    expect(container.querySelector("summary svg")?.getAttribute("aria-label")).toBe("builder avatar (owl)");
+    expect(container.querySelector("[data-transcript-turn]")?.classList.contains("before:left-7")).toBe(true);
+    expect(container.querySelector("[data-timeline-marker]")?.classList.contains("size-8")).toBe(true);
+    expect(container.querySelector("[data-transcript-turn]")?.classList.contains("pb-1")).toBe(true);
+    for (const heading of container.querySelectorAll("summary")) {
+      expect(heading.parentElement?.classList.contains("border-l-2")).toBe(false);
+      expect(heading.textContent).toContain("Toggle logs");
+    }
+    expect(container.textContent).toContain("last log");
+    expect(container.textContent).toContain("session reused-session · turn 1");
+    expect(container.textContent).toContain("session reused-session · turn 2");
+    expect(container.textContent).not.toContain("history 9999");
+    await act(async () => container.querySelector("summary")?.click());
+    expect(container.textContent).toContain("history 9999");
+    expect(container.textContent).not.toContain("history 0");
+    expect(container.textContent).toContain("Show more logs");
+    expect(container.querySelectorAll("[data-transcript-anchor]").length).toBeLessThan(100);
+    expect(container.querySelectorAll("details[open]")).toHaveLength(1);
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+  }
 });
 
 test("unified logs keep tool input and output collapsed until explicitly expanded", async () => {
