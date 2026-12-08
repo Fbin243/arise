@@ -26,6 +26,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Resuming an agent session no longer resends its system prompt after a daemon restart: the prompt fingerprint is kept in the OpenCode session metadata, legacy sessions are checked against their history once, and compaction clears the fingerprint so the prompt is sent again. Guardrail retries continue the session the first attempt created instead of opening a new one.
 - Override vulnerable transitive TOML and Zod versions pulled in by the OpenCode plugin with TOML 5.0.1 and Zod 4.6.7.
 
 - Child processes no longer outlive Arise when the daemon, a script step or a test run is killed. Scripts, shell checks, the OpenCode server, Claude sign-in, MCP discovery and built-in Git and GitHub commands run under a supervisor that binds them to their parent's start identity, records them in an ownership ledger and terminates their whole process group on exit, timeout, cancel or parent death. A lint rule rejects new unsupervised spawns.
