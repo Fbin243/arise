@@ -361,14 +361,16 @@ interface PanelProps {
   running?: boolean;
   activeSessionId?: string | null;
   activeAgents?: readonly RunningTranscriptAgent[];
+  sessionIds?: readonly string[] | null;
 }
 
-export const TranscriptPanel = memo(function TranscriptPanel({ questId, running = false, activeSessionId, activeAgents }: PanelProps) {
+export const TranscriptPanel = memo(function TranscriptPanel({ questId, running = false, activeSessionId, activeAgents, sessionIds = null }: PanelProps) {
   const [open, setOpen] = useState(true);
   const read = useMemo(() => transcriptReader(questId), [questId]);
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["transcript", questId],
     queryFn: read,
+    select: (value) => sessionIds === null ? value : { ...value, sessions: value.sessions.filter((session) => sessionIds.includes(session.sessionId)) },
     enabled: open,
     staleTime: 2000,
     refetchInterval: open && running ? 2000 : false,

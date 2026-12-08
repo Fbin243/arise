@@ -19,6 +19,7 @@ const step = (over: Partial<QuestStep> & { id: string }): QuestStep => ({
   resumes: 0,
   timeoutMin: null,
   maxWaitMin: null,
+  sessionIds: [],
   ...over,
 });
 
