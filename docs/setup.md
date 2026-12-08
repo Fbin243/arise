@@ -34,6 +34,8 @@ The repository is currently private. Use a GitHub account with repository access
 
 After installing, continue with [Start the daemon and open the dashboard](#start-the-daemon-and-open-the-dashboard).
 
+The dashboard header's bell opens notification history. Its badge counts unread notifications, disappears at zero and shows `99+` above 99; the accessible button label retains the exact count.
+
 ## Binary
 
 New release CLI archives contain `arise`, `LICENSE`, `NOTICE`, `README.md`, `opencode-version` and `install-runtime.sh`. Choose `darwin-arm64`, `darwin-x64`, `linux-x64` or `linux-arm64`. The previously published RC predates this managed-runtime contract and is not retrofitted by these changes. Use a current source checkout until a release containing runtime metadata is published.

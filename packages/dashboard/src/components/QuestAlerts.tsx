@@ -6,7 +6,8 @@ import { questListOptions, useQuestFallback } from "../quest-queries";
 import { navigate } from "../router";
 import { shortTitle } from "../title";
 import { useToast } from "./Toast";
-import { ghostButton } from "../ui";
+import { ghostButton, iconButton } from "../ui";
+import { Icon } from "./Icon";
 import { NotificationList } from "./NotificationList";
 
 export const ALERT_TICK_MS = 30_000;
@@ -63,7 +64,10 @@ export function QuestAlerts() {
   }, [quests, now, toast, read, store]);
   const unread = items.filter((item) => !item.read).length;
   return <div className="relative">
-    <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>Notifications ({unread})</button>
+    <button type="button" className={`${iconButton} relative`} aria-label={`Notifications (${unread})`} title={`Notifications (${unread})`} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Icon name="bell" />
+      {unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-3xs leading-none text-accent-ink tabular-nums">{unread > 99 ? "99+" : unread}</span>}
+    </button>
     {open && <div className="absolute right-0 top-full z-40 mt-2 max-h-[70dvh] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto border border-line bg-bg-2 p-4 text-fg" onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
       <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-medium">Notifications</h2><button type="button" className={ghostButton} onClick={() => setOpen(false)}>Close</button></div>
       {!saved && <p role="alert">History could not be saved. Notifications may reappear after reload.</p>}
