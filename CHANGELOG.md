@@ -15,6 +15,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Quest Timeline shows the input and output of every non-agent step (script, approval, wait, call and others) on its latest run, collapsed under the step: the rendered `with` options, the result detail, recorded outputs and the full output file.
 - Dashboard Chat page: talk to an agent in long-lived sessions, each a quest of the new built-in `conversation` pipeline that stays open for follow-up messages. Chat commands `/new`, `/stop`, `/interrupt`, `/agent` and `/help` manage sessions; see `docs/chat.md` for an arise admin agent setup.
 
 - Selecting a pipeline step in Quest Details scopes logs to its recorded sessions, filters the timeline and events, and keeps script output in the step panel. Show all restores the quest-wide view.

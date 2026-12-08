@@ -20,7 +20,7 @@ function questFixture(approval: boolean): QuestDetail {
     steps: [{
       id: "review", kind: "approval", stage: "review", bot: null,
       status: approval ? "wait" : "success", enteredAt: 1000, updatedAt: eventCount * 1000,
-      needs: [], on: {}, attempts: 1, detail: null, outputFile: null,
+      needs: [], on: {}, attempts: 1, detail: null, outputFile: null, input: null, outputs: null,
       loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
       sessionIds: [],
     }],

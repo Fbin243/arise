@@ -17,6 +17,7 @@ import { formatDateTime } from "../time";
 import { toneOf, type Tone } from "../timeline";
 import { AgentAvatar } from "./AgentAvatar";
 import { Icon } from "./Icon";
+import { StepIo } from "./StepIo";
 
 export interface ExecutionTimelineData {
   transitions: readonly TimelineTransition[];
@@ -86,6 +87,10 @@ function RowHeading({ row, order, active = false, avatar }: { row: ExecutionRow;
   );
 }
 
+function StepIoFor({ questId, step }: { questId: string; step: QuestStep | undefined }) {
+  return step ? <StepIo questId={questId} step={step} /> : null;
+}
+
 export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turns, timeline, activeAgents, stepId = null }: {
   questId: string;
   turns: readonly TranscriptTurn[];
@@ -103,6 +108,9 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
   const jobs = useMemo(() => backgroundJobs(turns.flatMap((turn) => turn.entries)), [turns]);
   const latest = new Map(segments.map((turn) => [turn.session.sessionId, turn.id]));
   const tail = segments.findLast((turn) => turn.entries.length > 0)?.id;
+  const stepsById = useMemo(() => new Map(timeline.steps.map((step) => [step.id, step])), [timeline.steps]);
+  const latestRun = useMemo(() => new Map(runs.map((run) => [run.stepId, run.id])), [runs]);
+  const ioStep = (execution: Execution | undefined) => execution && latestRun.get(execution.stepId) === execution.id ? stepsById.get(execution.stepId) : undefined;
   const pending = timeline.steps.filter((step) => step.status === "pending" && (stepId === null || step.id === stepId));
   return (
     <BackgroundJobs.Provider value={jobs}>
@@ -111,7 +119,10 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
           {row.turn ? <>
             <TranscriptSessionView session={row.turn.session} turn={{ ...row.turn, order: index + 1 }} active={active.has(row.turn.id)} isTail={row.turn.id === tail} headingKey={`${row.execution?.id}:${row.execution?.state}:${row.execution?.ended}:${avatars.get(row.turn.session.agent)?.animal}:${avatars.get(row.turn.session.agent)?.color}`} heading={<RowHeading row={row} order={index + 1} active={active.has(row.turn.id)} avatar={avatars.get(row.turn.session.agent)} />} />
             {latest.get(row.turn.session.sessionId) === row.turn.id && <div className="ml-13 mr-3"><RuntimeQuestions questId={questId} sessionId={row.turn.session.sessionId} active={active.has(row.turn.id)} /></div>}
-          </> : <div className="px-3 py-1.5"><RowHeading row={row} order={index + 1} active={activeAgents !== undefined && row.execution?.ended === null} avatar={avatars.get(row.execution?.agent ?? "")} /></div>}
+          </> : <>
+            <div className="px-3 py-1.5"><RowHeading row={row} order={index + 1} active={activeAgents !== undefined && row.execution?.ended === null} avatar={avatars.get(row.execution?.agent ?? "")} /></div>
+            <StepIoFor questId={questId} step={ioStep(row.execution)} />
+          </>}
         </li>)}
         {rows.length === 0 && <li className="px-3 py-2 text-xs text-dim">No step has started yet.</li>}
         {pending.length > 0 && <li className="px-3 py-2 text-xs text-dim wrap-anywhere">{pending.length} steps not started · {pending.map((step) => step.id).join(", ")}</li>}

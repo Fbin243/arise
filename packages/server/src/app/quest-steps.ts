@@ -1,5 +1,6 @@
 import { type QuestRow, type Step, type StepStateRow, type StepStatus, type Store, renderTemplate } from "@arise/core";
 import type { ConfigRuntime, QuestRuntime } from "./config-runtime.js";
+import { stepIo } from "./step-io.js";
 
 function numberOf(v: unknown): number {
   return typeof v === "number" ? v : 0;
@@ -42,6 +43,8 @@ export interface StepRow {
   attempts: number;
   detail: string | null;
   outputFile: { reference: string; chars: number | null } | null;
+  input: string | null;
+  outputs: string | null;
   updatedAt: number | null;
   enteredAt: number | null;
   loops: { fail: number; revise: number; timeout: number };
@@ -91,6 +94,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
   const states = new Map(store.stepState.list(questId).map((r) => [r.stepId, r]));
   const rows = new Map(store.steps.list(questId).map((r) => [r.step_id, r]));
   const sessions = sessionsByStep(store, questId);
+  const io = stepIo(store, runtime?.pipeline.engineDeps, questId);
   const known = (def?.steps ?? []).map((s): StepRow => {
     const r = rows.get(s.id);
     rows.delete(s.id);
@@ -106,6 +110,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       attempts: r?.attempts ?? 0,
       detail: r?.detail ?? null,
       outputFile: r?.output_file ? { reference: r.output_file, chars: r.output_chars } : null,
+      ...io.fields(s.id, s.with, status),
       updatedAt: r?.updated_at ?? null,
       enteredAt: r?.entered_at ?? null,
       loops: {
@@ -133,6 +138,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       attempts: r.attempts,
       detail: r.detail,
       outputFile: r.output_file ? { reference: r.output_file, chars: r.output_chars } : null,
+      ...io.fields(r.step_id, null, null),
       updatedAt: r.updated_at,
       enteredAt: null,
       loops: { fail: 0, revise: 0, timeout: 0 },

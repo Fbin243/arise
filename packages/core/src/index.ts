@@ -39,7 +39,7 @@ export type {
   WorkdirPort,
 } from "./repo-port.js";
 export { invokeThen, invokeAction } from "./exec/then-call.js";
-export { questVars, renderTemplate } from "./exec/quest-vars.js";
+export { questValues, questVars, renderTemplate } from "./exec/quest-vars.js";
 export { manifestSchemas } from "./actions/manifests.js";
 export { eventPayloadProblem, type EventDecl } from "./registry/event-files.js";
 export { validateFile, validateTree, conceptOfPath, type ValidateReport } from "./registry/validate-tree.js";
