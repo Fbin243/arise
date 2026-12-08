@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { deriveDisplay, deriveStatus, parseHint } from "./derive.js";
+import { deriveDisplay, deriveStatus, LANE_ORDER, parseHint } from "./derive.js";
 import { stepFactsOf } from "./step-facts.js";
 
 const base = { terminated: false, completed: false, needsHuman: false, activity: "active" as const };
@@ -20,6 +20,22 @@ describe("deriveDisplay", () => {
   it("waiting steps show a waiting lane", () =>
     expect(deriveDisplay({ ...base, waiting: true })).toEqual({ status: "waiting", lane: "waiting" }));
   it("working without hints", () => expect(deriveStatus(base)).toBe("working"));
+  it("separates terminated work from successful completion without stale hints or waits", () => {
+    expect(
+      deriveDisplay({
+        ...base,
+        terminated: true,
+        needsHuman: true,
+        approvalWait: true,
+        stepsComplete: true,
+        pause: "retry",
+        hint: { status: "ci_pending", lane: "waiting" },
+      }),
+    ).toEqual({ status: "terminated", lane: "terminated" });
+    expect(deriveDisplay({ ...base, completed: true, terminated: true })).toEqual({ status: "done", lane: "done" });
+    expect(deriveDisplay({ ...base, stepsComplete: true })).toEqual({ status: "done", lane: "done" });
+    expect(LANE_ORDER).toEqual(["needs_you", "working", "waiting", "done", "terminated"]);
+  });
 });
 
 describe("parseHint", () => {
@@ -29,6 +45,7 @@ describe("parseHint", () => {
     expect(parseHint({ status: "mergeable", lane: "ready" })).toBeUndefined();
     expect(parseHint({ status: "x", lane: "cleared" })).toBeUndefined();
     expect(parseHint({ status: "x", lane: "done" })).toEqual({ status: "x", lane: "done" });
+    expect(parseHint({ status: "terminated", lane: "terminated" })).toEqual({ status: "terminated", lane: "terminated" });
     expect(parseHint({ lane: "waiting" })).toBeUndefined();
     expect(parseHint("x")).toBeUndefined();
     expect(parseHint(null)).toBeUndefined();
