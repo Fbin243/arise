@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Quest Details fills the viewport below the page header with no outer frame: the navigation, quest content, file preview and file explorer are separate full-height panes that scroll independently, and the quest title and Back button stay pinned at the top of the quest pane.
+
 ### Added
 
 - Desktop sessions can be renewed from the expired-session screen with Sign in again, without the menu-bar icon or a daemon restart.

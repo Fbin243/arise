@@ -315,7 +315,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           </div>
         </header>
         <ScopeBanner />
-        <main id="main" data-nav-page={route.tab} tabIndex={-1} className={`mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none ${questDetail ? "flex min-h-0 flex-1 flex-col overflow-hidden" : ""}`}>
+        <main id="main" data-nav-page={route.tab} tabIndex={-1} className={`min-w-0 w-full focus:outline-none ${questDetail ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "mx-auto max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5"}`}>
           <QuestComposerRequest.Provider value={composerRequested ? clearComposerRequest : null}>
             <div key={route.tab} className={`motion-fade ${questDetail ? "flex min-h-0 flex-1 flex-col" : ""}`}>{children}</div>
           </QuestComposerRequest.Provider>

@@ -5,6 +5,7 @@ import { ActionLabel } from "../Icon";
 
 interface Props {
   children: ReactNode;
+  header?: ReactNode;
   viewer: ReactNode;
   explorer: ReactNode;
   onCloseViewer: () => void;
@@ -78,11 +79,11 @@ function ResizeHandle({ root, target, name }: ResizeProps) {
     onLostPointerCapture={() => { drag.current = null; }} onKeyDown={key} />;
 }
 
-export function WorkspaceLayout({ children, viewer, explorer, onCloseViewer }: Props) {
+export function WorkspaceLayout({ children, header, viewer, explorer, onCloseViewer }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
   return <div ref={root} className="quest-workspace" style={{ "--file-width": "42%", "--explorer-width": "16rem", "--explorer-space": explorer ? "min(var(--explorer-width), 30%)" : "0px" } as CSSProperties}>
-    <div data-workspace-quest="" role="region" aria-label="Quest content" tabIndex={0} className="workspace-quest">{children}</div>
+    <div data-workspace-quest="" role="region" aria-label="Quest content" tabIndex={0} className="workspace-quest">{header && <div className="workspace-quest-header">{header}</div>}<div className="workspace-quest-body">{children}</div></div>
     {viewer && <>
       <ResizeHandle root={root} target={`${id}-file`} name="file" />
       <section id={`${id}-file`} data-workspace-file="" aria-label="File pane" className="workspace-file">
