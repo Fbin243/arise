@@ -50,12 +50,23 @@ export interface StepRow {
   timeoutMin: number | null;
   maxWaitMin: number | null;
   approvalText?: string;
+  approvalPreview?: string;
 }
 
-function approvalContent(runtime: QuestRuntime | undefined, questId: string, step: Step): { approvalText?: string } {
+const MAX_APPROVAL_PREVIEW_BYTES = 750_000;
+
+function approvalContent(runtime: QuestRuntime | undefined, questId: string, step: Step, status: StepRow["status"]) {
+  if (step.uses !== "approval" || runtime === undefined) return {};
+  const deps = runtime.pipeline.engineDeps;
   const message = step.with["message"];
-  if (step.uses !== "approval" || runtime === undefined || typeof message !== "string") return {};
-  return { approvalText: renderTemplate(runtime.pipeline.engineDeps, questId, message) };
+  const preview = step.with["preview"];
+  const text = typeof message === "string" ? renderTemplate(deps, questId, message) : undefined;
+  const rendered =
+    typeof preview === "string" && (status === "wait" || status === "halted") ? renderTemplate(deps, questId, preview) : undefined;
+  return {
+    ...(text !== undefined ? { approvalText: text } : {}),
+    ...(rendered !== undefined && Buffer.byteLength(rendered) <= MAX_APPROVAL_PREVIEW_BYTES ? { approvalPreview: rendered } : {}),
+  };
 }
 
 export function questSteps(scope: StepsScope, questId: string): StepRow[] {
@@ -69,6 +80,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
   const known = (def?.steps ?? []).map((s): StepRow => {
     const r = rows.get(s.id);
     rows.delete(s.id);
+    const status = settledStatus(q, r?.status ?? "pending");
     return {
       id: s.id,
       kind: s.uses,
@@ -76,7 +88,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       bot: typeof s.with["agent"] === "string" ? s.with["agent"] : null,
       needs: s.needs,
       on: gotos(s),
-      status: settledStatus(q, r?.status ?? "pending"),
+      status,
       attempts: r?.attempts ?? 0,
       detail: r?.detail ?? null,
       outputFile: r?.output_file ? { reference: r.output_file, chars: r.output_chars } : null,
@@ -91,7 +103,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       resumes: numberOf(states.get(s.id)?.data["resumes"]),
       timeoutMin: s.timeoutMin ?? config?.limits.stepTimeoutMin ?? null,
       maxWaitMin: s.maxWaitMin ?? null,
-      ...approvalContent(runtime, questId, s),
+      ...approvalContent(runtime, questId, s, status),
     };
   });
   const orphans = [...rows.values()].map(

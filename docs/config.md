@@ -235,7 +235,8 @@ Core actions:
 
 - `agent`: `agent`, `prompt`, optional `checkpoint`, `session`, `outputs`, `skills`, `tools`, `mcps`, `model`, `workdir`, `repo`. Each agent keeps one conversation per quest: later steps, loops, retries and resumes of the same agent continue it, and agents with workspace write share the quest session. `session: new` starts a fresh conversation that is not reused; `session: <name>` shares a named conversation between the steps that use that name. The session id is saved as soon as the runtime reports it, so a paused or interrupted step resumes the same conversation.
 - `script`: exactly one of `run` (file) or `shell` (one command line). File execution accepts `args`, `env`, `timeout`, `every`; shell execution has a [different I/O and timeout contract](scripts.md#shell-commands).
-- `approval`, `channel.send`: `message`, `kind`, optional `deliver`.
+- `approval`: `message`, `kind`, optional `deliver` and `preview`. `preview` is templated Markdown shown below the message in the dashboard while a decision is pending. Use Markdown image syntax with `data:image/png;base64,...` to show a small screenshot inline without hosting it. The dashboard preview ignores other image sources. The rendered preview is omitted above 750,000 UTF-8 bytes and is not sent in approval notifications. If a script produces the preview, its output is stored as quest data; include only images safe to keep with that quest.
+- `channel.send`: `message`, `kind`, optional `deliver`.
 - `facts.set`: `values`.
 - `event.emit`: `event`, `payload`, optional `key`.
 - `pipeline.start`, `pipeline.call`: `pipeline`, `repo`, `prompt`, `facts`, `labels`; call also accepts `result`. `pipeline` is optional for `pipeline.start`; without it the request goes through `routes:`.

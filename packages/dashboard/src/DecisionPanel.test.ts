@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import type { QuestDetail } from "./api";
 import * as markdown from "./markdown-content";
-import { decisionOf } from "./decision-context";
+import { type Decision, decisionOf } from "./decision-context";
 import { DecisionPanel } from "./DecisionPanel";
 
 const window = new Window({ url: "http://quest.test" });
@@ -43,8 +43,8 @@ function harness() {
   const client = new QueryClient();
   return {
     host,
-    render: (data = quest) => act(async () => {
-      const decision = decisionOf(data);
+    render: (data = quest, selected?: Decision) => act(async () => {
+      const decision = selected ?? decisionOf(data);
       if (!decision) throw new Error("Missing approval fixture");
       root.render(createElement(QueryClientProvider, { client }, createElement(DecisionPanel, { id: data.id, decision })));
     }),
@@ -158,6 +158,27 @@ test("typing feedback and refreshing the same plan do not reparse a long preview
     expect(host.querySelector("strong")?.textContent).toBe("Updated plan");
   } finally {
     renderer.mockRestore();
+    await close();
+  }
+});
+
+test("pipeline approval shows a PNG screenshot inline in its preview only", async () => {
+  const { host, render, close } = harness();
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jk1cAAAAASUVORK5CYII=";
+  const decision = {
+    kind: "pipeline" as const, key: "gate", step: "gate", heading: "Pipeline approval",
+    text: `![Outside preview](${png})`,
+    preview: `**Final UI**\n\n![Final state](${png})\n\n![External](https://example.com/image.png)\n\n![SVG](data:image/svg+xml;base64,PHN2Zy8+)\n\n![Invalid PNG](data:image/png;base64,SGVsbG8=)`,
+  };
+  try {
+    await render(quest, decision);
+    const preview = host.querySelector('[aria-label="Decision details"]');
+    expect(preview?.querySelector(".markdown-arise strong")?.textContent).toBe("Final UI");
+    expect(preview?.querySelector('img[alt="Final state"]')?.getAttribute("src")).toBe(png);
+    const images = [...(preview?.querySelectorAll("img[src]") ?? [])];
+    expect(images.map((image) => image.getAttribute("alt"))).toEqual(["Final state"]);
+    expect(host.querySelector("footer")?.textContent).toContain("Approve");
+  } finally {
     await close();
   }
 });
