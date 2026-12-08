@@ -22,6 +22,7 @@ function questFixture(approval: boolean): QuestDetail {
       status: approval ? "wait" : "success", enteredAt: 1000, updatedAt: eventCount * 1000,
       needs: [], on: {}, attempts: 1, detail: null, outputFile: null,
       loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
+      sessionIds: [],
     }],
     events: Array.from({ length: eventCount }, (_, index) => ({
       id: `${id}-${index}`, ts: (index + 1) * 1000,

@@ -1,4 +1,10 @@
-# arise
+<p align="center">
+  <img src="packages/dashboard/public/mark.svg" alt="arise logo" width="80" height="80">
+</p>
+
+<h1 align="center">arise</h1>
+
+<p align="center">Durable pipelines for agents, scripts and human decisions.</p>
 
 arise is a local daemon for durable pipelines of AI agents, scripts, approvals and event-driven waits. Each run is a **quest**: it survives restarts, can wait for a human decision and records an event timeline.
 

@@ -22,7 +22,7 @@ export const TOOL_CLASSES: Readonly<Record<string, "safe" | "edit" | "declared" 
   subagent: "denied",
   execute: "denied",
   browser: "denied",
-  question: "denied",
+  question: "declared",
   generate_image: "denied",
   opencode_session_rename: "denied",
   opencode_session_move: "denied",
@@ -88,7 +88,7 @@ function mcpRules(mcps: BoundMcp[]): Rule[] {
 }
 
 function canOptIn(action: string): boolean {
-  return TOOL_CLASSES[action] === "safe" || ["shell", "webfetch", "websearch", "external_directory"].includes(action);
+  return TOOL_CLASSES[action] === "safe" || ["shell", "webfetch", "websearch", "question", "external_directory"].includes(action);
 }
 
 function allowRules(action: string): Rule[] {

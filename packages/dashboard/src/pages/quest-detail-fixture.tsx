@@ -19,6 +19,7 @@ export function runningStep(bot: string, enteredAt: number): QuestDetail["steps"
     id: "review", kind: "agent", stage: "review", bot, status: "running", enteredAt,
     needs: [], on: {}, attempts: 2, detail: null, outputFile: null, updatedAt: enteredAt,
     loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
+    sessionIds: [],
   };
 }
 

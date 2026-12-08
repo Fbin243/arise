@@ -5,7 +5,7 @@ Agent nodes use the same configured animal and color as the agents list and chat
 with the shared stable fallback for agents without stored avatars. Unidentified
 agents use the bot icon. Status is shown separately so a resumed agent keeps the
 same avatar. The registry is read once for the timeline, not once per turn.
-Non-agent steps use diamonds aligned on the same rail. Select an agent heading
+Non-agent steps use solid diamonds aligned on the same compact rail. Select an agent heading
 to expand its logs, or focus it and press Enter. Live turns expand automatically.
 
 Each transition into running starts a separate displayed run, including retries,
@@ -26,5 +26,9 @@ questions, background-job tracking, tool and reasoning expansion, page search,
 bounded log windows, reading-position retention and Jump to latest. Collapsed
 agent nodes do not mount their log entries. The cost beside the section title is
 the recorded total across all runs, not an estimated cost for an individual turn.
+Selecting a step in Progress filters the timeline, recorded cost and log sessions
+alongside Events. Show all restores the full quest without replacing the shared
+transcript cache. Steps without agent sessions still show their execution history
+and an explanation of why no session log is available.
 
 The Events section remains separate and reveals earlier events with Show more.

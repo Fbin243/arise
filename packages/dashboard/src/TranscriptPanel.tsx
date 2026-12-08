@@ -243,7 +243,7 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
       </summary>}>
       {!turn && <div className="px-3 pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>}
       {entries.length === 0 && <div className={transcriptEmpty}>{active ? <TypingIndicator /> : "No entries"}</div>}
-      <div className={heading ? "min-w-0 py-1 pr-3 pl-15" : "py-1"}>
+      <div className={heading ? "min-w-0 py-1 pr-3 pl-13" : "py-1"}>
         {history}
         <HistoryDetails rows={newer} view={view} newer />
       </div>
@@ -287,6 +287,7 @@ interface PanelProps {
   running?: boolean;
   activeSessionId?: string | null;
   activeAgents?: readonly RunningTranscriptAgent[];
+  sessionIds?: readonly string[] | null;
 }
 
 function runningJobs(turns: readonly TranscriptTurn[]) {
@@ -307,12 +308,13 @@ function PanelTitle({ running, turns }: { running: boolean; turns: readonly Tran
   );
 }
 
-export const TranscriptPanel = memo(function TranscriptPanel({ questId, running = false, activeSessionId, activeAgents, renderTurns, summary }: PanelProps) {
+export const TranscriptPanel = memo(function TranscriptPanel({ questId, running = false, activeSessionId, activeAgents, renderTurns, summary, sessionIds = null }: PanelProps) {
   const [open, setOpen] = useState(true);
   const read = useMemo(() => transcriptReader(questId), [questId]);
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["transcript", questId],
     queryFn: read,
+    select: (value) => sessionIds === null ? value : { ...value, sessions: value.sessions.filter((session) => sessionIds.includes(session.sessionId)) },
     enabled: open,
     staleTime: 2000,
     refetchInterval: open && running ? 2000 : false,

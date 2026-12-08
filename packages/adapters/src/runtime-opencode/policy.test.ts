@@ -179,9 +179,15 @@ test("preserves shell and external directory opt-ins and explicit skill, MCP and
 test("cannot opt into unbound or forbidden capabilities through broad or arbitrary overrides", () => {
   const rules = permissions({
     ...profile,
-    tools: { "*": true, skill: true, subagent: true, execute: true, question: true, custom_tool: true },
+    tools: { "*": true, skill: true, subagent: true, execute: true, custom_tool: true },
   });
   expect(rules).toEqual(permissions(profile));
+});
+
+test("grants question only when the agent opts in and honors an explicit denial", () => {
+  expect(effect(permissions(profile), "question")).toBe("deny");
+  expect(effect(permissions({ ...profile, tools: { question: true } }), "question")).toBe("allow");
+  expect(effect(permissions({ ...profile, tools: { question: false } }), "question")).toBe("deny");
 });
 
 test("warns once for unknown names without treating configured MCP tools as unknown", () => {

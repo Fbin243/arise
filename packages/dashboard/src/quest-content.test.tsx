@@ -165,7 +165,7 @@ test("timeline shows step elapsed time and accumulated retry costs in a single s
   expect(html).toContain("implement");
   expect(html).toContain("3s");
   expect(html).toContain("0.350");
-  expect(html).toContain("rotate-45");
+  expect(html).toContain("rotate-45 rounded-xs bg-current");
   expect(html).not.toContain(">Costs<");
   client.clear();
 });
@@ -188,7 +188,9 @@ test("timeline keeps resumed sessions distinct and opens bounded logs from agent
     expect(container.querySelectorAll("[data-log-session]")).toHaveLength(2);
     expect(container.querySelectorAll("svg[data-animal='owl'][data-palette='ember']")).toHaveLength(2);
     expect(container.querySelector("summary svg")?.getAttribute("aria-label")).toBe("builder avatar (owl)");
-    expect(container.querySelector("[data-transcript-turn]")?.classList.contains("before:left-7.5")).toBe(true);
+    expect(container.querySelector("[data-transcript-turn]")?.classList.contains("before:left-7")).toBe(true);
+    expect(container.querySelector("[data-timeline-marker]")?.classList.contains("size-8")).toBe(true);
+    expect(container.querySelector("[data-transcript-turn]")?.classList.contains("pb-1")).toBe(true);
     for (const heading of container.querySelectorAll("summary")) {
       expect(heading.parentElement?.classList.contains("border-l-2")).toBe(false);
       expect(heading.textContent).toContain("Toggle logs");

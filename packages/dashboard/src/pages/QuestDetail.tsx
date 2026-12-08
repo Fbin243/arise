@@ -1,5 +1,6 @@
 import { IconButton } from "../components/IconButton";
 import { memo, useMemo, useState } from "react";
+import { focusedStep, stepEvents } from "../step-focus";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
 import { Swap } from "../components/Motion";
@@ -232,9 +233,9 @@ function SteerForm({ id }: { id: string }) {
   );
 }
 
-function ProgressClock({ data }: { data: QuestDetail }) {
+function ProgressClock({ data, picked, onPick }: { data: QuestDetail; picked: string | null; onPick: (id: string | null) => void }) {
   const now = useNow();
-  return <QuestProgress data={data} now={now} />;
+  return <QuestProgress data={data} now={now} picked={picked} onPick={onPick} />;
 }
 
 function Elapsed({ data }: { data: QuestDetail }) {
@@ -258,9 +259,12 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   const flags = flagsOf(data);
   const repository = useMemo(() => repositoryContext(data.facts), [data.facts]);
   const decision = useMemo(() => decisionOf(data), [data]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const focus = useMemo(() => focusedStep(data.steps, picked), [data.steps, picked]);
+  const events = useMemo(() => focus === null ? data.events : stepEvents(focus, data.events), [focus, data.events]);
   return (
     <RepositoryLinks.Provider value={repository}>
-      <ProgressClock data={data} />
+      <ProgressClock data={data} picked={picked} onPick={setPicked} />
       <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
         <span className="min-w-0 wrap-anywhere text-muted">{data.branch ?? "no repository"}</span>
         <span>${data.costUsd.toFixed(2)}</span>
@@ -281,11 +285,11 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
           <Markdown text={data.prompt} />
         </div>
       </Collapsible>
-      <QuestTimeline key={`timeline-${data.id}`} questId={data.id} live={data.activity === "active"} steps={data.steps} />
+      <QuestTimeline key={`timeline-${data.id}`} questId={data.id} live={data.activity === "active"} steps={data.steps} focus={focus} />
       <SteerForm id={data.id} />
-      <FactsPanel questId={data.id} facts={data.facts} />
-      <Collapsible title="Events">
-        <EventsTable events={data.events} />
+      {focus === null && <FactsPanel questId={data.id} facts={data.facts} />}
+      <Collapsible title={focus === null ? "Events" : `Events · ${focus.id}`}>
+        <EventsTable events={events} />
       </Collapsible>
     </RepositoryLinks.Provider>
   );
