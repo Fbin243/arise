@@ -10,8 +10,6 @@ arise is a local daemon for durable pipelines of AI agents, scripts, approvals a
 
 Use the web dashboard, CLI, HTTP API, MCP server or chat channels. Extend arise with YAML configuration, scripts and reviewed packs.
 
-![Illustrated overview of arise: combine agents and scripts, wait for approvals and events, and keep a durable quest timeline.](docs/images/arise-overview.svg)
-
 ## Prerequisites
 
 macOS or Linux; Windows is not supported. Prebuilt CLI and desktop bundles need neither Bun nor a source checkout. Source installs need [Bun](https://bun.sh) 1.4+; repository workflows need Git.
