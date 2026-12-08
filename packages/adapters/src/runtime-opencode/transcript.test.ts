@@ -249,6 +249,18 @@ describe("transcript discovery", () => {
     expect(all.more).toBe(false);
   });
 
+  it("reports a truncated transcript as a notice, not an error", async () => {
+    const s = info("s", 10, { questId });
+    const chunks = Array.from({ length: 51 }, (): RawMessage[] =>
+      Array.from({ length: 200 }, () => ({ type: "user", text: "m", time: { created: 1 } })),
+    );
+    const { host } = stubHost([[s]], {}, { s: chunks });
+    const [session] = await createOpenCodeTranscript(host).transcript(questId, []);
+    const last = session?.entries[session.entries.length - 1];
+    expect(last).toMatchObject({ kind: "text", truncated: true });
+    expect(session?.entries.some((e) => e.kind === "error")).toBe(false);
+  });
+
   it("prefers metadata agent over the title prefix", async () => {
     const s = info("s", 10, { questId, agent: "planner" }, "other:12345678");
     const { host } = stubHost([[s]], {}, {});
