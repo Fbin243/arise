@@ -47,8 +47,10 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "cross-spawn": "7.1.0",
-    "mdast-util-gfm-autolink-literal": "2.0.1"
+    "cross-spawn": "7.1.1",
+    "mdast-util-gfm-autolink-literal": "2.0.1",
+    "toml": "5.0.1",
+    "zod": "4.6.7"
   },
   "simple-git-hooks": {
     "pre-commit": "bun run forbidden-paths && bun run check:fast",
