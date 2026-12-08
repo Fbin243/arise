@@ -7,7 +7,7 @@ import type { AgentTest, EntryDetail } from "../api";
 import { asStrings } from "../json";
 import { useScope } from "../scope";
 import { button, field, label, terminal } from "../ui";
-import { Badge, RankBadge } from "./Badge";
+import { Badge } from "./Badge";
 import { ProblemList } from "./EmptyState";
 import { CodeBlock } from "./LogBlock";
 import { codeBlock, type LogBlock, shellBlock, textFormat } from "../log-format";
@@ -36,7 +36,6 @@ function AgentBadges({ data }: { data: AgentTest }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <Verdict ok={data.ok} label={data.ok ? "resolves" : "fails"} />
-      {data.model && <RankBadge model={data.model} />}
       {data.model && <Badge tone="info">{data.model}</Badge>}
       {data.permissions.workspace && <Badge>{data.permissions.workspace}</Badge>}
       {(data.skills ?? []).map((s) => (

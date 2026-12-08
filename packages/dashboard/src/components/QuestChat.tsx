@@ -30,8 +30,8 @@ export function QuestChat({ quest }: { quest: QuestDetail }) {
   return createPortal(<div>
     <Launcher open={open} stuck={stuck} onToggle={() => setOpen(!open)} />
     <section role="dialog" aria-modal="false" aria-label="Quest chat" hidden={!open}
-      className="fixed right-5 bottom-22 z-30 flex h-[min(40rem,calc(100dvh-8rem))] w-[min(30rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-xl border border-line-2 bg-bg-2 text-fg shadow-2xl">
-      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+      className="fixed right-5 bottom-22 z-30 flex h-[min(40rem,calc(100dvh-8rem))] w-[min(30rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-bg-2 text-fg shadow-2xl">
+      <header className="flex items-center gap-2 px-3 py-2.5">
         <div role="tablist" aria-label="Chat mode" className={tabs}>
           {modes.map((item) => <button key={item.id} type="button" role="tab" aria-selected={mode === item.id}
             className={`${tab} ${mode === item.id ? tabOn : tabOff}`} onClick={() => setMode(item.id)}>

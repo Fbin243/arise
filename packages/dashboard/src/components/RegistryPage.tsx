@@ -7,7 +7,7 @@ import { useScope } from "../scope";
 import { EmptyState, ErrorState, ProblemList, Skeleton, WarningList } from "./EmptyState";
 import { PageLayout, PageTitle } from "./Page";
 import { RegistryEditor, type EditorContext, type Template } from "./RegistryEditor";
-import { RegistryList, type Facet } from "./RegistryList";
+import { RegistryList } from "./RegistryList";
 import { Reveal } from "./Reveal";
 import { RefreshBoundary, useLiveQuery } from "../refresh-guard";
 
@@ -20,7 +20,7 @@ export interface RegistryConfig {
   template: Template;
   describe?: (entry: EntryView) => string;
   mark?: (entry: EntryView) => ReactNode;
-  facet?: Facet;
+  seed?: (template: Template) => Template;
   compact?: boolean;
   above?: (entry: EntryDetail, ctx: EditorContext) => ReactNode;
   below?: (entry: EntryDetail) => ReactNode;
@@ -64,6 +64,7 @@ function RegistryContent({
 }) {
   const { scope } = useScope();
   const [creating, setCreating] = useState(false);
+  const [template, setTemplate] = useState(config.template);
   const list = useLiveQuery({
     queryKey: ["registry", "list", config.kind, scope.repo],
     queryFn: () => api.registryList(config.kind, scope.repo),
@@ -88,10 +89,10 @@ function RegistryContent({
           selected={showNew ? null : selected}
           describe={config.describe}
           mark={config.mark}
-          facet={config.facet}
           compact={config.compact}
           onSelect={select}
           onNew={() => {
+            setTemplate(config.seed?.(config.template) ?? config.template);
             setCreating(true);
             navigate(config.tab);
           }}
@@ -104,7 +105,7 @@ function RegistryContent({
               noun={config.noun}
               entry={null}
               fields={config.fields}
-              template={config.template}
+              template={template}
               onSaved={(id) => {
                 setCreating(false);
                 navigate(config.tab, id);

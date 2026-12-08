@@ -1,26 +1,16 @@
-import { RankBadge } from "../components/Badge";
+import { AgentAvatar } from "../components/AgentAvatar";
 import { LegacyTools } from "../components/LegacyTools";
-import type { Facet } from "../components/RegistryList";
 import { RegistryPage } from "../components/RegistryPage";
-import { rankOf } from "../rank";
-import { asString } from "../json";
+import { storedAvatar } from "../agent-avatar";
 import { AgentTestPanel, McpTestPanel, ToolTestPanel } from "../components/TestPanels";
 import type { Route } from "../router";
 import { PipelineGraph, RunPipeline } from "./PipelinePanels";
 import { agentsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registry-configs";
 import type { RegistryConfig } from "../components/RegistryPage";
 
-const rankFacet: Facet = {
-  label: "Rank",
-  values: ["S", "A", "B", "C", "?"],
-  names: { S: "S", A: "A", B: "B", C: "C", "?": "Unrated" },
-  of: (e) => rankOf(asString(e.value["model"])) ?? "?",
-};
-
 const agents: RegistryConfig = {
   ...agentsConfig,
-  mark: (e) => <RankBadge model={asString(e.value["model"])} />,
-  facet: rankFacet,
+  mark: (e) => <AgentAvatar id={e.id} avatar={storedAvatar(e.value["avatar"])} size={28} />,
   below: (e) => (
     <>
       <AgentTestPanel entry={e} />

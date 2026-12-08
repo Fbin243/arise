@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Agents get an animal avatar: the dashboard picks a random animal (100 hand-drawn silhouettes) and color when an agent is created and stores it as `avatar: { animal, color }` in the agent config; agents without one get a stable avatar derived from their id. Avatars show in the agents list, the chat header and agent chat bubbles, which are now borderless. The agent rank badges and rank filter are removed.
 - Quest Details fills the viewport below the page header with no outer frame: the navigation, quest content, file preview and file explorer are separate full-height panes that scroll independently, and the quest title and Back button stay pinned at the top of the quest pane.
 
 ### Added

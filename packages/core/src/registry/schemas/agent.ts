@@ -29,6 +29,7 @@ export const AgentSchema = z.strictObject({
   deliver: z.array(z.string()).default([]),
   aliases: z.array(z.string()).default([]),
   system: z.string().default(""),
+  avatar: z.strictObject({ animal: z.string().trim().min(1).optional(), color: z.string().trim().min(1).optional() }).optional(),
   enabled: ENABLED,
 });
 

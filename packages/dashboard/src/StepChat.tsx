@@ -5,8 +5,11 @@ import { api, http } from "./api";
 import { PromptArea } from "./components/PromptArea";
 import { Dropdown } from "./components/Dropdown";
 import { ChatBubble, type BubbleSide, thread } from "./components/ChatBubble";
+import { AgentAvatar } from "./components/AgentAvatar";
+import type { StoredAvatar } from "./agent-avatar";
+import { useAgentAvatar } from "./use-agent-avatar";
 import { Markdown } from "./components/Markdown";
-import { button, field, ghostButton, hint, primaryButton, reason } from "./ui";
+import { button, ghostButton, hint, primaryButton, reason } from "./ui";
 
 type ChatPage = Data<ReturnType<typeof http>["api"]["quests"][":id"]["chat"]["$get"]>;
 type ChatItem = ChatPage["items"][number];
@@ -27,10 +30,10 @@ function authorOf(kind: string, agent: string): string {
   return agent;
 }
 
-const ChatMessages = memo(function ChatMessages({ items, agent }: { items: ChatItem[]; agent: string }) {
+const ChatMessages = memo(function ChatMessages({ items, agent, avatar }: { items: ChatItem[]; agent: string; avatar: StoredAvatar | null }) {
   const rows = useMemo(() => items.slice(-VISIBLE), [items]);
   return <ol aria-label="Agent chat messages" className={thread}>
-    {rows.map((item) => <ChatBubble key={item.id} side={sideOf(item.kind)} author={authorOf(item.kind, agent)}>
+    {rows.map((item) => <ChatBubble key={item.id} side={sideOf(item.kind)} author={authorOf(item.kind, agent)} agent={agent} avatar={avatar}>
       {item.kind === "chat.reply" ? <Markdown text={item.text} /> : <p className="m-0 whitespace-pre-wrap">{item.text}</p>}
     </ChatBubble>)}
   </ol>;
@@ -51,7 +54,7 @@ function ChatComposer({ id, step, canApply, disabled }: { id: string; step: stri
   });
   const interrupt = useMutation({ mutationFn: () => api.interrupt(id) });
   const error = mutation.error ?? interrupt.error;
-  return <form onSubmit={(event) => { event.preventDefault(); if (text.trim()) mutation.mutate(false); }} className="space-y-2 border-t border-line p-3">
+  return <form onSubmit={(event) => { event.preventDefault(); if (text.trim()) mutation.mutate(false); }} className="space-y-2 p-3 pt-1">
     {mutation.isSuccess && <p role="status" className={hint}>Queued. The pipeline will not advance because of this message.</p>}
     {error && <p role="alert" className={reason}>{error.message}</p>}
     <PromptArea label="Message this step's agent" value={text} onChange={setText} rows={2} className="min-h-12" />
@@ -89,10 +92,12 @@ export const StepChat = memo(function StepChat({ id, terminal, active = true }: 
     value: target.step, label: `${target.step} · ${target.agent}`,
   })), [data?.targets]);
   const target = data?.targets.find((item) => item.step === data.step);
+  const avatar = useAgentAvatar(target?.agent);
   const scroller = useStickToEnd(before === undefined ? (data?.items.length ?? 0) : 0, active);
   return <section aria-label="Step agent chat" className="flex min-h-0 flex-1 flex-col">
-    {data?.step && <div className="border-b border-line px-3 py-2">
-      <Dropdown label="Target step" value={data.step} options={options} className={`${field} w-full`}
+    {data?.step && <div className="flex items-center gap-2.5 px-3 py-2.5">
+      <AgentAvatar id={target?.agent ?? "agent"} avatar={avatar} size={28} />
+      <Dropdown label="Target step" value={data.step} options={options} className="w-full"
         onChange={(value) => { setStep(value); setBefore(undefined); }} />
     </div>}
     <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3">
@@ -100,7 +105,7 @@ export const StepChat = memo(function StepChat({ id, terminal, active = true }: 
       {query.error && <p role="alert" className={reason}>{query.error.message}</p>}
       {data?.step === null && <p className={`${hint} text-center`}>No agent session recorded yet.</p>}
       {data && data.before !== null && <div className="flex justify-center"><button type="button" className={ghostButton} onClick={() => setBefore(data.before ?? undefined)}>Older messages</button></div>}
-      {data?.step && <ChatMessages items={data.items} agent={target?.agent ?? "Agent"} />}
+      {data?.step && <ChatMessages items={data.items} agent={target?.agent ?? "Agent"} avatar={avatar} />}
       {before !== undefined && <div className="flex justify-center"><button type="button" className={ghostButton} onClick={() => setBefore(undefined)}>Latest messages</button></div>}
       {terminal && <p className={`${hint} text-center`}>Chat is closed for terminal quests. History remains available.</p>}
     </div>
