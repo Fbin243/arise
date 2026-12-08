@@ -231,14 +231,12 @@ test("indexed event search reaches hidden rows without mounting the entire event
   expect(findInPage(detail, marker, true)[0]?.range?.toString()).toBe(marker);
   expect(document.querySelectorAll("tbody tr").length).toBeLessThan(30);
   await key(required("[data-page-find] input"), "Escape");
-  await act(async () => { required<HTMLElement>("#main summary").click(); });
-  expect(document.querySelectorAll("tbody tr")).toHaveLength(3);
   await key(document.body, "f", { metaKey: true });
   await search(marker);
   await act(async () => { await Bun.sleep(200); });
   expect(document.querySelector("[data-find-document='25:detail']")?.textContent).toBe(longDetail);
   await key(required("[data-page-find] input"), "Escape");
-  await act(async () => { const more = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more events")); expect(more?.nextElementSibling?.querySelector("tbody")).not.toBeNull(); more?.click(); });
+  await act(async () => { const more = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more events")); expect(more).toBeDefined(); more?.click(); });
   expect(document.querySelectorAll("tbody tr").length).toBeGreaterThan(40);
 });
 

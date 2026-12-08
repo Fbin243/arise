@@ -116,11 +116,9 @@ test("events retain history collapsed and show only three recent rows by default
   const events = Array.from({ length: 5 }, (_, i) => ({ id: String(i), kind: "stage", detail: `Event ${i}`, ts: i * 1000 }));
   const container = document.createElement("div");
   container.innerHTML = renderToStaticMarkup(<EventsTable events={events} />);
-  const older = container.querySelector("details");
-  expect(older?.open).toBe(false);
-  expect(older?.querySelector("summary")?.textContent).toBe("Earlier events (2)");
-  expect(older?.querySelectorAll("tbody tr")).toHaveLength(0);
-  expect(container.querySelector(":scope > div > div tbody")?.querySelectorAll("tr")).toHaveLength(3);
+  expect(container.querySelector("details")).toBeNull();
+  expect(container.querySelector("button")?.textContent).toBe("Show more events (2)");
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
   expect(container.textContent).not.toContain("Event 0");
   expect(container.textContent).toContain("Event 4");
 });
