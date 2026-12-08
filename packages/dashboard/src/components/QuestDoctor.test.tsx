@@ -27,7 +27,7 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
-test("doctor panel stays idle when collapsed, shows bounded evidence and submits an exact approved solution", async () => {
+test("doctor mode stays idle when inactive, shows bounded evidence as chat and submits an exact approved solution", async () => {
   const calls: Request[] = [];
   const report = {
     id: "doctor-child", status: "awaiting_approval",
@@ -46,7 +46,8 @@ test("doctor panel stays idle when collapsed, shows bounded evidence and submits
   const root = createRoot(host);
   cleanup = () => { root.unmount(); host.remove(); client.clear(); };
   const large = { ...quest, events: Array.from({ length: 10000 }, (_, index) => ({ id: `${index}`, kind: "activity", detail: "not rendered", ts: index })) };
-  await act(async () => root.render(<QueryClientProvider client={client}><QuestDoctor quest={large} /></QueryClientProvider>));
+  const render = (active: boolean) => root.render(<QueryClientProvider client={client}><QuestDoctor quest={large} active={active} /></QueryClientProvider>);
+  await act(async () => render(false));
   expect(calls).toHaveLength(0);
   const click = async (label: string) => {
     const button = [...host.querySelectorAll("button")].find((item) => item.textContent === label);
@@ -54,11 +55,22 @@ test("doctor panel stays idle when collapsed, shows bounded evidence and submits
     await act(async () => { button.click(); await Bun.sleep(20); });
   };
   await click("Diagnose");
-  expect(host.textContent).toContain("Missing sign-off");
+  expect(calls.map((r) => r.method)).toEqual(["POST"]);
+  await act(async () => { render(true); await Bun.sleep(20); });
+  await act(async () => { await Bun.sleep(20); });
+  expect(host.querySelector('ol[aria-label="Doctor messages"] > li[data-side="agent"]')?.textContent).toContain("Missing sign-off");
   expect(host.textContent).toContain("event:e1");
   expect(host.textContent).not.toContain("not rendered");
   expect(host.querySelector("a")?.getAttribute("href")).toBe("#/quests/doctor-child");
   await click("Approve s1");
   const decision = calls.find((r) => r.url.endsWith("/decide"));
   expect(await decision?.json()).toEqual({ child: "doctor-child", solution: "s1" });
+  const input = host.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(input, "check CI first");
+    input?.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("Feedback / re-diagnose");
+  const feedback = calls.filter((r) => r.url.endsWith("/decide")).at(-1);
+  expect(await feedback?.json()).toEqual({ child: "doctor-child", feedback: "check CI first" });
 });
