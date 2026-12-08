@@ -24,6 +24,7 @@ import { UpgradeBanner } from "./components/upgrade/UpgradeBanner";
 import { useUpgradeActions } from "./use-upgrade-actions";
 import { WhichKey } from "./components/WhichKey";
 import { UsageStatus } from "./components/UsageStatus";
+import { QuestAlerts } from "./components/QuestAlerts";
 import { Icon } from "./components/Icon";
 import { Presence } from "./components/Presence";
 import { IconButton } from "./components/IconButton";
@@ -306,6 +307,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               shortcutAction="palette"
               onClick={(event) => setPalette({ returnFocus: event.currentTarget })}
             />
+            <QuestAlerts />
             <ModelsButton onOpen={openModels} />
             <UsageStatus onOpen={openModels} />
             <GlobalStopButton stopped={stopped} />

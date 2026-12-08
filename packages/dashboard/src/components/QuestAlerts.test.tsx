@@ -21,6 +21,7 @@ let cleanup = () => undefined;
 afterEach(async () => {
   await act(async () => cleanup());
   window.location.hash = "#/quests";
+  window.localStorage.clear();
 });
 
 afterAll(async () => {
@@ -69,7 +70,44 @@ test("a burst of stuck quests is summarised", async () => {
   await render(<QuestAlerts />, quests);
   const alerts = [...container.querySelectorAll('[role="alert"]')];
   expect(alerts).toHaveLength(4);
-  expect(alerts.at(-1)?.textContent).toContain("2 more quests may be stuck");
+  expect(alerts.at(-1)?.textContent).toContain("2 more notifications");
+  await act(async () => { buttonNamed("View notifications")?.click(); });
+  expect(container.querySelectorAll("article")).toHaveLength(5);
+  expect(container.textContent).toContain("Quest 4");
+});
+
+test("dismissed events remain in history and do not notify again after remount or recovery", async () => {
+  const client = await render(<QuestAlerts />, [quest({})]);
+  await act(async () => { buttonNamed("Dismiss")?.click(); });
+  expect(buttonNamed("Notifications (0)")).toBeDefined();
+  await act(async () => { client.setQueryData(["quests"], []); });
+  await act(async () => { client.setQueryData(["quests"], [quest({})]); });
+  await act(async () => cleanup());
+  await render(<QuestAlerts />, [quest({})]);
+  expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+  await act(async () => { buttonNamed("Notifications (0)")?.click(); });
+  expect(container.querySelector("article")?.textContent).toContain("Fix login");
+  expect(container.querySelector("article")?.textContent).toContain("Read");
+});
+
+test("a distinct event on the same quest produces a new notification", async () => {
+  const client = await render(<QuestAlerts />, [quest({})]);
+  await act(async () => { client.setQueryData(["quests"], [quest({ needsHumanReason: "a different failure" })]); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+  expect(buttonNamed("Notifications (2)")).toBeDefined();
+});
+
+test("large history mounts only one page and retains access to the last notification", async () => {
+  const quests = Array.from({ length: 10_000 }, (_, i) => quest({ id: `q${i}`, title: `Quest ${i}` }));
+  await render(<QuestAlerts />, quests);
+  expect(container.querySelectorAll("article")).toHaveLength(0);
+  await act(async () => { buttonNamed("Notifications (10000)")?.click(); });
+  expect(container.querySelectorAll("article").length).toBeLessThanOrEqual(100);
+  const lastPage = [...container.querySelectorAll("a")].find((element) => element.textContent === "1000");
+  expect(lastPage).toBeDefined();
+  await act(async () => lastPage?.click());
+  expect(container.querySelectorAll("article").length).toBeLessThanOrEqual(100);
+  expect(container.textContent).toContain("Quest 9999");
 });
 
 function Prompt({ onSend }: { onSend: (text: string) => void }) {
