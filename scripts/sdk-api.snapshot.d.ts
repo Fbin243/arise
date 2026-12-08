@@ -459,6 +459,23 @@ export interface Module {
     webhooks?: Record<string, WebhookParser>;
     channels?: readonly Channel[];
 }
+// ---- local-secret.d.ts ----
+export interface SecretVault {
+    get(key: {
+        service: string;
+        name: string;
+    }): Promise<string | null>;
+    set(key: {
+        service: string;
+        name: string;
+        value: string;
+    }): Promise<void>;
+}
+export declare function localSecret(location: {
+    home: string;
+    name: string;
+    create?: () => string;
+}, vault?: SecretVault | null): Promise<string>;
 // ---- managed-command.d.ts ----
 export interface ManagedCommandOptions {
     cwd?: string | undefined;
@@ -1146,6 +1163,13 @@ export type ScriptOutput = {
     transient?: boolean;
 };
 export declare const BUILTIN_TARGETS: readonly string[];
+// ---- secret-vault.d.ts ----
+import type { SecretVault } from "./local-secret.js";
+type VaultRead = (program: string, args: string[]) => Promise<{
+    stdout: string;
+}>;
+export declare function secretVault(platform: string, runtime: SecretVault | undefined, read?: VaultRead): SecretVault | null;
+export {};
 // ---- signals.d.ts ----
 import { z } from "zod";
 export declare const DecideSignalSchema: z.ZodObject<{

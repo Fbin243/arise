@@ -1,14 +1,9 @@
 use crate::config::Config;
-use crate::login::pick_token;
 use serde_json::{json, Value};
-use std::fs;
 use std::time::Duration;
 
 pub fn call(config: &Config, path: &str, body: Option<Value>) -> Result<Value, String> {
-    let file = fs::read_to_string(config.token_file()).ok();
-    let configured = crate::config::api_token();
-    let token =
-        pick_token(configured.as_deref(), file.as_deref()).ok_or("native API token unavailable")?;
+    let token = crate::credential::load(config)?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(310)))
         .proxy(None)

@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { localSecret, type SecretVault } from "@arise/sdk/local-secret";
 import { join } from "node:path";
 import { z } from "zod";
 import { spawnManaged } from "@arise/sdk/managed-process";
@@ -24,10 +25,10 @@ const ReadinessSchema = z.object({
   assetsOk: z.boolean(),
 });
 
-function tokenOf(plan: Plan, vars: Vars): string {
+export async function workerToken(plan: Plan, vars: Vars, vault?: SecretVault | null): Promise<string> {
   const override = vars["ARISE_API_TOKEN"];
   if (override !== undefined && override !== "") return override;
-  return readFileSync(join(plan.home, "state", "api-token"), "utf8").trim();
+  return await localSecret({ home: plan.home, name: "api-token" }, vault);
 }
 
 function signal(pid: number, name: "SIGTERM" | "SIGKILL"): void {
@@ -90,11 +91,11 @@ async function jsonOf(call: (path: string) => Promise<Response>, path: string): 
   }
 }
 
-export function realPorts(plan: Plan, vars: Vars): WorkerPorts {
+export function realPorts(plan: Plan, vars: Vars, vault?: SecretVault | null): WorkerPorts {
   const call = async (path: string, init: RequestInit = {}): Promise<Response> =>
     await fetch(`${plan.apiBase}${path}`, {
       ...init,
-      headers: { authorization: `Bearer ${tokenOf(plan, vars)}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${await workerToken(plan, vars, vault)}`, "content-type": "application/json" },
       signal: AbortSignal.timeout(3000),
     });
   return {

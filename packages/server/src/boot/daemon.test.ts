@@ -33,6 +33,7 @@ test("daemon refuses a non-loopback bind without an explicit API token", async (
 function startupVars(home: string): Vars {
   return {
     ARISE_HOME: home,
+    ARISE_API_TOKEN: "isolated-daemon-test-token",
     ARISE_PORT: "0",
     ARISE_WEBHOOK_PORT: "0",
     ARISE_LOG_LEVEL: "silent",

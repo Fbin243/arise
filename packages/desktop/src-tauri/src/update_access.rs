@@ -34,6 +34,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
                 .window(window::MAIN_LABEL)
                 .local(false)
                 .remote(format!("{}/*", config.origin()))
+                .permission("allow-reconnect")
                 .permission("allow-updater-status")
                 .permission("allow-updater-review")
                 .permission("allow-updater-download")

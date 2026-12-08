@@ -49,7 +49,7 @@ Use this reference to build a daemon client. The main listener is `http://127.0.
 
 ## Authentication
 
-All API routes and streams require `Authorization: Bearer <token>` or a dashboard session cookie, except minimal `GET /api/health`. The daemon uses `ARISE_API_TOKEN` or generates `$ARISE_HOME/state/api-token` with mode `0600`. This credential grants full API authority. CLI, MCP and the default Node/Bun client transport read it automatically; custom transports must supply authentication.
+All API routes and streams require `Authorization: Bearer <token>` or a dashboard session cookie, except minimal `GET /api/health`. The daemon uses `ARISE_API_TOKEN`, otherwise stores a generated token in macOS Keychain (service `arise.local`, account `<canonical ARISE_HOME>:api-token`) or `$ARISE_HOME/state/api-token` with mode `0600` on other platforms. This credential grants full API authority. CLI, MCP and the default Bun client transport read it automatically; macOS Node-only clients need `ARISE_API_TOKEN` or a custom authenticated transport. See [Setup](setup.md#credentials-and-listeners) for migration and Keychain access prompts.
 
 `POST /api/dashboard/login` requires bearer authentication and returns `{ path }`, a single-use `/auth?token=...` link valid for two minutes. Opening it sets an HttpOnly, SameSite=Strict cookie and redirects to `/`. Sessions survive daemon restarts with the same API token and expire after 12 hours or a token change. `POST /api/dashboard/logout` clears the browser cookie and revokes it in the running daemon; that in-memory revocation does not survive restart, so a copied cookie can remain valid until expiry unless the API token changes. Browser-session writes (including logout) require an allowed Origin. `arise dashboard` prints a fresh link.
 
@@ -65,12 +65,23 @@ With a running daemon, Python 3 and the same home/environment as that daemon, th
 python3 - <<'PY'
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 import urllib.request
 from urllib.parse import urlsplit
 
 home = Path(os.environ.get("ARISE_HOME", str(Path.home() / ".arise")))
-token = os.environ.get("ARISE_API_TOKEN") or (home / "state" / "api-token").read_text().strip()
+token = os.environ.get("ARISE_API_TOKEN")
+if not token and sys.platform == "darwin":
+    token = subprocess.check_output(
+        ["/usr/bin/security", "find-generic-password", "-s", "arise.local",
+         "-a", str(home.resolve()) + ":api-token", "-w"], text=True
+    ).strip()
+elif not token:
+    token = (home / "state" / "api-token").read_text().strip()
+if not token:
+    raise SystemExit("API credential is empty")
 base = os.environ.get("ARISE_API_URL") or "http://127.0.0.1:" + os.environ.get("ARISE_PORT", "7777")
 url = urlsplit(base)
 if url.scheme not in ("http", "https") or url.hostname not in ("127.0.0.1", "localhost", "::1"):

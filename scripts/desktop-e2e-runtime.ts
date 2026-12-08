@@ -26,6 +26,7 @@ export interface RunningDesktop {
   port: number;
   child: ReturnType<typeof Bun.spawn>;
   env: Record<string, string | undefined>;
+  token: string;
 }
 
 export async function until<T>(read: () => T | undefined | Promise<T | undefined>, label: string, timeout = 120000): Promise<T> {
@@ -39,7 +40,7 @@ export async function until<T>(read: () => T | undefined | Promise<T | undefined
 }
 
 export async function api(run: RunningDesktop, path: string, body?: object): Promise<unknown> {
-  const token = readFileSync(join(run.home, "state/api-token"), "utf8").trim();
+  const token = run.token;
   const response = await fetch(`http://127.0.0.1:${run.port}/api/${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -76,6 +77,7 @@ export async function launch(options: {
     ...desktopE2eEnv(),
     HOME: options.root,
     ARISE_HOME: home,
+    ARISE_API_TOKEN: "isolated-desktop-e2e-token",
     ARISE_PORT: String(port),
     ARISE_WEBHOOK_PORT: String(await freePort()),
     ARISE_DESKTOP_TEST_RELEASES: options.release,
@@ -89,10 +91,9 @@ export async function launch(options: {
     stdout: log,
     stderr: log,
   });
-  const run = { home, root: options.root, port, child, env };
+  const run = { home, root: options.root, port, child, env, token: env.ARISE_API_TOKEN };
   await until(async () => {
     if (child.exitCode !== null) throw new Error(`Isolated shell exited: ${String(child.exitCode)}; ${options.root}`);
-    if (!existsSync(join(home, "state/api-token"))) return;
     try {
       return await api(run, "version");
     } catch (error) {
@@ -124,7 +125,7 @@ export async function seed(run: RunningDesktop): Promise<string> {
   if (!Array.isArray(readiness["problems"]) || readiness["problems"].length !== 0) {
     throw new Error(`Isolated configuration is not ready: ${JSON.stringify(readiness["problems"])}`);
   }
-  const token = readFileSync(join(run.home, "state/api-token"), "utf8").trim();
+  const token = run.token;
   const response = await fetch(`http://127.0.0.1:${run.port}/api/pipelines/desktop-hold?scope=user`, {
     method: "PUT",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

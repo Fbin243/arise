@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ready, startOnboarding, stopOnboarding, type OnboardingFixture } from "./fixtures/agent-onboarding.js";
 import { completedWorkflow, workflowCli, workflowData, workflowMcp } from "./fixtures/agent-workflow.js";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -35,7 +34,7 @@ test("public health does not turn a wrong-token onboarding session into authenti
     expect(denied.stderr).toBe("");
     expect(denied.stdout).not.toContain("fixture-wrong-api-token");
   }
-  const token = (await readFile(join(fixture.ariseHome, "state/api-token"), "utf8")).trim();
+  const token = fixture.token;
   expect(health.stdout + health.stderr).not.toContain(token);
   expect(await readFile(fixture.existingConfig, "utf8")).toContain("configVersion: 1");
   const authenticated = await workflowCli(fixture, ["system", "status"]);

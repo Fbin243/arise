@@ -56,6 +56,17 @@ function stale(sim: ReturnType<typeof fixture>) {
 }
 
 describe("offline pre-commit recovery", () => {
+  test("rejects committed recovery before requiring a credential", async () => {
+    const sim = fixture();
+    swapped(sim);
+    sim.journal.append("committing");
+    await expect(recoveryMain([sim.plan.id], { ARISE_HOME: sim.home })).rejects.toThrow(
+      "commit may have enabled work; offline recovery will not restore data",
+    );
+    expect(sim.state.spawned).toEqual([]);
+    expect(readFileSync(sim.plan.dest, "utf8")).toBe("NEW");
+  });
+
   test("reclaims only proven dead ownership, preserves locks during restore, and boots the verified old binary", async () => {
     const sim = fixture();
     swapped(sim);
@@ -267,7 +278,9 @@ test("internal recovery entry requires explicit home and a fixed operation id, n
   await expect(recoveryMain([sim.plan.id], {})).rejects.toThrow("explicit ARISE_HOME");
   await expect(recoveryMain(["../outside"], { ARISE_HOME: sim.home })).rejects.toThrow("unsafe");
   sim.journal.append("committing");
-  await expect(recoveryMain([sim.plan.id], { ARISE_HOME: sim.home })).rejects.toThrow("commit may have enabled work");
+  await expect(recoveryMain([sim.plan.id], { ARISE_HOME: sim.home, ARISE_API_TOKEN: "tok" })).rejects.toThrow(
+    "commit may have enabled work",
+  );
 });
 
 test("explicit recovery preserves live and unverifiable acquisition/transaction locks", () => {

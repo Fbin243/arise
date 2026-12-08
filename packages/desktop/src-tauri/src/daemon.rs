@@ -1,6 +1,5 @@
 use crate::config::{augment_path, user_home, Config};
 use crate::health::{is_healthy, port_in_use, post_bearer, wait_for, START_BUDGET};
-use crate::login::pick_token;
 use crate::status::{failed, Reason, Status, Step};
 use std::env;
 use std::fs::{self, OpenOptions};
@@ -125,12 +124,7 @@ pub fn ensure_running(
 }
 
 pub fn restart(config: &Config) -> Result<(), Failure> {
-    let from_file = fs::read_to_string(config.token_file()).ok();
-    let token = pick_token(
-        env::var("ARISE_API_TOKEN").ok().as_deref(),
-        from_file.as_deref(),
-    )
-    .ok_or_else(|| Failure::Login("no API token to restart the daemon".to_string()))?;
+    let token = crate::credential::load(config).map_err(Failure::Login)?;
     let origin = config.origin();
     post_bearer(&format!("{origin}/api/restart"), &token).map_err(Failure::Login)?;
     wait_for(RESTART_DOWN_WAIT, || !is_healthy(&origin));

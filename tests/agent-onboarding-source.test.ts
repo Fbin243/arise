@@ -41,7 +41,7 @@ async function complete(fixture: OnboardingFixture, id: string): Promise<Record<
 }
 
 async function savePipeline(fixture: OnboardingFixture) {
-  const token = (await readFile(join(fixture.ariseHome, "state/api-token"), "utf8")).trim();
+  const token = fixture.token;
   return fetch(`http://127.0.0.1:${fixture.port}/api/pipelines/setup-smoke?scope=user`, {
     method: "PUT",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -162,7 +162,7 @@ test("source liveness stays distinct from unavailable runtime and request reject
   if (!Array.isArray(entries)) throw new Error("missing bounded log entries");
   expect(entries.length).toBeLessThanOrEqual(3);
   expect(entries.length).toBeGreaterThan(0);
-  const token = (await readFile(join(fixture.ariseHome, "state/api-token"), "utf8")).trim();
+  const token = fixture.token;
   expect(JSON.stringify(logs).includes(token)).toBe(false);
   const status = await cliStatus(fixture);
   expect(`${status.stdout}${status.stderr}`.includes(token)).toBe(false);

@@ -154,6 +154,20 @@ pub fn restart_daemon(app: &AppHandle) {
     }
 }
 
+pub fn reconnect(app: &AppHandle) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    let _busy = shared
+        .begin()
+        .ok_or("desktop connection already in progress")?;
+    let config = shared
+        .config
+        .as_ref()
+        .map_err(|_| "daemon configuration unavailable")?;
+    let url = request_login_url(config)?;
+    deliver(app, &shared, url, Target::Window);
+    Ok(())
+}
+
 pub fn open_logs(app: &AppHandle) {
     let shared = app.state::<Shared>();
     if let Ok(config) = &shared.config {

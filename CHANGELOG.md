@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Desktop sessions can be renewed from the expired-session screen with Sign in again, without the menu-bar icon or a daemon restart.
+
 - Dashboard Notifications history in the header: each quest alert is recorded once, survives reloads in the browser, and appears as a toast only the first time. Dismissing a toast marks it read and keeps it in a paginated, searchable list; the "more notifications" summary toast opens that list.
 - Stopped or rejected quests move to a separate Terminated lane on the board, the quest list filter and the CLI instead of mixing with completed quests, and raise no alerts.
 - Quest Doctor detects repeated failures, revision cycles, event silence and old human waits using the existing watchdog. Dashboard, CLI and MCP expose evidence and a bounded doctor child with explicit solution approval and short-lived parent-scoped recovery tools. Direct filesystem/YAML repair is intentionally denied.
@@ -15,9 +17,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- macOS stores the local API token in Keychain, preserving and verifying existing tokens before removing the legacy plaintext file. Pre-Keychain binaries require an explicit API token when downgrading.
 - arise is now licensed under the MIT License instead of Apache-2.0. `NOTICE` now lists third-party notices only.
 
 ### Fixed
+
+- Override vulnerable transitive TOML and Zod versions pulled in by the OpenCode plugin with TOML 5.0.1 and Zod 4.6.7.
 
 - Child processes no longer outlive Arise when the daemon, a script step or a test run is killed. Scripts, shell checks, the OpenCode server, Claude sign-in, MCP discovery and built-in Git and GitHub commands run under a supervisor that binds them to their parent's start identity, records them in an ownership ledger and terminates their whole process group on exit, timeout, cancel or parent death. A lint rule rejects new unsupervised spawns.
 - Quest Details keeps the outer window fixed while quest content, file previews and the explorer scroll independently, including stacked layouts. Screen-reader labels no longer escape the quest scroll container.
