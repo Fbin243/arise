@@ -66,4 +66,4 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 Use the issue templates for bugs and feature requests. Report security problems privately as described in [SECURITY.md](SECURITY.md); do not open a public issue.
 
-By contributing you agree that your contribution is licensed under the Apache License 2.0.
+By contributing you agree that your contribution is licensed under the MIT License; see [LICENSE](LICENSE).

@@ -6,7 +6,7 @@ These APIs do not provide a user plugin loader. Builtin TypeScript definitions a
 
 `API_VERSION` is **1**, the same number as the product major version. Registered modules whose `apiVersion` does not match the host are rejected. Packs declare a compatible product range, such as `arise: ">=1.0 <2"`; their own versions are independent.
 
-Licensed under Apache-2.0.
+Licensed under MIT; see [LICENSE](../../LICENSE).
 
 ## Subpaths
 

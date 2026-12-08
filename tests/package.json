@@ -1,7 +1,7 @@
 {
   "name": "@arise/e2e",
   "version": "1.5.21",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

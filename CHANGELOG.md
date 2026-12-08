@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file. The format is b
 - Discuss with a pipeline step's existing agent through the dashboard, HTTP, CLI or MCP without revising or advancing the quest. Apply refreshes structured outputs while approval remains waiting.
 - A built-in janitor runs at startup and every fifteen minutes. It stops process groups whose recorded owner is gone and removes registered scratch, staging and native-fixture directories, with a sixty-second grace, a per-run cap and no action on unreadable ledgers. `arise janitor`, `arise janitor --dry-run` and `arise janitor run`, the MCP janitor tools, `/api/janitor`, `/api/status`, an `arise.janitor.completed` event, the daemon log and Preferences report what was found, released and skipped.
 
+### Changed
+
+- arise is now licensed under the MIT License instead of Apache-2.0. `NOTICE` now lists third-party notices only.
+
 ### Fixed
 
 - Child processes no longer outlive Arise when the daemon, a script step or a test run is killed. Scripts, shell checks, the OpenCode server, Claude sign-in, MCP discovery and built-in Git and GitHub commands run under a supervisor that binds them to their parent's start identity, records them in an ownership ledger and terminates their whole process group on exit, timeout, cancel or parent death. A lint rule rejects new unsupervised spawns.
