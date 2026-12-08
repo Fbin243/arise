@@ -127,7 +127,7 @@ async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>):
   if (parsed.agent !== req.agent) throw new ConfigError("guardrails cannot select another agent");
   beginAgentActivity(d, questId);
   const conversation = openConversation(s, agent, req.session, held);
-  const sessionId = conversation.sessionId;
+  let sessionId = conversation.sessionId;
   const onSession = (id: string): void => {
     conversation.onSession(id);
     if (s.sessionId === undefined) d.store.stepState.setMark(questId, s.stepId, "agent.conversation", { ...parsed, sessionId: id });
@@ -148,6 +148,7 @@ async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>):
       ...(parsed.outputSchema === undefined ? {} : { outputSchema: parsed.outputSchema }),
     });
     const { res } = result;
+    sessionId = res.sessionId;
     recordAgentCost(d, questId, s.stepId, { agent: agent.id, result });
     if (run.cancelled) throw new StepCancelled(run.owner);
     if (s.sessionId === undefined) rememberConversation(d, questId, agent, { name: req.session, sessionId: res.sessionId });

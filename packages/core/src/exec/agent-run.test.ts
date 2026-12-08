@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { parseConfig } from "../config.js";
 import { ConfigError } from "../fsm/errors.js";
 import { Lifecycle } from "../lifecycle.js";
@@ -79,4 +80,31 @@ test("a failed abort is recorded and the steer still lands after the turn", asyn
   await t.dispatcher.idle();
   expect(s.calls[1]?.prompt).toBe(steerPrompt(["go right"]));
   expect(t.store.questEvents.list(t.questId).some((e) => e.kind === "runtime.abort" && e.detail === "abort refused")).toBe(true);
+});
+
+test("a guardrail retry continues the session the first attempt created", async () => {
+  const root = tree({ "guardrails/gate.yaml": "run: gate.py\non: [afterAgent]\n" });
+  const t = setup({ pipelineYaml: BUILD, config: "guardrails: [gate]\n" });
+  t.pipeline.engineDeps.guardrailFile = () => join(root, "guardrails/gate.yaml");
+  let verdicts = 0;
+  t.pipeline.engineDeps.ports.script.run = async () => ({
+    exitCode: 0,
+    stdout: JSON.stringify(verdicts++ === 0 ? { decision: "retry", reason: "too short" } : { decision: "allow" }),
+    stderr: "",
+    timedOut: false,
+    truncated: false,
+  });
+  const seen: (string | undefined)[] = [];
+  const base = t.runtime.runAgent.bind(t.runtime);
+  t.runtime.runAgent = async (a) => {
+    seen.push(a.sessionId);
+    return { ...(await base(a)), sessionId: "sess-created" };
+  };
+  try {
+    await t.dispatcher.idle();
+    expect(seen).toEqual([undefined, "sess-created"]);
+    expect(t.status()).toEqual({ build: "success", check: "success" });
+  } finally {
+    t.store.close();
+  }
 });

@@ -28,6 +28,7 @@ export function recordSessionHost(base: Host, calls: string[], extra: Partial<Ho
         await Bun.sleep(0);
         if (input.metadata !== undefined) metadata = input.metadata;
         calls.push("update");
+        await base.sessions.update(input);
       },
       switchModel: () => {
         calls.push("switchModel");
