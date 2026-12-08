@@ -16,11 +16,13 @@ interface ToastItem {
   text: string;
   title?: string;
   action?: ToastAction;
+  onDismiss?: () => void;
 }
 
 export interface ToastOptions {
   title?: string;
   action?: ToastAction;
+  onDismiss?: () => void;
 }
 
 interface ToastApi {
@@ -63,7 +65,7 @@ function TimedToast({ item, remove }: { item: ToastItem; remove: (id: number) =>
     const cleanup = window.setTimeout(() => remove(item.id), 180);
     return () => window.clearTimeout(cleanup);
   }, [visible, item.id, remove]);
-  return <Presence show={visible}><ToastMessage item={item} dismiss={() => setVisible(false)} /></Presence>;
+  return <Presence show={visible}><ToastMessage item={item} dismiss={() => { item.onDismiss?.(); setVisible(false); }} /></Presence>;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
