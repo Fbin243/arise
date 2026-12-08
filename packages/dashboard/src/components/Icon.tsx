@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, Blocks, BookOpen, Bot, Braces,
+  Activity, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Blocks, BookOpen, Bot, Braces,
   CalendarClock, ChartNoAxesCombined, Check, ChevronDown, ChevronRight, CircleCheck, CircleHelp,
   ClipboardCopy, Clock, Code, Copy, Download, Eye, EyeOff, FilePlus2, FileText, Folder, FolderOpen, Gauge, GitBranch, KeyRound,
   List, LoaderCircle, Maximize, Menu, MessageSquare, Minus, Package, PanelLeftClose, PanelLeftOpen,
@@ -11,7 +11,7 @@ import { Spin } from "./Motion";
 
 const icons = {
   activity: Activity, back: ArrowLeft, forward: ArrowRight, external: ArrowUpRight, blocks: Blocks,
-  book: BookOpen, bot: Bot, braces: Braces, calendar: CalendarClock, chart: ChartNoAxesCombined,
+  bell: Bell, book: BookOpen, bot: Bot, braces: Braces, calendar: CalendarClock, chart: ChartNoAxesCombined,
   check: Check, down: ChevronDown, right: ChevronRight, success: CircleCheck, help: CircleHelp,
   clipboard: ClipboardCopy, clock: Clock, code: Code, copy: Copy, download: Download, eye: Eye,
   hide: EyeOff, file: FileText, gauge: Gauge, branch: GitBranch, key: KeyRound, list: List,

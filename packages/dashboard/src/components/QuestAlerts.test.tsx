@@ -49,8 +49,30 @@ async function render(node: ReactNode, quests: Quest[] = []) {
 }
 
 function buttonNamed(label: string): HTMLButtonElement | undefined {
-  return [...container.querySelectorAll("button")].find((button) => button.textContent === label);
+  return [...container.querySelectorAll("button")].find((button) => (button.getAttribute("aria-label") ?? button.textContent) === label);
 }
+
+test("notifications use a bell with an unread badge and toggle their history", async () => {
+  await render(<QuestAlerts />, [quest({})]);
+  const button = buttonNamed("Notifications (1)");
+  expect(button?.querySelector("svg.lucide-bell")).not.toBeNull();
+  expect(button?.querySelector("span")?.textContent).toBe("1");
+  expect(button?.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => button?.click());
+  expect(button?.getAttribute("aria-expanded")).toBe("true");
+  expect(container.querySelectorAll("article")).toHaveLength(1);
+  await act(async () => button?.click());
+  expect(button?.getAttribute("aria-expanded")).toBe("false");
+  expect(container.querySelectorAll("article")).toHaveLength(0);
+});
+
+test("the bell has no badge when there are no unread notifications", async () => {
+  await render(<QuestAlerts />);
+  const button = buttonNamed("Notifications (0)");
+  expect(button).toBeDefined();
+  expect(button?.querySelector("svg")).not.toBeNull();
+  expect(button?.querySelector("span")).toBeNull();
+});
 
 test("stuck quests raise a 30 second toast that opens the quest", async () => {
   expect(TOAST_LIFETIME.attention).toBe(30_000);
@@ -80,6 +102,7 @@ test("dismissed events remain in history and do not notify again after remount o
   const client = await render(<QuestAlerts />, [quest({})]);
   await act(async () => { buttonNamed("Dismiss")?.click(); });
   expect(buttonNamed("Notifications (0)")).toBeDefined();
+  expect(buttonNamed("Notifications (0)")?.querySelector("span")).toBeNull();
   await act(async () => { client.setQueryData(["quests"], []); });
   await act(async () => { client.setQueryData(["quests"], [quest({})]); });
   await act(async () => cleanup());
@@ -95,12 +118,14 @@ test("a distinct event on the same quest produces a new notification", async () 
   await act(async () => { client.setQueryData(["quests"], [quest({ needsHumanReason: "a different failure" })]); });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
   expect(buttonNamed("Notifications (2)")).toBeDefined();
+  expect(buttonNamed("Notifications (2)")?.querySelector("span")?.textContent).toBe("2");
 });
 
 test("large history mounts only one page and retains access to the last notification", async () => {
   const quests = Array.from({ length: 10_000 }, (_, i) => quest({ id: `q${i}`, title: `Quest ${i}` }));
   await render(<QuestAlerts />, quests);
   expect(container.querySelectorAll("article")).toHaveLength(0);
+  expect(buttonNamed("Notifications (10000)")?.querySelector("span")?.textContent).toBe("99+");
   await act(async () => { buttonNamed("Notifications (10000)")?.click(); });
   expect(container.querySelectorAll("article").length).toBeLessThanOrEqual(100);
   const lastPage = [...container.querySelectorAll("a")].find((element) => element.textContent === "1000");

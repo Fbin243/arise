@@ -3,7 +3,7 @@ import { createApiClient } from "@arise/client";
 import { act } from "react";
 import { setHttpClient } from "../api";
 import { TranscriptPanel } from "../TranscriptPanel";
-import { session } from "../pages/quest-detail-fixture";
+import { runningStep, session } from "../pages/quest-detail-fixture";
 import { registryTestDom } from "./registry-test-dom";
 import { QuestTimeline } from "./QuestTimeline";
 
@@ -25,8 +25,14 @@ test("focused timeline excludes other lanes and unassigned costs", async () => {
     id, stepId, from: "pending", to: "running", event: "start", at: 1000, sinceStart: 0,
   }));
   const costs = [{ step: "build", usd: 1 }, { step: "review", usd: 10 }, { step: null, usd: 100 }];
-  setHttpClient(createApiClient("http://registry.test", async () => Response.json({ transitions, costs })));
-  const { container, client } = await mount(<QuestTimeline questId="q" live={false} now={2000} stepId="build" />);
+  const steps = ["build", "review"].map((id) => ({ ...runningStep("builder", 1000), id }));
+  setHttpClient(createApiClient("http://registry.test", async (input) => {
+    const url = String(input);
+    if (url.endsWith("/timeline")) return Response.json({ transitions, costs });
+    if (url.endsWith("/transcript")) return Response.json({ sessions: [] });
+    return Response.json({ items: [] });
+  }));
+  const { container, client } = await mount(<QuestTimeline questId="q" live={false} steps={steps} focus={steps[0] ?? null} />);
   await act(async () => { await client.refetchQueries({ queryKey: ["timeline", "q"] }); });
   expect(container.querySelectorAll('[aria-label="Step timeline"] li')).toHaveLength(1);
   expect(container.querySelector('[aria-label="Step timeline"]')?.textContent).toContain("build");
