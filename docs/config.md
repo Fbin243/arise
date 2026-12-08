@@ -185,16 +185,17 @@ OpenCode is the only installed runtime. Other runtime ids fail registry validati
 
 For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a prompt hint. Rules are generated per agent as `arise-<id>`: deny everything, then allow `read`, `glob`, `grep`, `list`, todo tools and `compress`, then add only what the agent declares. The `read` tool denies `*.env` and `*.env.*` files, except `*.env.example`. The legacy `runtimeOptions.opencode.tools["*"]: false` also suppresses those default grants unless individually enabled. `"*": true` does not grant additional actions. Skill and MCP access can be denied with tool toggles, but enabled access still requires the corresponding bindings.
 
-| Agent declares                                         | Effect                                                                                                                                |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `permissions.workspace: read` (default)                | `edit`, `write`, `patch` denied                                                                                                       |
-| `permissions.workspace: write`                         | `edit`, `write`, `patch` allowed inside the workspace; `external_directory` stays denied                                              |
-| `permissions.shell: ["<prefix> *", ...]`               | `shell` allowed for exactly those patterns; a pattern is used as written, no `*` is added                                             |
-| `runtimeOptions.opencode.tools.<id>: true`             | Binds a tool from `tools/`; `shell` allowed only for its `command args *` prefix                                                      |
-| `skills`                                               | `skill` allowed for those skills only                                                                                                 |
-| `mcps`                                                 | each MCP runs as an OpenCode server named `arise-<id>-<digest>`; only agents that bind it may call `<server>_*` or read its resources |
-| `runtimeOptions.opencode.tools.webfetch`, `.websearch` | the matching action is allowed                                                                                                        |
-| nothing                                                | `subagent`, `execute`, `browser`, `question` and `generate_image` are always denied                                                   |
+| Agent declares                                         | Effect                                                                                                                                       |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `permissions.workspace: read` (default)                | `edit`, `write`, `patch` denied                                                                                                              |
+| `permissions.workspace: write`                         | `edit`, `write`, `patch` allowed inside the workspace; `external_directory` stays denied                                                     |
+| `permissions.shell: ["<prefix> *", ...]`               | `shell` allowed for exactly those patterns; a pattern is used as written, no `*` is added                                                    |
+| `runtimeOptions.opencode.tools.<id>: true`             | Binds a tool from `tools/`; `shell` allowed only for its `command args *` prefix                                                             |
+| `skills`                                               | `skill` allowed for those skills only                                                                                                        |
+| `mcps`                                                 | each MCP runs as an OpenCode server named `arise-<id>-<digest>`; only agents that bind it may call `<server>_*` or read its resources        |
+| `runtimeOptions.opencode.tools.webfetch`, `.websearch` | the matching action is allowed                                                                                                               |
+| `runtimeOptions.opencode.tools.question: true`         | the agent may ask the requester questions mid-run, at most `runtimeOptions.opencode.maxQuestions` (default `10`); never in autonomous quests |
+| nothing                                                | `subagent`, `execute`, `browser` and `generate_image` are always denied, and so is `question` unless opted in                                |
 
 Generated policy also denies session rename/move and worktree create/list/remove by action name. In previously tested OpenCode 2.3.0, worktree removal uses the `edit` permission instead, so it can still be offered to workspace-write agents. This historical observation does not establish acceptance against the runtime pinned by the current client dependency; do not assume filesystem confinement.
 

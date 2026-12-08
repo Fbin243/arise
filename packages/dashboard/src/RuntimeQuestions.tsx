@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type RuntimeForm } from "./api";
+import { Markdown } from "./components/Markdown";
 import { ghostButton } from "./ui";
 
 function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
@@ -26,13 +27,14 @@ function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
         if (!unsupported && complete) mutation.mutate();
       }}
     >
-      <h3 className="font-medium text-accent">{form.title}</h3>
+      <div className="font-medium text-accent"><Markdown text={form.title} /></div>
       {form.fields.map((field) => (
-        <label key={field.key} className="block space-y-1">
-          <span>{field.title}</span>
-          {field.description && <span className="block text-muted">{field.description}</span>}
+        <div key={field.key} className="block space-y-1">
+          <Markdown text={field.title} />
+          {field.description && <div className="text-muted"><Markdown text={field.description} /></div>}
           {field.type === "string" && (
             <input
+              aria-label={field.title}
               className="block w-full rounded border border-line bg-transparent p-2"
               list={field.options?.length ? `${form.id}-${field.key}` : undefined}
               value={answer[field.key] ?? ""}
@@ -44,7 +46,7 @@ function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
           <datalist id={`${form.id}-${field.key}`}>
             {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </datalist>
-        </label>
+        </div>
       ))}
       {unsupported && <p role="alert">This question requires a field type not yet supported here.</p>}
       {mutation.error && <p role="alert" className="text-bad">{mutation.error.message}</p>}

@@ -7,7 +7,7 @@ import { RuntimeRegistry } from "../runtime/registry.js";
 import { Store } from "../store/index.js";
 import { Telemetry } from "../telemetry/telemetry.js";
 import type { EngineDeps } from "./deps.js";
-import { attemptModels } from "./model-fallback.js";
+import { attemptModels, withoutQuestions } from "./model-fallback.js";
 import { StepRuns } from "./step-runs.js";
 
 test("falls back to the next model after a quota error", async () => {
@@ -68,4 +68,14 @@ test("falls back to the next model after a quota error", async () => {
   });
   expect(models).toEqual(["first", "second"]);
   expect(result.used).toBe("second");
+});
+
+test("withoutQuestions disables the question tool and leaves other options untouched", () => {
+  expect(withoutQuestions({ tools: { question: true, shell: true }, maxQuestions: 3 })).toEqual({
+    tools: { question: false, shell: true },
+    maxQuestions: 3,
+  });
+  const plain = { tools: { shell: true } };
+  expect(withoutQuestions(plain)).toBe(plain);
+  expect(withoutQuestions(undefined)).toBeUndefined();
 });

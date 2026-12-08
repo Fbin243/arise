@@ -82,17 +82,17 @@ Repository guidance is still loaded: `AGENTS.md`, `.claude/` and `.opencode/` sk
 
 OpenCode enforces permissions; prompts do not. On each registry load the adapter generates server configuration: built-in agents are disabled, the default agent denies everything, and each OpenCode-runtime agent `x` becomes `arise-x`. Session rules start with deny-all, add baseline tools, then grant the agent's declared bindings.
 
-| Declaration                                            | Generated OpenCode rules                                                                                          |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| baseline                                               | allow `read`, `glob`, `grep`, `list`, `todowrite`, `todoread`                                                     |
-| `permissions.workspace: write`                         | allow `edit` (covers `edit`, `write`, `patch`); `read` leaves `edit` denied                                       |
-| every agent                                            | deny `external_directory`, `question`, `subagent`, `execute`, `browser` and `generate_image`                      |
-| session/worktree utilities                             | deny session rename/move and worktree create/list/remove by action name; see the removal caveat below             |
-| `permissions.shell`                                    | allow `shell` only for the declared command patterns; prefer narrowly scoped allowlists, not `"*"`                |
-| deprecated tool bindings                               | also allow `shell` for `<command> <args> *`; migrate new definitions to `permissions.shell`, skills and MCPs      |
-| skill bindings                                         | allow `skill` for that skill's generated id; materialize skill text as an OpenCode skill, not in the prompt       |
-| MCP bindings                                           | register `mcp.servers.arise-<id>-<digest>`; grant `<server>_*` and that server's resources to agents that bind it |
-| `runtimeOptions.opencode.tools.webfetch` / `websearch` | allow the matching action                                                                                         |
+| Declaration                                            | Generated OpenCode rules                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| baseline                                               | allow `read`, `glob`, `grep`, `list`, `todowrite`, `todoread`                                                                   |
+| `permissions.workspace: write`                         | allow `edit` (covers `edit`, `write`, `patch`); `read` leaves `edit` denied                                                     |
+| every agent                                            | deny `question` unless `tools.question: true`, deny `external_directory`, `subagent`, `execute`, `browser` and `generate_image` |
+| session/worktree utilities                             | deny session rename/move and worktree create/list/remove by action name; see the removal caveat below                           |
+| `permissions.shell`                                    | allow `shell` only for the declared command patterns; prefer narrowly scoped allowlists, not `"*"`                              |
+| deprecated tool bindings                               | also allow `shell` for `<command> <args> *`; migrate new definitions to `permissions.shell`, skills and MCPs                    |
+| skill bindings                                         | allow `skill` for that skill's generated id; materialize skill text as an OpenCode skill, not in the prompt                     |
+| MCP bindings                                           | register `mcp.servers.arise-<id>-<digest>`; grant `<server>_*` and that server's resources to agents that bind it               |
+| `runtimeOptions.opencode.tools.webfetch` / `websearch` | allow the matching action                                                                                                       |
 
 In OpenCode 2.3.0, `opencode_worktree_remove` uses the `edit` permission, not an action named after the tool. It can therefore be offered to workspace-write agents despite the adapter's tool-name deny entry. Arise does not create its worktrees through OpenCode's worktree utility. Do not treat the utility restriction as filesystem confinement.
 

@@ -80,3 +80,18 @@ test("pending questions keep their draft through refresh and active-session chan
   expect(reply).toEqual({ answer: { decision: "keep my answer" } });
   expect(host.querySelector("form")).toBeNull();
 });
+
+test("renders question text and descriptions as markdown with code and JSON blocks", async () => {
+  const description = 'Apply this config?\n\n```json\n{"retries": 3}\n```\n\n```ts\nconst a = 1;\n```';
+  const form = { id: "q2", sessionID: "session", title: "Review **config**", fields: [{ key: "decision", title: "Decision", description, type: "string" }] };
+  setHttpClient(createApiClient("http://questions.test", async () => Response.json({ forms: [form] })));
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" sessionId="session" /></QueryClientProvider>);
+  });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+  expect(host.querySelector("strong")?.textContent).toBe("config");
+  expect(host.textContent).toContain('"retries"');
+  expect(host.textContent).toContain("const a = 1;");
+  expect(host.textContent).not.toContain("```");
+  expect(host.querySelector("input")?.getAttribute("aria-label")).toBe("Decision");
+});

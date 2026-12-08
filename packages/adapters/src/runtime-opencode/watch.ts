@@ -13,6 +13,9 @@ export interface Owner {
   credential?: string;
   rotation?: Promise<string | undefined>;
   reported?: Map<string, Promise<string | undefined>>;
+  questions?: number;
+  questionLimit?: number;
+  sealQuestions?: () => Promise<void>;
 }
 
 function sessionOf(event: { data?: unknown }): string | undefined {
@@ -34,6 +37,7 @@ export interface Watch {
   owners: Map<string, Owner>;
   buffers: Map<string, { push(item: AgentEvent): void }>;
   touched: Map<string, number>;
+  toolNames: Map<string, string>;
   activityState: ReturnType<typeof createActivityState>;
   agentState: ReturnType<typeof createActivityState>;
   emit: ((line: ActivityLine) => void) | undefined;
@@ -68,12 +72,28 @@ async function noteQuota(host: Host, event: ActivityEvent, watch: Watch): Promis
   return owner.provider !== "claude-agent" && switched !== undefined;
 }
 
+async function noteQuestion(event: ActivityEvent, watch: Watch): Promise<void> {
+  if (event.type === "session.tool.input.started") {
+    watch.toolNames.set(event.data.id, event.data.name);
+    return;
+  }
+  if (event.type !== "session.tool.called") return;
+  const name = watch.toolNames.get(event.data.id);
+  watch.toolNames.delete(event.data.id);
+  if (name !== "question") return;
+  const owner = watch.owners.get(event.data.sessionID);
+  if (owner === undefined) return;
+  owner.questions = (owner.questions ?? 0) + 1;
+  if (owner.questions >= (owner.questionLimit ?? 10)) await owner.sealQuestions?.();
+}
+
 async function handleEvent(host: Host, watch: Watch, event: { type: string; data?: unknown }): Promise<void> {
   const id = sessionOf(event);
   if (id !== undefined) watch.touched.set(id, Date.now());
   if (event.type === COMPACTION_ENDED && id !== undefined) await watch.compacted(id);
   if (!isActivityEvent(event)) return;
   await noteQuota(host, event, watch);
+  await noteQuestion(event, watch);
   noteActivity(event, id, watch);
 }
 
