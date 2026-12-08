@@ -38,6 +38,17 @@ function optionsOf(agent: Agent): Record<string, unknown> | undefined {
   return value as Record<string, unknown>;
 }
 
+function isAutonomous(d: EngineDeps, questId: string): boolean {
+  const route = d.store.facts.get(questId, "route.with");
+  return typeof route === "object" && route !== null && (route as Record<string, unknown>)["mode"] === "autonomous";
+}
+
+export function withoutQuestions(options: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  const tools = options?.["tools"];
+  if (typeof tools !== "object" || tools === null || (tools as Record<string, unknown>)["question"] !== true) return options;
+  return { ...options, tools: { ...tools, question: false } };
+}
+
 function track(d: EngineDeps, agent: Agent, job: AgentJob, id: string): void {
   job.run.sessions.add(id);
   d.store.agentSessions.bind(id, agent.runtime, job.questId);
@@ -98,7 +109,8 @@ export async function attemptModels(d: EngineDeps, agent: Agent, job: AgentJob):
   const directory = questDir(d, job.questId);
   const call = agentCall(agent, { ...job, directory });
   const runtime = runtimeOf(d, agent.runtime);
-  const options = optionsOf(agent);
+  const configured = optionsOf(agent);
+  const options = isAutonomous(d, job.questId) ? withoutQuestions(configured) : configured;
   for (const [i, model] of models.entries()) {
     try {
       const res = await aroundAgent(d, call, () => runOnModel(d, agent, job, { runtime, model, directory, options, fallback: i > 0 }));

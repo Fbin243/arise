@@ -139,6 +139,53 @@ test("yields live events before the run finishes", async () => {
   await runtime.close();
 });
 
+test("seals the question tool once the agent reaches maxQuestions", async () => {
+  const subscribers: ReturnType<typeof createEventStream<{ type: string; created: number; data: Record<string, unknown> }>>[] = [];
+  let release: () => void = () => undefined;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const host = fakeHost();
+  Object.assign(host.event, {
+    subscribe: () => {
+      const stream = createEventStream<{ type: string; created: number; data: Record<string, unknown> }>();
+      subscribers.push(stream);
+      return stream;
+    },
+  });
+  host.sessions.wait = () => waiting;
+  const sealed: unknown[] = [];
+  const update = host.sessions.update;
+  host.sessions.update = async (input) => {
+    sealed.push(input.permissions);
+    return update(input);
+  };
+  const runtime = await createOpenCodeRuntime({ host });
+  let sessionReady: () => void = () => undefined;
+  const ready = new Promise<void>((resolve) => {
+    sessionReady = resolve;
+  });
+  const options = { tools: { question: true }, maxQuestions: 2 };
+  const iter = runtime.start({ ...req, runtimeOptions: options, onSession: sessionReady })[Symbol.asyncIterator]();
+  void iter.next();
+  await ready;
+  const ask = (id: string) => {
+    for (const stream of subscribers) {
+      stream.emit({ type: "session.tool.input.started", created: 1, data: { id, name: "question" } });
+      stream.emit({ type: "session.tool.called", created: 1, data: { sessionID: "ses-1", id, input: {} } });
+    }
+  };
+  ask("t1");
+  await Bun.sleep(20);
+  expect(sealed).toHaveLength(0);
+  ask("t2");
+  await Bun.sleep(20);
+  expect(sealed).toEqual([permissions({ id: "writer", binding, tools: { question: false } })]);
+  subscribers.forEach((stream) => stream.close());
+  release();
+  await runtime.close();
+});
+
 function recordingHost(calls: string[], extra?: Partial<Host>): Host {
   return recordSessionHost(fakeHost(), calls, extra).host;
 }

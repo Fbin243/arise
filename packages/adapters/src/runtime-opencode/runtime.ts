@@ -79,6 +79,13 @@ function splitModel(model: string): { providerID: string; id: string; variant?: 
   return { providerID: model.slice(0, i), id, ...(variant === undefined ? {} : { variant }) };
 }
 
+export const DEFAULT_MAX_QUESTIONS = 10;
+
+function limitOf(a: AgentRunArgs): number {
+  const value = a.runtimeOptions?.["maxQuestions"];
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : DEFAULT_MAX_QUESTIONS;
+}
+
 const PING_TIMEOUT_MS = 5000;
 
 const WAIT_RETRIES = 20;
@@ -153,6 +160,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
       owners: this.owners,
       buffers: this.buffers,
       touched: this.touched,
+      toolNames: new Map(),
       activityState: createActivityState(),
       agentState: createActivityState(),
       emit: opts.onActivity,
@@ -270,6 +278,13 @@ class OpenCodeSessions implements OpenCodeRuntime {
     if (a.sessionId !== undefined && this.buffers.has(a.sessionId)) throw new Error("OpenCode session already has an active run");
     const { sessionID, fingerprint } = await this.sessionFor(a, profile);
     this.sessions.set(req.runId, sessionID);
+    req.owner.questionLimit = limitOf(a);
+    req.owner.sealQuestions = async () => {
+      await this.host.sessions.update({
+        sessionID,
+        permissions: permissions({ ...profile, tools: { ...profile.tools, question: false } }),
+      });
+    };
     this.owners.set(sessionID, req.owner);
     this.touched.set(sessionID, Date.now());
     this.buffers.set(sessionID, { push: (item) => stream.emit(item) });

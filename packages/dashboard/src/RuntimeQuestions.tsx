@@ -1,7 +1,41 @@
 import { memo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type RuntimeForm } from "./api";
+import { Markdown } from "./components/Markdown";
 import { ghostButton } from "./ui";
+
+function AnswerField({ field, value, disabled, onChange }: {
+  field: RuntimeForm["fields"][number];
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const options = field.options ?? [];
+  return (
+    <fieldset className="min-w-0 space-y-3" disabled={disabled}>
+      <legend className="mb-2 font-medium"><Markdown text={field.title} /></legend>
+      {field.description && <div className="text-muted"><Markdown text={field.description} /></div>}
+      {field.type === "string" && <>
+        {options.length > 0 && <div className="space-y-2">
+          {options.map((option) => <label key={option.value} className="flex cursor-pointer items-start gap-2 py-1">
+            <input type="radio" name={field.key} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} className="mt-1 accent-accent" />
+            <span className="min-w-0">
+              <Markdown text={option.label} />
+              {option.description && <span className="block text-muted"><Markdown text={option.description} /></span>}
+            </span>
+          </label>)}
+        </div>}
+        {(options.length === 0 || field.custom !== false) && <input
+          aria-label={field.title}
+          placeholder={options.length > 0 ? "Or write your own answer…" : "Your answer…"}
+          className="block w-full border-0 border-b border-line bg-transparent px-0 py-2 outline-none focus:border-accent"
+          value={options.some((option) => option.value === value) ? "" : value}
+          onChange={(event) => onChange(event.target.value)}
+        />}
+      </>}
+    </fieldset>
+  );
+}
 
 function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
   const [answer, setAnswer] = useState<Record<string, string>>({});
@@ -20,32 +54,14 @@ function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
   const complete = form.fields.every((field) => answer[field.key]?.trim());
   return (
     <form
-      className="my-2 space-y-2 rounded border border-line p-3"
+      className="my-4 space-y-4 px-3 [&_[data-streamdown=code-block]]:border-0 [&_[data-streamdown=table-wrapper]]:border-0"
       onSubmit={(event) => {
         event.preventDefault();
         if (!unsupported && complete) mutation.mutate();
       }}
     >
-      <h3 className="font-medium text-accent">{form.title}</h3>
-      {form.fields.map((field) => (
-        <label key={field.key} className="block space-y-1">
-          <span>{field.title}</span>
-          {field.description && <span className="block text-muted">{field.description}</span>}
-          {field.type === "string" && (
-            <input
-              className="block w-full rounded border border-line bg-transparent p-2"
-              list={field.options?.length ? `${form.id}-${field.key}` : undefined}
-              value={answer[field.key] ?? ""}
-              disabled={mutation.isPending}
-              onChange={(event) => setAnswer({ ...answer, [field.key]: event.target.value })}
-              required
-            />
-          )}
-          <datalist id={`${form.id}-${field.key}`}>
-            {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </datalist>
-        </label>
-      ))}
+      <div className="font-medium text-accent"><Markdown text={form.title} /></div>
+      {form.fields.map((field) => <AnswerField key={field.key} field={field} value={answer[field.key] ?? ""} disabled={mutation.isPending} onChange={(value) => setAnswer({ ...answer, [field.key]: value })} />)}
       {unsupported && <p role="alert">This question requires a field type not yet supported here.</p>}
       {mutation.error && <p role="alert" className="text-bad">{mutation.error.message}</p>}
       <button type="submit" className={ghostButton} disabled={!complete || unsupported || mutation.isPending}>

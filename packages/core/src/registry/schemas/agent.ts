@@ -3,7 +3,10 @@ import { DESCRIPTION, ENABLED } from "./common.js";
 
 export const WORKSPACE_ACCESS = ["read", "write"] as const;
 
-const OpencodeOptions = z.strictObject({ tools: z.record(z.string(), z.boolean()).prefault({}) });
+const OpencodeOptions = z.strictObject({
+  tools: z.record(z.string(), z.boolean()).prefault({}),
+  maxQuestions: z.number().int().min(0).optional(),
+});
 
 export const AgentSchema = z.strictObject({
   id: z.string().optional(),
