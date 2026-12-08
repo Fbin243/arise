@@ -17,6 +17,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Dashboard scroll areas share thin, auto-hiding scroll indicators instead of native scrollbars. Dropdowns, multi-select fields and input suggestions share one searchable, keyboard-accessible component.
 - Dashboard code blocks and workdir diffs use lazy Shiki highlighting with light and dark themes, bounded tokenization and searchable plain-text fallbacks.
 
 - The quest board has no pagination: each column shows its 10 newest quests and a Show more button under the column adds 10 at a time. Page find still reveals a hidden quest.

@@ -237,7 +237,7 @@ test("runtime fields render conditional controls without exposing hidden values 
     { key: "conditional", type: "string", when: [{ key: "flag", op: "eq", value: true }] },
   ]} answer={{ flag: false }} onChange={() => undefined} />);
   expect(container.querySelectorAll("input")).toHaveLength(2);
-  expect(container.querySelectorAll("select")).toHaveLength(2);
+  expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(2);
   expect(container.querySelectorAll("a")).toHaveLength(1);
   expect(container.querySelector("input[type=number]")?.getAttribute("min")).toBe("1");
 });

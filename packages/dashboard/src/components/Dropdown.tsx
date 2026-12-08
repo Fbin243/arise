@@ -21,6 +21,7 @@ export interface DropdownOption {
   value: string;
   label: string;
   group?: string;
+  disabled?: boolean;
 }
 
 interface Props {
@@ -29,6 +30,24 @@ interface Props {
   label: string;
   onChange: (value: string) => void;
   className?: string;
+  placeholder?: string;
+  disabled?: boolean;
+  required?: boolean;
+  chosen?: readonly string[];
+  compact?: boolean;
+}
+
+function chosenIndexes(options: readonly DropdownOption[], value: string, chosen: readonly string[] | undefined): ReadonlySet<number> {
+  const values = chosen ?? [value];
+  return new Set(options.flatMap((option, index) => (values.includes(option.value) ? [index] : [])));
+}
+
+function triggerText({ value, options, placeholder, chosen }: Props, selected: number): string {
+  if (chosen !== undefined) {
+    const labels = options.filter((option) => chosen.includes(option.value)).map((option) => option.label);
+    return labels.length > 0 ? labels.join(", ") : (placeholder ?? "");
+  }
+  return options[selected]?.label ?? (placeholder ?? value);
 }
 
 interface Segment {
@@ -112,7 +131,8 @@ interface ListProps {
   label: string;
   options: readonly DropdownOption[];
   visible: readonly number[];
-  selected: number;
+  selected: ReadonlySet<number>;
+  multiple: boolean;
   active: number;
   searchable: boolean;
   query: string;
@@ -143,21 +163,24 @@ function OptionRow({
   position: number;
   size: number;
 }) {
+  const isSelected = selected.has(index);
+  const disabled = option.disabled === true;
   return (
     <div
       id={`${id}-${String(index)}`}
       role="option"
       tabIndex={-1}
-      aria-selected={index === selected}
+      aria-selected={isSelected}
+      aria-disabled={disabled || undefined}
       aria-posinset={position}
       aria-setsize={size}
       onMouseDown={(e) => e.preventDefault()}
       onMouseMove={() => onActive(index)}
       onClick={() => onPick(index)}
       onFocus={() => onActive(index)}
-      className={`flex min-h-8 cursor-pointer items-center gap-2 px-3 py-1.5 text-md text-fg ${index === active ? "bg-panel-2" : ""}`}
+      className={`flex min-h-8 items-center gap-2 px-3 py-1.5 text-md ${disabled ? "cursor-not-allowed text-muted" : "cursor-pointer text-fg"} ${index === active ? "bg-panel-2" : ""}`}
     >
-      <span aria-hidden="true" className={`w-3 shrink-0 text-accent ${index === selected ? "" : "invisible"}`}>
+      <span aria-hidden="true" className={`w-3 shrink-0 text-accent ${isSelected ? "" : "invisible"}`}>
         ✓
       </span>
       <span className="min-w-0 wrap-anywhere">{option.label}</span>
@@ -179,6 +202,7 @@ function DropdownList(p: ListProps) {
       id={`${p.id}-list`}
       role="listbox"
       aria-label={p.label}
+      aria-multiselectable={p.multiple || undefined}
       tabIndex={-1}
       aria-activedescendant={p.visible.includes(p.active) ? `${p.id}-${String(p.active)}` : undefined}
       onKeyDown={(e) => {
@@ -240,6 +264,8 @@ interface MenuState {
   setActive: (index: number) => void;
   place: Placement | null;
   selected: number;
+  chosen: ReadonlySet<number>;
+  multiple: boolean;
   searchable: boolean;
   visible: number[];
   show: (at: number) => void;
@@ -250,7 +276,7 @@ interface MenuState {
   refs: Refs;
 }
 
-function useMenuState({ value, options, onChange }: Pick<Props, "value" | "options" | "onChange">): MenuState {
+function useMenuState({ value, options, onChange, chosen: values }: Pick<Props, "value" | "options" | "onChange" | "chosen">): MenuState {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -260,7 +286,10 @@ function useMenuState({ value, options, onChange }: Pick<Props, "value" | "optio
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [place, setPlace] = useState<Placement | null>(null);
-  const selected = options.findIndex((o) => o.value === value);
+  const multiple = values !== undefined;
+  const chosen = useMemo(() => chosenIndexes(options, value, values), [options, value, values]);
+  const firstChosen = chosen.values().next().value ?? -1;
+  const selected = multiple ? firstChosen : options.findIndex((o) => o.value === value);
   const searchable = options.length >= SEARCH_MIN;
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, refs, close);
@@ -281,7 +310,9 @@ function useMenuState({ value, options, onChange }: Pick<Props, "value" | "optio
   };
   const pick = (index: number) => {
     const option = options[index];
-    if (option !== undefined) onChange(option.value);
+    if (option === undefined || option.disabled === true) return;
+    onChange(option.value);
+    if (multiple) return;
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
   };
@@ -296,6 +327,8 @@ function useMenuState({ value, options, onChange }: Pick<Props, "value" | "optio
     setActive,
     place,
     selected,
+    chosen,
+    multiple,
     searchable,
     visible,
     show,
@@ -326,14 +359,15 @@ function searchKey(m: MenuState, e: KeyboardEvent<HTMLInputElement>): void {
   }
 }
 
-function useMenuKeys(m: MenuState, { value, options, onChange }: Pick<Props, "value" | "options" | "onChange">) {
+function useMenuKeys(m: MenuState, { options, onChange }: Pick<Props, "options" | "onChange">) {
   const search = useTypeahead((text) => {
     const indexes = m.open ? m.visible : options.map((_, index) => index);
     const found = matchIndex(indexes.map((index) => options[index]?.label ?? ""), indexes.indexOf(m.open ? m.active : m.selected), text);
     const index = indexes[found];
     if (index === undefined) return;
+    const option = options[index];
     if (m.open) m.setActive(index);
-    else onChange(options[index]?.value ?? value);
+    else if (!m.multiple && option !== undefined && option.disabled !== true) onChange(option.value);
   }, `${String(m.open)}:${m.query}`);
   const onQuery = (next: string) => {
     m.setQuery(next);
@@ -387,10 +421,12 @@ function useMenuKeys(m: MenuState, { value, options, onChange }: Pick<Props, "va
 }
 
 export function Dropdown(props: Props) {
-  const { value, options, label, className = "" } = props;
+  const { options, label, className = "", disabled = false } = props;
   const m = useMenuState(props);
   const keys = useMenuKeys(m, props);
   const { id, open, selected, active, trigger } = m;
+  const text = triggerText(props, selected);
+  const empty = m.chosen.size === 0;
   const leave = (e: FocusEvent<HTMLElement>) => {
     if (!inside(m.refs, e.relatedTarget)) m.setOpen(false);
   };
@@ -406,12 +442,14 @@ export function Dropdown(props: Props) {
         aria-expanded={open}
         aria-controls={`${id}-list`}
         aria-activedescendant={open ? `${id}-${String(active)}` : undefined}
-        className={`${field} flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left`}
+        aria-required={props.required || undefined}
+        disabled={disabled}
+        className={`${field} flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60`}
         onClick={() => (open ? m.setOpen(false) : m.show(selected))}
         onKeyDown={keys.onKey}
         onBlur={leave}
       >
-        <span className="min-w-0 truncate">{options[selected]?.label ?? value}</span>
+        {!props.compact && <span className={`min-w-0 truncate ${empty && props.placeholder !== undefined ? "text-muted" : ""}`}>{text}</span>}
         <Icon name="down" className="text-muted" />
       </button>
       <Presence show={open}>
@@ -420,7 +458,8 @@ export function Dropdown(props: Props) {
           label={label}
           options={options}
           visible={m.visible}
-          selected={selected}
+          selected={m.chosen}
+          multiple={m.multiple}
           active={active}
           searchable={m.searchable}
           query={m.query}

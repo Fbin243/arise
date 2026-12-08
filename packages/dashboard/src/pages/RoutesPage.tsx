@@ -5,6 +5,7 @@ import { useLiveQuery } from "../refresh-guard";
 import { api, problemsOf } from "../api";
 import type { RoutePreview } from "../api";
 import { Badge } from "../components/Badge";
+import { Dropdown } from "../components/Dropdown";
 import { CodeBlock } from "../components/LogBlock";
 import { yamlBlock } from "../log-format";
 import { ChannelPipelines } from "../components/ChannelPipelines";
@@ -97,14 +98,8 @@ function TestRoute({ pipelines }: { pipelines: string[] }) {
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className={fieldLabel}>Pipeline (skips routing)</span>
-          <select className={`${field} w-full`} value={pipeline} onChange={(e) => setPipeline(e.target.value)}>
-            <option value="">none</option>
-            {pipelines.map((id) => (
-              <option key={id} value={id}>
-                {id}
-              </option>
-            ))}
-          </select>
+          <Dropdown label="Pipeline (skips routing)" className="w-full" value={pipeline}
+            options={[{ value: "", label: "none" }, ...pipelines.map((id) => ({ value: id, label: id }))]} onChange={setPipeline} />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className={fieldLabel}>Labels (key=value, comma separated)</span>

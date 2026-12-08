@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { problemsOf } from "../../api";
-import { errorText, field, hint, iconButton, meta, tab, tabOff, tabOn, tabs } from "../../ui";
+import { errorText, hint, iconButton, meta, tab, tabOff, tabOn, tabs } from "../../ui";
 import type { ContentRev, DiffHunk, FileChange, FileContent } from "../../workdir-api";
+import { Dropdown } from "../Dropdown";
 import { ActionLabel } from "../Icon";
 import { DIFF_ROW_HEIGHT, DiffView, type DiffMode, VirtualRows } from "./DiffView";
 import { CodeText, useCodeTokens } from "../syntax-highlight";
@@ -49,15 +50,15 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
   );
 }
 
+const CONTEXT_LINES = [0, 3, 10, 25, 50].map((lines) => ({ value: String(lines), label: `${String(lines)} lines` }));
+
 const REVS: readonly [ContentRev, string][] = [["work", "Working"], ["head", "Saved"], ["base", "Base"]];
 
 function DiffControls({ settings, onSettings }: { settings: PaneSettings; onSettings: Props["onSettings"] }) {
   return (
     <>
       <Segmented label="Diff layout" value={settings.mode} options={[["unified", "Unified"], ["split", "Split"]]} onChange={(mode) => onSettings({ ...settings, mode })} />
-      <select aria-label="Context lines" className={`${field} w-auto`} value={settings.context} onChange={(event) => onSettings({ ...settings, context: Number(event.currentTarget.value) })}>
-        {[0, 3, 10, 25, 50].map((lines) => <option key={lines} value={lines}>{lines} lines</option>)}
-      </select>
+      <Dropdown label="Context lines" className="w-auto" value={String(settings.context)} options={CONTEXT_LINES} onChange={(next) => onSettings({ ...settings, context: Number(next) })} />
       <label className="flex items-center gap-1.5 text-xs text-muted">
         <input type="checkbox" checked={settings.ignoreWhitespace} onChange={(event) => onSettings({ ...settings, ignoreWhitespace: event.currentTarget.checked })} />
         Hide whitespace

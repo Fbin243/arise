@@ -3,7 +3,6 @@ import type { RefObject } from "react";
 import { iconButton } from "../../ui";
 import { ActionLabel } from "../Icon";
 import { ResizeHandle, type ResizeLimits } from "../ResizeHandle";
-import { ScrollIndicator } from "../ScrollIndicator";
 
 interface Props {
   children: ReactNode;
@@ -50,12 +49,10 @@ function Handle({ root, target, name }: { root: RefObject<HTMLDivElement | null>
 
 export function WorkspaceLayout({ children, header, viewer, explorer, onCloseViewer }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const quest = useRef<HTMLDivElement>(null);
   const id = useId();
   return <div ref={root} className="quest-workspace" style={{ "--file-width": "42%", "--explorer-width": "16rem" } as CSSProperties}>
-    <div data-workspace-quest-host="" className="workspace-quest-host scroll-host">
-      <div ref={quest} data-workspace-quest="" className="workspace-quest scroll-quiet">{header && <div className="workspace-quest-header">{header}</div>}<div className="workspace-quest-body">{children}</div></div>
-      <ScrollIndicator target={quest} />
+    <div data-workspace-quest-host="" className="workspace-quest-host">
+      <div data-workspace-quest="" className="workspace-quest">{header && <div className="workspace-quest-header">{header}</div>}<div className="workspace-quest-body">{children}</div></div>
     </div>
     {viewer && <>
       <Handle root={root} target={`${id}-file`} name="file" />

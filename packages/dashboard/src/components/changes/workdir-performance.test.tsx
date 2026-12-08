@@ -174,7 +174,7 @@ test("quest workspace preserves interaction alongside independent file and explo
     if (!workspace) throw new Error("Missing workspace");
     Object.defineProperty(workspace, "clientWidth", { get: () => 1400, configurable: true });
     expect(paneLimits(workspace, "explorer")).toMatchObject({ vertical: false, min: 180, max: 1080 });
-    expect(view.container.querySelector("[data-workspace-quest-host] [data-scroll-indicator]")).not.toBeNull();
+    expect(view.container.querySelector("[data-workspace-quest-host] [data-scroll-indicator]")).toBeNull();
     const close = view.container.querySelector<HTMLButtonElement>('[data-workspace-file] button');
     await act(async () => close?.click());
     expect(closed).toBe(1);

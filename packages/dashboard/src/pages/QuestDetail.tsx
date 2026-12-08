@@ -306,7 +306,7 @@ export function Detail({ id, onClose, initialPath }: { id: string; onClose: () =
     <section aria-label="Quest detail" className="h-full min-h-0 min-w-0">
       <div className="flex h-full min-w-0 flex-col">
         {!data || (data.worktree === null && data.branch === null) ?
-          <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="sticky top-0 z-2 border-b border-line bg-bg-2">{back}{data && <QuestHeader data={data} />}</div>
             <div className="p-3 pb-5">
               {error && <p role="alert" className={reason}>{error.message}</p>}

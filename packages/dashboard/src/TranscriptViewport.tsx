@@ -1,5 +1,4 @@
 import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ScrollIndicator } from "./components/ScrollIndicator";
 import { ghostButton } from "./ui";
 
 interface Navigation {
@@ -173,11 +172,10 @@ export function TranscriptViewport({ open, children }: { open: boolean; children
   const navigation = useMemo(() => ({ following, readingTurn, readingEntry, pause, revealOlder }), [following, readingTurn, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
-      <div className="scroll-host relative">
-        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="scroll-quiet max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
+      <div className="relative">
+        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
           <div ref={body}>{children}</div>
         </div>
-        <ScrollIndicator target={viewport} enabled={open} />
         {!following && (
           <div data-transcript-jump="" className="pointer-events-none sticky bottom-0 z-10 h-0">
             <div className="pointer-events-auto absolute right-3 bottom-2 bg-bg-2 shadow-lg">

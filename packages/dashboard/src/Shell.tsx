@@ -68,7 +68,7 @@ function Sidebar({ route }: { route: Route }) {
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);
         }}
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
+        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5"
       >
         {NAV.map((group) => (
           <div key={group.label} className="flex flex-col max-md:flex-row max-md:items-center max-md:gap-0.5">

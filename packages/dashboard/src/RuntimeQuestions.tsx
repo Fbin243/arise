@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type RuntimeForm } from "./api";
+import { SuggestedInput } from "./components/SuggestedInput";
 import { ghostButton } from "./ui";
 
 function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
@@ -32,18 +33,11 @@ function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
           <span>{field.title}</span>
           {field.description && <span className="block text-muted">{field.description}</span>}
           {field.type === "string" && (
-            <input
-              className="block w-full rounded border border-line bg-transparent p-2"
-              list={field.options?.length ? `${form.id}-${field.key}` : undefined}
-              value={answer[field.key] ?? ""}
-              disabled={mutation.isPending}
-              onChange={(event) => setAnswer({ ...answer, [field.key]: event.target.value })}
-              required
-            />
+            <SuggestedInput label={field.title} options={field.options ?? []}
+              onChange={(value) => setAnswer({ ...answer, [field.key]: value })}
+              input={{ className: "block w-full rounded border border-line bg-transparent p-2",
+                value: answer[field.key] ?? "", disabled: mutation.isPending, required: true }} />
           )}
-          <datalist id={`${form.id}-${field.key}`}>
-            {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </datalist>
         </label>
       ))}
       {unsupported && <p role="alert">This question requires a field type not yet supported here.</p>}

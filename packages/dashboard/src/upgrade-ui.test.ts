@@ -103,15 +103,18 @@ function defaultResponse(url: string) {
 }
 
 function options(container: ParentNode) {
-  return required(container.querySelector<HTMLSelectElement>('div[role="dialog"] select'));
+  return required(container.querySelector<HTMLButtonElement>('div[role="dialog"] [role="combobox"][aria-label="Select a release"]'));
+}
+
+async function releaseOption(container: ParentNode, version: string) {
+  const trigger = options(container);
+  if (trigger.getAttribute("aria-expanded") !== "true") await act(async () => trigger.click());
+  return [...container.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.includes(`${version} ·`));
 }
 
 async function choose(container: ParentNode, version: string) {
-  const select = options(container);
-  await act(async () => {
-    select.value = version;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  const option = required(await releaseOption(container, version));
+  await act(async () => option.click());
   await tick();
 }
 
@@ -169,7 +172,7 @@ test("unsupported installations explain manual steps and never expose inspection
   expect(container.textContent).toContain("Update the desktop app");
   expect(container.textContent).toContain("Quit Arise");
   expect(findButton(container, "Upgrade")).toBeUndefined();
-  expect(container.querySelector("select")).toBeNull();
+  expect(container.querySelector('[role="combobox"]')).toBeNull();
   await click(container, "Check for updates");
   expect(requests.some((url) => url.includes("refresh=true"))).toBe(true);
   expect(requests.some((url) => url.includes("/apply") || url.includes("/inspect"))).toBe(false);
@@ -447,7 +450,7 @@ test("a version change reloads catalog eligibility before offering Upgrade again
   await tick();
   expect(reads).toBe(2);
   expect(findButton(container, "Upgrade")).toBeUndefined();
-  expect(options(container).querySelector(`option[value="${newer.version}"]`)).toBeDefined();
+  expect(await releaseOption(container, newer.version)).toBeDefined();
 });
 
 test("acknowledging a pruned operation restores the version picker without verifying the result", async () => {

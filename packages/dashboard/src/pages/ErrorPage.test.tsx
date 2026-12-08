@@ -132,7 +132,7 @@ test("route testing contains long pipeline options in a shrinkable single-column
   const html = renderToStaticMarkup(<QueryClientProvider client={client}><RoutesPage /></QueryClientProvider>);
   const container = document.createElement("div");
   container.innerHTML = html;
-  const select = container.querySelector("select");
+  const select = container.querySelector('[role="combobox"][aria-label="Pipeline (skips routing)"]');
   expect(select?.className).toContain("w-full");
   expect(select?.closest(".grid")?.className).toContain("grid-cols-1");
   expect(select?.closest("label")?.className).toContain("min-w-0");

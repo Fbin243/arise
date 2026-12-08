@@ -68,8 +68,6 @@ test("small scrolls near the tail are not snapped back and the jump button overl
     expect(viewport.contains(button ?? null)).toBe(false);
     expect(viewport.parentElement?.contains(button ?? null)).toBe(true);
     expect(button?.closest("[data-transcript-jump]")?.classList.contains("sticky")).toBe(true);
-    expect(viewport.classList.contains("scroll-quiet")).toBe(true);
-    expect(viewport.parentElement?.querySelector("[data-scroll-indicator]")).not.toBeNull();
   } finally {
     await act(async () => root.unmount());
     container.remove();
