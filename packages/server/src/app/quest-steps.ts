@@ -49,6 +49,19 @@ export interface StepRow {
   resumes: number;
   timeoutMin: number | null;
   maxWaitMin: number | null;
+  sessionIds: string[];
+}
+
+function sessionsByStep(store: Store, questId: string): Map<string, string[]> {
+  const byStep = new Map<string, string[]>();
+  const add = (stepId: string | null, sessionId: string | null) => {
+    if (stepId === null || sessionId === null) return;
+    const known = byStep.get(stepId) ?? [];
+    if (!known.includes(sessionId)) byStep.set(stepId, [...known, sessionId]);
+  };
+  for (const row of store.stepState.sessions(questId)) add(row.name, row.sessionId);
+  for (const row of store.costs.list(questId)) add(row.step, row.session_id);
+  return byStep;
 }
 
 export function questSteps(scope: StepsScope, questId: string): StepRow[] {
@@ -59,6 +72,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
   const config = runtime?.config;
   const states = new Map(store.stepState.list(questId).map((r) => [r.stepId, r]));
   const rows = new Map(store.steps.list(questId).map((r) => [r.step_id, r]));
+  const sessions = sessionsByStep(store, questId);
   const known = (def?.steps ?? []).map((s): StepRow => {
     const r = rows.get(s.id);
     rows.delete(s.id);
@@ -84,6 +98,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       resumes: numberOf(states.get(s.id)?.data["resumes"]),
       timeoutMin: s.timeoutMin ?? config?.limits.stepTimeoutMin ?? null,
       maxWaitMin: s.maxWaitMin ?? null,
+      sessionIds: sessions.get(s.id) ?? [],
     };
   });
   const orphans = [...rows.values()].map(
@@ -105,6 +120,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       resumes: 0,
       timeoutMin: null,
       maxWaitMin: null,
+      sessionIds: sessions.get(r.step_id) ?? [],
     }),
   );
   return [...known, ...orphans];
