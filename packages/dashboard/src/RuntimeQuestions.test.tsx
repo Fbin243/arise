@@ -95,3 +95,37 @@ test("renders question text and descriptions as markdown with code and JSON bloc
   expect(host.textContent).not.toContain("```");
   expect(host.querySelector("input")?.getAttribute("aria-label")).toBe("Decision");
 });
+
+test("answers by visible options without nested frames or a dropdown", async () => {
+  const form = { id: "choices", sessionID: "session", title: "Environment", fields: [{
+    key: "region", title: "Where should I run?", type: "string", custom: false,
+    options: [{ value: "local", label: "**Local**", description: "An isolated workspace" }, { value: "sandbox", label: "Sandbox" }],
+  }] };
+  let reply: unknown;
+  setHttpClient(createApiClient("http://questions.test", async (input, init) => {
+    const request = new Request(input, init);
+    if (request.method === "POST") {
+      reply = await request.json();
+      return Response.json({ ok: true });
+    }
+    return Response.json({ forms: [form] });
+  }));
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" sessionId="session" /></QueryClientProvider>);
+  });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+  expect(host.querySelector("form")?.className).not.toContain("rounded border");
+  expect(host.querySelector("datalist")).toBeNull();
+  expect(host.querySelector('input[type="text"]')).toBeNull();
+  expect(host.querySelector("strong")?.textContent).toBe("Local");
+  expect(host.textContent).toContain("An isolated workspace");
+  const option = host.querySelector<HTMLInputElement>('input[value="sandbox"]');
+  if (!option) throw new Error("Missing option");
+  await act(async () => { option.click(); });
+  expect(option.checked).toBe(true);
+  await act(async () => {
+    host.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+  expect(reply).toEqual({ answer: { region: "sandbox" } });
+});
