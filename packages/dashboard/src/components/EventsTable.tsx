@@ -6,7 +6,6 @@ import { formatTime } from "../time";
 import { ghostButton, num, table, tableBox, td, th } from "../ui";
 import { useFindDocuments } from "../page-find-index";
 import { ExpandableText } from "./ExpandableText";
-import { DeferredDetails } from "./DeferredDetails";
 import { textFormat } from "../log-format";
 import { CodeBlock } from "./LogBlock";
 
@@ -71,13 +70,17 @@ const columns = helper.columns([
 export const EventsTable = memo(function EventsTable({ events }: { events: QuestEvent[] }) {
   const root = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
+  const [limit, setLimit] = useState(3);
   const selected = selection?.index ?? null;
   const data = useMemo<Row[]>(
     () => events.map((event, i) => ({ event, index: i, gap: i > 0 ? event.ts - (events.at(i - 1)?.ts ?? event.ts) : null })),
     [events],
   );
-  const older = data.slice(0, -3);
-  const text = useMemo(() => events.slice(0, -3).map((event) => `${event.kind}\n${textFormat(event.detail).text}`).join("\n"), [events]);
+  const tail = Math.max(0, data.length - limit);
+  const focus = selected !== null && selected < tail;
+  const start = focus ? Math.max(0, selected - 12) : tail;
+  const end = focus ? Math.min(tail, selected + 13) : data.length;
+  const hidden = focus ? tail - (end - start) : tail;
   const documents = useMemo(() => data.flatMap((row) => Object.entries({
     time: formatTime(row.event.ts), gap: row.gap === null ? "–" : `+${formatDuration(row.gap)}`,
     kind: row.event.kind, detail: textFormat(row.event.detail).text || "–",
@@ -85,28 +88,12 @@ export const EventsTable = memo(function EventsTable({ events }: { events: Quest
   const indexed = useFindDocuments(root, documents, (key) => setSelection((previous) => ({ index: Number(key.split(":")[0]), revision: (previous?.revision ?? 0) + 1 })));
   return (
     <div ref={root}>
-      {older.length > 0 && (
-        <DeferredDetails className="mb-2" indexed={indexed} forceOpen={selected !== null && selected < older.length ? selection?.revision ?? 0 : 0} text={text} summary={<summary className="cursor-pointer py-1 text-muted">Earlier events ({older.length})</summary>}>
-          <EventHistory data={older} selected={selected !== null && selected < older.length ? selected : null} indexed={indexed} />
-        </DeferredDetails>
-      )}
-      <EventRows data={data.slice(-3)} indexed={indexed} label="Recent events" />
+      {hidden > 0 && <button type="button" className={`${ghostButton} mb-2`} onClick={() => setLimit((value) => value + 25)}>Show more events ({hidden})</button>}
+      <EventRows data={data.slice(start, end)} indexed={indexed} label={focus ? "Earlier events" : "Recent events"} />
+      {focus && <EventRows data={data.slice(tail)} indexed={indexed} label="Recent events" />}
     </div>
   );
 });
-
-function EventHistory({ data, selected, indexed }: { data: Row[]; selected: number | null; indexed: boolean }) {
-  const [limit, setLimit] = useState(25);
-  const start = selected === null ? Math.max(0, data.length - limit) : Math.max(0, selected - Math.floor(limit / 2));
-  const end = selected === null ? data.length : Math.min(data.length, selected + Math.floor(limit / 2) + 1);
-  const hidden = data.length - (end - start);
-  return (
-    <>
-      {hidden > 0 && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more events ({hidden})</button>}
-      <EventRows data={data.slice(start, end)} indexed={indexed} label="Earlier events" />
-    </>
-  );
-}
 
 function EventRows({ data, indexed, label }: { data: Row[]; indexed: boolean; label: string }) {
   const instance = useTable({ features, data, columns, getRowId: (r) => String(r.event.id) });
