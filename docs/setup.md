@@ -293,7 +293,7 @@ Run `bun run runtime:install` from a source checkout, or the helper from a verif
 
 The exact `@opencode/client` dependency in `packages/adapters/package.json` is the single version source. The daemon rejects mismatches both before launching and through `/api/info` on every health check, including restarts; unknown tools stay denied. Different arise revisions requiring different runtime versions cannot use one shared binary concurrently without a version conflict: align their versions, reinstall the shared runtime and restart their daemons.
 
-Claude sign-in and model discovery report isolated runtime failures without hiding other providers. See [Claude account recovery and reproduction evidence](claude-account-recovery.md).
+Claude sign-in and model discovery report isolated runtime failures without hiding other providers. `GET /api/models` returns `{ available, errors }`, and `arise model` prints models to stdout and warnings to stderr.
 
 ## Local data
 

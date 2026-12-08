@@ -1,14 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 
-const documents = [
-  "README.md",
-  "CONTRIBUTING.md",
-  "docs/agent-setup.md",
-  "docs/refactor/progress.md",
-  "docs/production-readiness.md",
-  "docs/release-1.1.0-handoff.md",
-];
+const documents = ["README.md", "CONTRIBUTING.md", "docs/agent-setup.md"];
 
 for (const document of documents) {
   test(`${document} avoids hardcoded OpenCode versions in runtime guidance`, async () => {

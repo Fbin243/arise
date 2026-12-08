@@ -68,7 +68,7 @@ async function click(host: HTMLElement, label: string) {
 test("chat messages, Apply, interrupt and older history use the dedicated endpoints", async () => {
   const t = await view();
   try {
-    expect(t.host.textContent).toContain("because");
+    expect([...t.host.querySelectorAll('ol[aria-label="Agent chat messages"] > li')].map((li) => li.getAttribute("data-side"))).toEqual(["user", "agent", "system", "error"]);
     const input = t.host.querySelector("textarea");
     expect(input).not.toBeNull();
     await act(async () => {
@@ -92,12 +92,13 @@ test("chat messages, Apply, interrupt and older history use the dedicated endpoi
   }
 });
 
-test("large loaded history mounts only its current page and typing does not re-fetch history", async () => {
+test("large loaded history mounts only the newest bubbles and typing does not re-fetch history", async () => {
   const items = Array.from({ length: 10000 }, (_, n) => ({ ...page.items[1], id: String(n), text: `message ${n}` }));
   const t = await view({ ...page, items });
   try {
     expect(t.host.querySelectorAll('ol[aria-label="Agent chat messages"] > li').length).toBeLessThanOrEqual(100);
-    expect(t.host.textContent).not.toContain("message 9999");
+    expect(t.host.textContent).toContain("message 9999");
+    expect(t.host.textContent).not.toContain("message 9899");
     const reads = t.calls.length;
     const input = t.host.querySelector("textarea");
     await act(async () => {

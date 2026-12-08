@@ -4,51 +4,7 @@ Maintainer procedures for building and publishing arise. For end-user installati
 
 ## Current release
 
-Latest published release: `v1.0.0`. `v1.1.0` is prepared, not tagged or released, as the first signed bootstrap with public pin `arise-release-20261201T033543212Z`. Older empty-trust binaries require explicit direct installation through an independently authenticated channel; they cannot automatically authenticate this bootstrap.
-
-**Approved signing policy and provisioning:** after the earlier HTTP 422 required-reviewer rejection, the operator explicitly approved option 2: tag-scoped `release-signing` with no required reviewers or human Environment approval. The operator verified only deployment policy `v*`, type `tag`, ID `68992606`, with no branch allowances; only the deployment-policy Environment payload succeeded. Environment-scoped public variables and secret upload are confirmed, with secret metadata updated at `2026-12-01T06:09:55Z`. The signing-configuration blocker is removed. Eligible tags can sign automatically after other workflow gates pass; the loss of a human Environment gate is an accepted risk, not a security equivalence claim. Signed-manifest/public-pin verification remains unchanged. No signing, dry run, tag or publication has occurred. See [release signing](release-signing.md).
-
-Draft [PR #82](https://github.com/Fbin243/arise/pull/82) is pushed at `6ece0b5ccf22f15cefa92d3cd20f313162f36269`. The operator reports [CI run 46583540411](https://github.com/Fbin243/arise/actions/runs/46583540411) and required checks green for check, binary, desktop and GitGuardian; Linux was skipped, not passed. This documentation/test delta requires full CI again on its exact final revision before merge or tagging.
-
-The [v1.1.0 preparation handoff](release-1.1.0-handoff.md) records the unresolved worker-cleanup failure, bounded fixture evidence, test-owned primary-error preservation and exact validation limits. Passing retries are not a root-cause fix or release approval.
-
-Preparation checkpoint: the fixture-only barrier previously forced owned candidate cleanup before result publication without killing the detached worker. Artificial publication `EEXIST` proves a missing-result mechanism, not the historical root cause. A proven test-owned masking defect is addressed by retaining both primary and cleanup errors in product/schema tests; no production worker code or cleanup deadline changed. Historical cleanup failures remain unresolved.
-
-The three modified compiled suites subsequently ran once serially without heavy concurrency or retries: signed product 6 passed / 31 assertions, upgrade product 3 passed / 56 assertions, schema upgrade 4 passed / 102 assertions. All 38 checkpointed path hashes remained unchanged afterward. Fast smoke passed 253 tests; the integrated `cross-spawn@7.1.0` override passed production audit over 282 packages with no vulnerabilities.
-
-**Preserved failure and current status:** a combined relevant-test run had 104 passes and one failure at the ordering fixture's existing 3000 ms publication barrier, before shared candidate cleanup was invoked. Source review proved that the fixture ignored early exits during readiness, deferred identity/stage logging until after imports/acquisition and had an unbounded worker-side release poll. Test-owned correction now uses ready/release IPC, exit/error-aware startup with the same 3000 ms limit, a bounded release wait, and spawn/import/acquisition/exit evidence. The full relevant command then ran once: 108 passed, zero failed, 559 assertions. No compiled suite was rebuilt or timeout/ownership guard relaxed for that correction.
-
-The original failed artifacts are preserved. Their actual pre-readiness cause remains unproven and distinct from the historical worker-result failure; neither is closed by the later pass. See the handoff for commands, evidence and limitations. Any draft PR must remain explicitly blocked review material pending a parent readiness decision; full exact-revision CI, desktop, coverage, audit and release artifact gates remain required before merge/publication.
-
-```bash
-bun test --ci scripts/fixture-cleanup.test.ts scripts/upgrade-worker-ordering.test.ts scripts/upgrade-cleanup-diagnostics.test.ts
-bun run check:fast
-bun run docs:check
-bun run forbidden-paths
-```
-
-### Historical release-candidate evidence
-
-The private prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases/tag/v1.0.0-rc.1) was published on 2026-11-26T03:09:53Z. Its nine assets are:
-
-- CLI archives: `arise-1.0.0-rc.1-<target>.tar.gz` for `darwin-arm64`, `darwin-x64`, `linux-x64` and `linux-arm64`.
-- macOS: `darwin-arm64-Arise_1.0.0-rc.1_aarch64.dmg` and `darwin-x64-Arise_1.0.0-rc.1_x64.dmg`.
-- Linux x64: `linux-x64-Arise_1.0.0-rc.1_amd64.AppImage` and `linux-x64-Arise_1.0.0-rc.1_amd64.deb`.
-- `SHA256SUMS`.
-
-Downloads require an account with repository access. Checksums provide integrity, not publisher authentication. No provenance attestations, cosign signatures or SBOM accompany this private release. macOS artifacts are ad-hoc signed, not publisher-signed or notarized.
-
-### Debian RC1 upgrade limitation
-
-RC1's Debian control version `1.0.0-rc.1` sorts after stable ([#69](https://github.com/Fbin243/arise/issues/69)). Release packaging now converts only Debian control versions to `1.0.0~rc.N` before size, sidecar smoke, upload and checksum gates. Payload bytes, product versions and SemVer filenames are preserved. Existing RC1 installs need the [one-time explicit local-package downgrade](desktop.md#debian-release-candidate-upgrades); the published RC1 tag and assets will not be replaced.
-
-The normalization fix merged in PR #71 with all five final checks green, including the 11 real-Linux `dpkg`/`dpkg-deb`/simulated APT regressions ([CI](https://github.com/Fbin243/arise/actions/runs/45751366423)). This is not a clean-machine installation test.
-
-RC2 (`v1.0.0-rc.2`) remains an immutable, unpublished tag: Intel desktop sidecar startup exceeded the unchanged 2000 ms gate on both attempts. RC3 (`1.0.0-rc.3`) is prepared but has no tag or published assets yet; its enabled bundles must pass the release gates before publication.
-
-PR #76 merged the private self-hosted Mac runner configuration. Its [post-merge run](https://github.com/Fbin243/arise/actions/runs/45768810055) exposed the cache action removing the shared Rustup manager. PR #77 restricts that action to GitHub-hosted runners and merged after all enabled CI checks passed; the restored toolchain remained functional after cleanup. Local desktop checks passed, including all 40 Rust tests. Local emulated Linux Docker builds and all four artifact checksums passed, but establish no native Linux runtime/performance acceptance. Docker is build tooling, not application distribution. Linux release work remains deferred behind opt-ins; the default RC3 inventory is exactly two Darwin CLI tarballs, the Apple silicon DMG and `SHA256SUMS`.
-
-RC1's [release workflow](https://github.com/Fbin243/arise/actions/runs/45744418456) passed on attempt 2 after Intel/Linux startup-budget failures; no code or thresholds changed, and the cause remains unproven. All eight published archive checksums passed subsequent verification. GUI/tray checks, old-database migration, live-agent recovery and 3–7-day real-work soak remain unverified.
+Published releases and their assets are listed on the [releases page](https://github.com/Fbin243/arise/releases). Release notes come from the matching `CHANGELOG.md` section, and signing is described in [release signing](release-signing.md).
 
 ## Prepare and publish a version
 
@@ -144,20 +100,13 @@ It also reports distinct author/committer identities, blobs larger than 1 MB, in
 
 History reachable through `refs/pull/*` is checked only if those refs are present locally. Review current content (including new files), history, identities and other potentially private material as part of the existing pre-public security review; the automated path gate does not replace that review. Review findings before changing visibility; do not rewrite history without an explicit decision.
 
-## Private release-candidate policy
-
-**Approved private RC policy:** publish the real private release candidate from `main` without waiting for a nonpublishing dry run, clean-machine testing or the pre-public history gate. Mandatory builds, checksums and extracted-sidecar smoke must succeed during that first real RC workflow before publication. Release notes disclose that forbidden-path checks are not content or secret scans; private-pattern configuration is no longer a release prerequisite. This exception does not approve or waive public stable-release requirements.
-
 ## Remaining validation
 
-RC1 publication, its nine-asset inventory and eight artifact checksums are confirmed. RC3 preparation, prior green Mac CI and the Debian regressions do not verify RC3 release assets, GUI behavior or public stable-release readiness.
-
-- [ ] Build and validate RC3 bundles through the release workflow before publication; inspect all four default assets and checksums. Linux x64 and arm64 validation remains deferred while Linux opt-ins are disabled; inspect Debian control versions when Linux bundles are enabled.
-- [ ] Validate old-database migration, live-agent recovery and 3–7-day real-work soak; these remain unverified.
-- [ ] Subsequently measure dashboard bundle size and approve a numeric budget; none is currently asserted.
-- [ ] Subsequently test clean macOS arm64 and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution. Native Intel CLI testing remains unverified; an Intel DMG is not part of the future release matrix.
-- [ ] Resolve pending cosign signatures and CycloneDX SBOMs; neither is produced or claimed. These and GUI/dashboard validation do not block the approved private RC, but no public stable-release approval is implied.
-- [ ] Before making the repository public, check current and historical forbidden paths and complete the existing pre-public security/release review of current content (including new files) and full history. Custom private-pattern configuration is no longer required; no content or secret scan is claimed by the path gate. Findings require an explicit decision; do not rewrite history without approval.
+- [ ] Validate old-database migration, live-agent recovery and a 3–7-day real-work soak.
+- [ ] Measure dashboard bundle size and approve a numeric budget; none is currently asserted.
+- [ ] Test clean macOS arm64 and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution. Inspect Debian control versions when Linux bundles are enabled.
+- [ ] Resolve pending cosign signatures and CycloneDX SBOMs; neither is produced or claimed.
+- [ ] Before making the repository public, check current and historical forbidden paths and complete the pre-public security review of current content and full history. Findings require an explicit decision; do not rewrite history without approval.
 - [ ] Public builds require provenance to succeed; verify with `gh attestation verify <file> --repo Fbin243/arise`.
 
 ## Supply-chain limitations

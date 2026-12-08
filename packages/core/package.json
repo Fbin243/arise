@@ -1,7 +1,7 @@
 {
   "name": "@arise/core",
   "version": "1.5.21",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

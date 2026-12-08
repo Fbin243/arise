@@ -2,7 +2,7 @@
   "name": "arise-monorepo",
   "private": true,
   "version": "1.5.21",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.4.4",
   "workspaces": [
