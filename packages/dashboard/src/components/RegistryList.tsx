@@ -27,17 +27,9 @@ interface Props {
   selected: string | null;
   describe?: (entry: EntryView) => string;
   mark?: (entry: EntryView) => ReactNode;
-  facet?: Facet;
   compact?: boolean;
   onSelect: (id: string) => void;
   onNew: () => void;
-}
-
-export interface Facet {
-  label: string;
-  values: readonly string[];
-  names: Record<string, string>;
-  of: (entry: EntryView) => string;
 }
 
 function RegistrySearch({ noun, query, onQuery, onNew }: {
@@ -110,18 +102,17 @@ function RegistryRow({ entry, active, compact, description, mark, onSelect }: {
   </>;
 }
 
-export function RegistryList({ title, noun, items, loading, selected, describe, mark, facet, compact = false, onSelect, onNew }: Props) {
+export function RegistryList({ title, noun, items, loading, selected, describe, mark, compact = false, onSelect, onNew }: Props) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<EntryFilter>("all");
   const all = items ?? [];
-  const [group, setGroup] = useState("all");
   const results = useRef<HTMLDivElement>(null);
   const shown = all.filter(
-    (e) => entryStates[state](e) && (group === "all" || facet?.of(e) === group) && matchesQuery(query, e.id, describe?.(e), e.source),
+    (e) => entryStates[state](e) && matchesQuery(query, e.id, describe?.(e), e.source),
   );
-  const unfiltered = query.trim() === "" && state === "all" && group === "all";
+  const unfiltered = query.trim() === "" && state === "all";
   const findText = useCallback((entry: EntryView) => [entry.id, describe?.(entry), entry.source, entry.enabled ? "" : "Disabled", ...entry.problems].join("\n"), [describe]);
-  const paging = usePaging(shown, `${title} list`, `${query}|${state}|${group}`, findText);
+  const paging = usePaging(shown, `${title} list`, `${query}|${state}`, findText);
   const resetScroll = () => {
     if (results.current) results.current.scrollTop = 0;
   };
@@ -131,15 +122,6 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
       {all.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <FilterSelect label="State" value={state} options={ENTRY_FILTERS} labels={ENTRY_LABELS} onChange={setState} />
-          {facet && (
-            <FilterSelect
-              label={facet.label}
-              value={group}
-              options={["all", ...facet.values]}
-              labels={{ all: `Any ${facet.label.toLowerCase()}`, ...facet.names }}
-              onChange={setGroup}
-            />
-          )}
           <span role="status" className="font-mono text-xs text-muted">
             {unfiltered ? `${String(all.length)} total` : `${String(shown.length)} of ${String(all.length)}`}
           </span>

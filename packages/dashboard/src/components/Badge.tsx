@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { Source } from "../api";
-import { rankOf, type Rank } from "../rank";
 
 export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "bad" | "info";
 
@@ -34,27 +33,3 @@ export function EnabledBadge({ enabled }: { enabled: boolean }) {
   return <Badge tone={enabled ? "ok" : "neutral"}>{enabled ? "enabled" : "disabled"}</Badge>;
 }
 
-const rankTone: Record<Rank, string> = {
-  S: "border-accent bg-accent text-accent-ink",
-  A: "border-accent text-accent",
-  B: "border-line-2 text-fg",
-  C: "border-line-2 text-muted",
-  D: "border-line text-dim",
-};
-
-export function RankBadge({ model }: { model: string | null | undefined }) {
-  const rank = rankOf(model);
-  const tone = rank === null ? "border-dashed border-line-2 text-muted" : rankTone[rank];
-  const name = model ? model : "no model set";
-  const title =
-    rank === null ? `Unrated: ${name}. Rank is estimated from the model name.` : `${rank}-rank, estimated from the model name: ${name}`;
-  return (
-    <span
-      title={title}
-      className={`notch inline-grid size-6 shrink-0 place-items-center border font-display text-xs leading-none font-bold ${tone}`}
-    >
-      <span className="sr-only">{rank === null ? "Unrated " : "Rank "}</span>
-      {rank ?? "?"}
-    </span>
-  );
-}

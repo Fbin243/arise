@@ -61,7 +61,8 @@ test("the chat bubble opens one window that switches between agent chat and diag
     expect(t.calls).toHaveLength(0);
     await t.click('[aria-label="Open quest chat"]');
     expect(t.dialog()?.hidden).toBe(false);
-    expect(t.calls.at(-1)).toBe("/api/quests/q/chat");
+    expect(t.calls).toContain("/api/quests/q/chat");
+    expect(t.calls).toContain("/api/agents");
     const bubbles = [...document.querySelectorAll('ol[aria-label="Agent chat messages"] > li')].map((li) => li.getAttribute("data-side"));
     expect(bubbles).toEqual(["user", "agent"]);
     expect(document.body.textContent).toContain("worker");

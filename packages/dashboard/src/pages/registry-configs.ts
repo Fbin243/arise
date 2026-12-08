@@ -1,8 +1,18 @@
+import { ANIMALS, PALETTES, randomAvatar } from "../agent-avatar";
 import type { RegistryConfig } from "../components/RegistryPage";
+import type { Template } from "../components/RegistryEditor";
 import { asString, asStrings } from "../json";
 import { thenUses } from "../triggers-model";
 
 const access = ["read", "write"];
+
+export function withAvatar(template: Template, random: () => number = Math.random): Template {
+  const avatar = randomAvatar(random);
+  return {
+    value: { ...template.value, avatar },
+    raw: `${template.raw}avatar: { animal: ${avatar.animal}, color: ${avatar.color} }\n`,
+  };
+}
 
 export const agentsConfig: RegistryConfig = {
   tab: "agents",
@@ -14,6 +24,8 @@ export const agentsConfig: RegistryConfig = {
     { key: "name", label: "display name", kind: "text" },
     { key: "role", label: "role", kind: "text" },
     { key: "model", label: "model", kind: "model", placeholder: "provider/model" },
+    { key: "avatar.animal", label: "avatar animal", kind: "select", options: ANIMALS.map((animal) => animal.name) },
+    { key: "avatar.color", label: "avatar color", kind: "select", options: PALETTES.map((palette) => palette.name) },
     { key: "runtime", label: "runtime", kind: "text", placeholder: "opencode" },
     { key: "permissions.workspace", label: "workspace", kind: "select", options: access },
     {
@@ -32,6 +44,7 @@ export const agentsConfig: RegistryConfig = {
     value: { role: "", model: "", runtime: "opencode", permissions: { workspace: "read", shell: [] }, description: "", system: "" },
     raw: "role: helper\nmodel: provider/model\nruntime: opencode\npermissions: { workspace: read, shell: [] }\ndescription: What this agent does\nskills: []\nmcps: []\n",
   },
+  seed: withAvatar,
 };
 
 export const skillsConfig: RegistryConfig = {

@@ -22,14 +22,14 @@ function useDecide(parent: string) {
 function DoctorResult({ parent, result }: { parent: string; result: Entry }) {
   const decide = useDecide(parent);
   const awaiting = result.status === "awaiting_approval";
-  return <ChatBubble side="agent" author="Doctor">
+  return <ChatBubble side="agent" author="Doctor" agent="doctor">
     <div className="space-y-2">
       <a className="text-accent underline" href={`#/quests/${encodeURIComponent(result.id)}`}>Live doctor quest · {result.status}</a>
       {result.report === null && <p className={hint}>Diagnosing…</p>}
       {result.report && <>
         <p className="m-0 font-medium">{result.report.root_cause}</p>
         <ul className="m-0 pl-4 text-xs text-muted">{result.report.evidence.map((e, index) => <li key={`${index}:${e}`}>{e}</li>)}</ul>
-        {result.report.solutions.map((solution) => <div key={solution.id} className="space-y-1 rounded-md border border-line bg-bg p-2">
+        {result.report.solutions.map((solution) => <div key={solution.id} className="space-y-1 rounded-lg bg-bg p-2.5">
           <p className="m-0">{solution.summary}</p>
           <p className={`m-0 ${hint}`}>Risk: {solution.risk}</p>
           <pre className="m-0 max-h-40 overflow-auto font-mono text-2xs whitespace-pre-wrap">{JSON.stringify(solution.actions, null, 2)}</pre>
@@ -52,7 +52,7 @@ function DoctorComposer({ quest, latest }: { quest: QuestDetail; latest: Entry |
   const pending = latest?.status === "awaiting_approval" && latest.report !== null ? latest.id : undefined;
   const awaiting = pending !== undefined;
   const error = diagnose.error ?? decide.error;
-  return <form className="space-y-2 border-t border-line p-3" onSubmit={(event) => {
+  return <form className="space-y-2 p-3 pt-1" onSubmit={(event) => {
     event.preventDefault();
     if (pending !== undefined) decide.mutate({ child: pending, feedback }, { onSuccess: () => setFeedback("") });
   }}>
