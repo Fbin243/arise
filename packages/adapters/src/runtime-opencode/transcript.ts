@@ -4,7 +4,7 @@ import { inputSummary, shorten } from "./activity.js";
 export const TRANSCRIPT_CAP = 20_000;
 
 const MAX_PAGES = 50;
-const MAX_MESSAGES = 2000;
+const MAX_MESSAGES = 10_000;
 const SESSION_PAGE = 100;
 const MESSAGE_PAGE = 200;
 
@@ -272,7 +272,12 @@ function buildSession(session: TranscriptSessionInfo, { messages, more }: Messag
   const entries = toTranscriptEntries(messages);
   if (more) {
     const ts = messages[messages.length - 1]?.time?.created ?? session.time.created;
-    entries.push({ kind: "error", ts, text: `transcript truncated: showing the first ${String(messages.length)} messages` });
+    entries.push({
+      kind: "text",
+      ts,
+      text: `Transcript truncated: showing the first ${String(messages.length)} messages`,
+      truncated: true,
+    });
   }
   return {
     sessionId: session.id,
