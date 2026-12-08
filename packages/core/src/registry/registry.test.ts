@@ -264,6 +264,7 @@ describe("examples", () => {
       "agent-dialogue",
       "call-review",
       "code-quest",
+      "conversation",
       "deploy-and-wait",
       "docs-review",
       "quest-doctor",

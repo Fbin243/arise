@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Dashboard Chat page: talk to an agent in long-lived sessions, each a quest of the new built-in `conversation` pipeline that stays open for follow-up messages. Chat commands `/new`, `/stop`, `/interrupt`, `/agent` and `/help` manage sessions; see `docs/chat.md` for an arise admin agent setup.
+
 - Selecting a pipeline step in Quest Details scopes logs to its recorded sessions, filters the timeline and events, and keeps script output in the step panel. Show all restores the quest-wide view.
 
 - Pipeline approvals can show inline PNG screenshots in the dashboard before a decision, separately from approval notifications.

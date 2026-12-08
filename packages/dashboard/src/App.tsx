@@ -11,6 +11,7 @@ import { LogsPage } from "./pages/LogsPage";
 import { CronPage } from "./pages/CronPage";
 import { ChannelsPage } from "./pages/ChannelsPage";
 import { QuestsPage } from "./pages/QuestsPage";
+import { ChatPage } from "./pages/ChatPage";
 import { AgentsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
 import { SettingsPage } from "./pages/Settings";
 import type { Route } from "./router";
@@ -30,6 +31,8 @@ function Page({ route }: { route: Route }) {
   switch (route.tab) {
     case "quests":
       return <QuestsPage route={route} />;
+    case "chat":
+      return <ChatPage route={route} />;
     case "pipelines":
       return <PipelinesPage route={route} />;
     case "agents":

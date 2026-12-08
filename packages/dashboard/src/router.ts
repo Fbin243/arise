@@ -1,5 +1,6 @@
 export type Tab =
   | "quests"
+  | "chat"
   | "pipelines"
   | "agents"
   | "skills"
@@ -29,6 +30,7 @@ export interface Route {
 
 export const TABS: Tab[] = [
   "quests",
+  "chat",
   "pipelines",
   "agents",
   "skills",
