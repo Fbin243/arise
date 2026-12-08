@@ -4,7 +4,7 @@ import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TranscriptSessionView } from "./TranscriptPanel";
-import type { TranscriptSession } from "./api";
+import type { QuestStep, TimelineTransition, TranscriptSession } from "./api";
 import { Detail } from "./pages/QuestDetail";
 import { QuestTimeline } from "./components/QuestTimeline";
 import { ExecutionTimeline } from "./components/ExecutionTimeline";
@@ -170,7 +170,13 @@ test("timeline shows step elapsed time and accumulated retry costs in a single s
   client.clear();
 });
 
-test("timeline keeps resumed sessions distinct and opens bounded logs from agent headings", async () => {
+const timelineStep = (id: string, kind: string, bot: string | null, sessionIds: string[]): QuestStep => ({
+  id, kind, bot, sessionIds, stage: id, needs: [], on: {}, status: "success", attempts: 1, detail: null, outputFile: null, updatedAt: null,
+  enteredAt: null, loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
+});
+const timelineMove = (id: number, stepId: string, to: TimelineTransition["to"], at: number): TimelineTransition => ({ id, stepId, to, at, from: "ready", event: "start", sinceStart: 0 });
+
+test("timeline splits a reused session only when another step ran, keeping job results in the run", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   client.setQueryData(["registry", "list", "agents", null], { items: [{ id: "builder", value: { avatar: { animal: "owl", color: "ember" } } }] });
   const container = document.createElement("div");
@@ -181,11 +187,22 @@ test("timeline keeps resumed sessions distinct and opens bounded logs from agent
       { kind: "prompt", ts: 1000, text: "First attempt", truncated: false },
       ...Array.from({ length: 10_000 }, (_, index) => ({ kind: "text" as const, ts: index + 1001, text: `history ${index}`, truncated: false })),
       { kind: "prompt", ts: 20_000, text: "Resume attempt", truncated: false },
+      { kind: "prompt", ts: 20_001, text: "<background-result id=\"sh_1\" state=\"completed\" command=\"make\">\nok\n</background-result>", truncated: false },
+      { kind: "prompt", ts: 20_002, text: "Follow up", truncated: false },
     ],
   }]);
+  const timeline = {
+    steps: [timelineStep("build", "agent", "builder", ["reused-session"]), timelineStep("check", "script", null, [])],
+    transitions: [
+      timelineMove(1, "build", "running", 999), timelineMove(2, "build", "succeeded", 15_000),
+      timelineMove(3, "check", "running", 15_001), timelineMove(4, "check", "succeeded", 15_002),
+      timelineMove(5, "build", "running", 19_999), timelineMove(6, "build", "succeeded", 30_000),
+    ],
+  };
   try {
-    await act(async () => root.render(<QueryClientProvider client={client}><ExecutionTimeline questId="q" turns={turns} timeline={{ transitions: [], steps: [] }} activeAgents={undefined} /></QueryClientProvider>));
+    await act(async () => root.render(<QueryClientProvider client={client}><ExecutionTimeline questId="q" turns={turns} timeline={timeline} activeAgents={undefined} /></QueryClientProvider>));
     expect(container.querySelectorAll("[data-log-session]")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-transcript-turn]")).toHaveLength(3);
     expect(container.querySelectorAll("svg[data-animal='owl'][data-palette='ember']")).toHaveLength(2);
     expect(container.querySelector("summary svg")?.getAttribute("aria-label")).toBe("builder avatar (owl)");
     expect(container.querySelector("[data-transcript-turn]")?.classList.contains("before:left-7")).toBe(true);
@@ -196,8 +213,8 @@ test("timeline keeps resumed sessions distinct and opens bounded logs from agent
       expect(heading.textContent).toContain("Toggle logs");
     }
     expect(container.textContent).toContain("last log");
-    expect(container.textContent).toContain("session reused-session · turn 1");
-    expect(container.textContent).toContain("session reused-session · turn 2");
+    expect(container.textContent).toContain("session reused-session · part 1");
+    expect(container.textContent).toContain("session reused-session · part 2 · 3 prompts · 1 job result");
     expect(container.textContent).not.toContain("history 9999");
     await act(async () => container.querySelector("summary")?.click());
     expect(container.textContent).toContain("history 9999");

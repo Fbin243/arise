@@ -3,10 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type QuestStep, type TimelineTransition } from "../api";
 import { storedAvatar, type StoredAvatar } from "../agent-avatar";
 import { useScope } from "../scope";
-import { executionRows, executions, type ExecutionRow } from "../execution-timeline";
+import { executionRows, executions, type Execution, type ExecutionRow } from "../execution-timeline";
 import { formatDuration } from "../lanes";
 import { useNow } from "../pages/QuestBoard";
 import { RuntimeQuestions } from "../RuntimeQuestions";
+import { sessionSegments } from "../session-segments";
 import { TranscriptSessionView } from "../TranscriptPanel";
 import { activeTranscriptTurns, type RunningTranscriptAgent, type TranscriptTurn } from "../transcript";
 import { BackgroundJobs } from "../TranscriptEntryView";
@@ -34,6 +35,17 @@ function endingLabel(active: boolean, end: number | null | undefined): string {
   if (active) return "in progress";
   if (end === undefined || end === null) return "no end recorded";
   return formatDateTime(end);
+}
+
+function runLabel(runs: readonly Execution[]): string {
+  const first = runs[0]?.attempt;
+  const last = runs.at(-1)?.attempt;
+  return first === last ? `run ${last}` : `runs ${first}–${last}`;
+}
+
+function segmentCounts(prompts: number, jobs: number): string {
+  const parts = [prompts > 1 ? `${prompts} prompts` : "", jobs > 0 ? `${jobs} job ${jobs === 1 ? "result" : "results"}` : ""];
+  return parts.filter(Boolean).map((part) => ` · ${part}`).join("");
 }
 
 function Marker({ agent, isAgent, avatar, color }: { agent: string | null | undefined; isAgent: boolean; avatar?: StoredAvatar | null; color: string }) {
@@ -65,10 +77,10 @@ function RowHeading({ row, order, active = false, avatar }: { row: ExecutionRow;
         </span>
         <span className="mt-0.5 block font-mono text-3xs text-dim wrap-anywhere">
           {formatDateTime(start)} → {endLabel}
-          {execution && ` · run ${execution.attempt} · ${execution.state}`}
+          {execution && ` · ${runLabel(turn?.runs ?? [execution])} · ${execution.state}`}
         </span>
         {turn && <><span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2"><TurnHeader turn={{ ...turn, order }} entries={turn.entries} compact /></span>
-          <span className="mt-0.5 block font-mono text-3xs text-dim wrap-anywhere">session <span className="select-all">{turn.session.sessionId}</span> · turn {turn.turnNumber}</span></>}
+          <span className="mt-0.5 block font-mono text-3xs text-dim wrap-anywhere">session <span className="select-all">{turn.session.sessionId}</span> · part {turn.turnNumber}{segmentCounts(turn.prompts, turn.jobs)}</span></>}
       </span>
     </span>
   );
@@ -85,11 +97,12 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
   const registry = useQuery({ queryKey: ["registry", "list", "agents", scope.repo], queryFn: () => api.registryList("agents", scope.repo), staleTime: 60_000 });
   const avatars = useMemo(() => new Map((registry.data?.items ?? []).map((item) => [item.id, storedAvatar(item.value["avatar"])])), [registry.data]);
   const runs = useMemo(() => executions(timeline.transitions, timeline.steps), [timeline.transitions, timeline.steps]);
-  const rows = useMemo(() => executionRows(runs, turns).filter((row) => stepId === null || row.execution === undefined || row.execution.stepId === stepId), [runs, turns, stepId]);
-  const active = useMemo(() => activeTranscriptTurns(turns, activeAgents), [turns, activeAgents]);
+  const segments = useMemo(() => sessionSegments(turns, runs, timeline.steps), [turns, runs, timeline.steps]);
+  const rows = useMemo(() => executionRows(runs, segments).filter((row) => stepId === null || row.execution === undefined || row.execution.stepId === stepId), [runs, segments, stepId]);
+  const active = useMemo(() => activeTranscriptTurns(segments, activeAgents), [segments, activeAgents]);
   const jobs = useMemo(() => backgroundJobs(turns.flatMap((turn) => turn.entries)), [turns]);
-  const latest = new Map(turns.map((turn) => [turn.session.sessionId, turn.id]));
-  const tail = turns.findLast((turn) => turn.entries.length > 0)?.id;
+  const latest = new Map(segments.map((turn) => [turn.session.sessionId, turn.id]));
+  const tail = segments.findLast((turn) => turn.entries.length > 0)?.id;
   const pending = timeline.steps.filter((step) => step.status === "pending" && (stepId === null || step.id === stepId));
   return (
     <BackgroundJobs.Provider value={jobs}>
