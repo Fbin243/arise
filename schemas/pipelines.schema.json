@@ -410,6 +410,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "preview": {
+                      "type": "string"
                     }
                   },
                   "additionalProperties": false
@@ -1175,6 +1178,9 @@
                                           "items": {
                                             "type": "string"
                                           }
+                                        },
+                                        "preview": {
+                                          "type": "string"
                                         }
                                       },
                                       "additionalProperties": false
@@ -1884,6 +1890,9 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "preview": {
+                          "type": "string"
                         }
                       },
                       "additionalProperties": false
@@ -2649,6 +2658,9 @@
                                               "items": {
                                                 "type": "string"
                                               }
+                                            },
+                                            "preview": {
+                                              "type": "string"
                                             }
                                           },
                                           "additionalProperties": false

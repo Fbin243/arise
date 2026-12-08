@@ -11,6 +11,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Pipeline approvals can show inline PNG screenshots in the dashboard before a decision, separately from approval notifications.
+
 - Desktop sessions can be renewed from the expired-session screen with Sign in again, without the menu-bar icon or a daemon restart.
 
 - Dashboard Notifications history in the header: each quest alert is recorded once, survives reloads in the browser, and appears as a toast only the first time. Dismissing a toast marks it read and keeps it in a paginated, searchable list; the "more notifications" summary toast opens that list.

@@ -189,6 +189,7 @@ function DecisionRequest({ id, decision, feedback, lock }: { id: string; decisio
         {decision.kind === "questions"
           ? <DecisionQuestions plan={decision.plan} pending={controls.busy} onSubmit={(text) => controls.submit({ kind: "answer", text })} />
           : <ReviewText text={decision.text} raw={raw} />}
+        {decision.kind === "pipeline" && decision.preview && <Markdown text={decision.preview} approvalPreview />}
       </div>
       <DecisionFooter decision={decision} controls={controls} feedback={feedback} />
     </section>

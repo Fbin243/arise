@@ -2,7 +2,7 @@ import { prOf, type PlanView, type QuestDetail, type QuestStep } from "./api";
 
 type Review =
   | { kind: "questions" | "plan"; plan: PlanView }
-  | { kind: "pipeline"; step: string }
+  | { kind: "pipeline"; step: string; preview?: string }
   | { kind: "pr"; number: number; url: string; target: string; reason: string }
   | { kind: "unknown"; stage: string; pr: ReturnType<typeof prOf> };
 
@@ -30,6 +30,7 @@ function pipelineDecision(data: QuestDetail, step: QuestStep): Decision {
     key: JSON.stringify(["pipeline", step.id, step.attempts, step.enteredAt, event?.id]),
     heading: "Pipeline approval",
     step: step.id,
+    preview: step.approvalPreview,
     text: step.approvalText ?? event?.detail ?? "",
   };
 }

@@ -1,7 +1,7 @@
 import { createCodePlugin } from "@streamdown/code";
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { type Components, type ExtraProps, Streamdown } from "streamdown";
-import { markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
+import { approvalPreviewUrl, markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
 import { ContentLink } from "./LinkedText";
 import { useLinePreview } from "./line-preview";
 
@@ -12,9 +12,9 @@ const components: Components = {
 };
 const layout = "markdown-arise space-y-2 text-sm wrap-break-word";
 
-export const Markdown = memo(function Markdown({ text, clippedWord = false }: { text: string; clippedWord?: boolean }) {
+export const Markdown = memo(function Markdown({ text, clippedWord = false, approvalPreview = false }: { text: string; clippedWord?: boolean; approvalPreview?: boolean }) {
   return (
-    <Streamdown mode="static" className={layout} skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} rehypePlugins={[markdownLinks]} urlTransform={markdownUrl} components={components} plugins={plugins} lineNumbers={false}>
+    <Streamdown mode="static" className={layout} skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} rehypePlugins={[markdownLinks]} urlTransform={approvalPreview ? approvalPreviewUrl : markdownUrl} components={components} plugins={plugins} lineNumbers={false}>
       {text}
     </Streamdown>
   );

@@ -148,7 +148,7 @@ Create work with `POST /api/requests`, not `POST /api/quests`. The current ingre
 - `GET /api/routes?repo=...`: `{ routes, channels, pipelines }`: the effective `routes:` entries in order, the channels that have a `pipeline`, and the enabled pipeline ids.
 - `GET /api/quests/:id`: detail including facts, steps and timeline events, and `route`: `{ by, rule?, confidence? }` (the decision that started the quest; `by` is `explicit`, `channel`, `static`, `script` or `llm`) or `null` for quests without one.
 - `GET /api/quests/:id/activity?limit=100`: recent activity; limit is 1–200.
-- `GET /api/quests/:id/steps`: DAG and step progress.
+- `GET /api/quests/:id/steps`: DAG and step progress. Waiting approval steps can include `approvalPreview` (rendered Markdown, up to 750,000 UTF-8 bytes), also present on the step in quest detail.
 - `GET /api/quests/:id/steps/:step/output`: on-demand full UTF-8 output as `{ text, reference }`, with `Cache-Control: no-store`. Reads only the file recorded for that quest and step; no filesystem path parameter is accepted. Returns `404` with `output file not recorded` or `output file missing`, and `403` with `output file unavailable` for unsafe/unreadable references. Step views expose `outputFile: { reference, chars } | null`; `reference` identifies an immutable output version and `chars` is the original JavaScript string length. Initial step views contain only the bounded detail, never the file content.
 - `GET /api/quests/:id/timeline`: `{ transitions, costs }`.
 - `GET /api/quests/:id/transcript`: `{ sessions }`; unavailable transcripts return `503`, upstream errors `502`.

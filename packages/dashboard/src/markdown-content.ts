@@ -36,6 +36,15 @@ export const markdownUrl: UrlTransform = (value, key, node) => {
   return defaultUrlTransform(value) || undefined;
 };
 
+export const approvalPreviewUrl: UrlTransform = (value, key, node) => {
+  if (key !== "src" || node.tagName !== "img") return markdownUrl(value, key, node);
+  const prefix = "data:image/png;base64,";
+  if (!value.startsWith(prefix) || value.length > 750_000) return undefined;
+  const payload = value.slice(prefix.length);
+  if (!payload.startsWith("iVBORw0KGg") || payload.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(payload)) return undefined;
+  return value;
+};
+
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 
 type MarkdownNode = ReturnType<typeof parser.parse> | ReturnType<typeof parser.parse>["children"][number];

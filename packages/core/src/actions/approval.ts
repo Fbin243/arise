@@ -1,13 +1,13 @@
 import { caps, defineAction, outcome } from "@arise/sdk/plugin";
 import { kernel } from "../exec/kernel-cap.js";
 import { z } from "zod";
-import { TextOptionsSchema } from "../registry/action-options.js";
+import { ApprovalOptionsSchema } from "../registry/action-options.js";
 
 const ChoiceOutputsSchema = z.object({ choice: z.string() });
 
 export const approvalAction = defineAction({
   id: "approval",
-  options: TextOptionsSchema,
+  options: ApprovalOptionsSchema,
   outputs: ChoiceOutputsSchema,
   requires: [caps.human, kernel],
   async run(ctx) {

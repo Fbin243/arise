@@ -113,6 +113,8 @@ export const TextOptionsSchema = z.strictObject({
   deliver: z.array(z.string()).optional(),
 });
 
+export const ApprovalOptionsSchema = TextOptionsSchema.extend({ preview: z.string().optional() });
+
 export const TextOutputsSchema = z.object({ text: z.string() });
 
 export const ScriptOutputsSchema = z.record(z.string(), z.unknown());
@@ -125,7 +127,7 @@ export const CORE_OPTIONS: Record<string, z.ZodTypeAny> = {
   script: ScriptOptionsSchema,
   wait: WaitOptionsSchema,
   "wait.resolve": WaitResolveOptionsSchema,
-  approval: TextOptionsSchema,
+  approval: ApprovalOptionsSchema,
   "channel.send": TextOptionsSchema,
   "event.emit": z.strictObject({
     event: z.string().min(1),

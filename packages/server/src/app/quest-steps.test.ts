@@ -22,3 +22,19 @@ test("step responses expose revise for routing, loops and stored outcome project
   expect(rows.find((row) => row.id === "orphan")?.status).toBe("revise");
   expect(engine.queries.detail(id)?.progress).toContainEqual({ id: "work", status: "revise" });
 });
+
+test("oversized approval preview is omitted without losing the approval message", async () => {
+  const { engine, rt } = setup({}, undefined, {
+    "pipelines/preview.yaml": "steps:\n  - id: gate\n    uses: approval\n    with: { message: Review, preview: '{{ facts.image }}' }\n",
+  });
+  try {
+    const id = rt.dispatcher.quest(rt.id, "preview", "preview");
+    engine.store.facts.set(id, "image", "é".repeat(375_001));
+    await rt.dispatcher.idle();
+    const gate = questSteps(engine, id).find((row) => row.id === "gate");
+    expect(gate).toMatchObject({ status: "wait", approvalText: "Review" });
+    expect(gate?.approvalPreview).toBeUndefined();
+  } finally {
+    engine.close();
+  }
+});

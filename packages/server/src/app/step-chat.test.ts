@@ -26,6 +26,7 @@ steps:
     uses: approval
     with:
       message: "{{steps.build.outputs.text}}"
+      preview: "Screenshot for {{steps.build.outputs.text}}"
   - id: finish
     needs: [gate]
     uses: channel.send
@@ -66,13 +67,18 @@ test("gate discuss → Apply → approve reuses the session, charges cost and on
   await pump(t);
   expect(sessionIds).toEqual([`s-${t.id}`, `s-${t.id}`]);
   expect(t.engine.store.outputs.field(t.id, "build", "text")).toBe("improved");
-  expect(t.engine.queries.steps(t.id).find((step) => step.id === "gate")?.approvalText).toBe("improved");
+  expect(t.engine.queries.steps(t.id).find((step) => step.id === "gate")).toMatchObject({
+    approvalText: "improved",
+    approvalPreview: "Screenshot for improved",
+  });
+  expect(t.fake.notes.some((note) => note.text.includes("Screenshot for"))).toBe(false);
   expect(t.engine.store.stepState.state(t.id, "gate")).toBe("needs_human");
   expect(t.engine.store.costs.ofQuest(t.id)).toBeCloseTo(0.3);
   expect(chatHistory(t.engine, t.id).items.some((item) => item.kind === "chat.applied")).toBe(true);
   await t.engine.commands.decide(t.id, "approve");
   await t.rt.dispatcher.idle();
   expect(t.engine.store.quests.must(t.id).completed).toBe(1);
+  expect(t.engine.queries.steps(t.id).find((step) => step.id === "gate")?.approvalPreview).toBeUndefined();
   expect(t.fake.notes.at(-1)?.text).toBe("improved");
   expect(() => submitChat(t.engine, t.id, { text: "after done" })).toThrow("terminal");
   t.engine.close();
