@@ -99,7 +99,7 @@ export function pill(status: string): string {
 
 export const errorText = "min-w-0 max-h-64 overflow-y-auto overscroll-contain text-md whitespace-pre-wrap wrap-anywhere text-bad";
 
-export const transcriptBox = "border border-line bg-bg px-3 py-2 font-mono text-xs";
+export const transcriptBox = "border border-line bg-bg px-3 py-2 font-sans text-sm [&_.markdown-arise]:text-[length:inherit] [&_[data-log-format=text]]:font-sans [&_[data-log-format=text]]:text-[length:inherit] [&_[data-log-format=text]>code]:font-[inherit]";
 export const transcriptEntry = "py-0.75";
 export const transcriptPre = "my-1 font-[inherit] wrap-anywhere whitespace-pre-wrap";
 export const transcriptSummary = "cursor-pointer";

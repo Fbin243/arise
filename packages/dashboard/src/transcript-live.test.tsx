@@ -183,6 +183,75 @@ test("empty live session bodies show running dots while historical sessions keep
 
 const reviewer: TranscriptSession = { ...session, sessionId: "s2", agent: "reviewer", created: 2000, entries: [{ kind: "prompt", ts: 2000, text: "Review", truncated: false }] };
 
+test("turn headers retain only their start timestamp through live updates and completion", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const started = Date.UTC(2026, 11, 9, 8);
+  const latest = started + 60_000;
+  const completed = started + 120_000;
+  const first: TranscriptEntry = { ...tool, ts: started };
+  const current: TranscriptSession = { ...session, entries: [first] };
+  const turn = { id: "s1:0", session: current, sessionNumber: 1, turnNumber: 1, lastTurnNumber: 1, started, resumed: started, entries: current.entries, order: 1 };
+  const render = (entries: TranscriptEntry[], active: boolean) => act(async () => root.render(
+    <TranscriptSessionView session={{ ...current, entries }} turn={{ ...turn, entries }} active={active} isTail />,
+  ));
+  try {
+    await render([first], true);
+    const summary = container.querySelector("details > summary");
+    const label = `#1builder · Work · s1 · Session 1 · Turn 1 · ${formatDateTime(started)}`;
+    expect(summary?.textContent).toBe(`${label}Running`);
+    expect(summary?.getAttribute("title")).toBe(label.slice(2));
+    expect(summary?.querySelector("[data-log-running]")).not.toBeNull();
+    await render([first, { kind: "text", ts: latest, text: "Still working", truncated: false }], true);
+    expect(summary?.textContent).toBe(`${label}Running`);
+    expect(summary?.getAttribute("title")).not.toContain(formatDateTime(latest));
+    expect(summary?.querySelector("[data-log-running]")).not.toBeNull();
+    await render([{ ...first, status: "completed" }, { kind: "text", ts: completed, text: "Finished", truncated: false }], false);
+    expect(summary?.textContent).toBe(label);
+    expect(summary?.getAttribute("title")).not.toContain(formatDateTime(completed));
+    expect(summary?.querySelector("[data-log-running]")).toBeNull();
+    expect(container.querySelector("[data-transcript-entry='0'] summary")?.lastElementChild?.textContent).toBe("✓");
+    expect(container.querySelector("[data-transcript-entry='1'] time")?.textContent).toBe(formatDateTime(completed));
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test("transcript prose and plain output share title typography without changing code blocks", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const entries: TranscriptEntry[] = [
+    { kind: "text", ts: 1000, text: "Normal prose with `inline code`.", truncated: false },
+    { kind: "reasoning", ts: 1050, text: "Normal reasoning", truncated: false },
+    { ...tool, name: "bash", input: "echo hello", output: "Plain output" },
+  ];
+  client.setQueryData(["transcript", "typography"], { sessions: [{ ...session, entries }] });
+  setHttpClient(createApiClient("http://transcript.test", async () => Response.json({ forms: [] })));
+  try {
+    await act(async () => root.render(
+      <QueryClientProvider client={client}><TranscriptPanel questId="typography" running activeSessionId="s1" /></QueryClientProvider>,
+    ));
+    const frame = container.querySelector("ol[aria-label='Log turn order']")?.parentElement;
+    expect(frame?.classList.contains("font-sans")).toBe(true);
+    expect(frame?.classList.contains("text-sm")).toBe(true);
+    expect(frame?.classList.contains("[&_.markdown-arise]:text-[length:inherit]")).toBe(true);
+    expect(frame?.classList.contains("[&_[data-log-format=text]]:font-sans")).toBe(true);
+    expect(frame?.classList.contains("[&_[data-log-format=text]]:text-[length:inherit]")).toBe(true);
+    expect(frame?.classList.contains("[&_[data-log-format=text]>code]:font-[inherit]")).toBe(true);
+    expect(container.querySelector(".markdown-arise")?.textContent).toContain("Normal prose");
+    expect(container.querySelector("[data-find-document='1:text']")?.classList.contains("font-[inherit]")).toBe(true);
+    expect(container.querySelector("[data-log-format='text']")?.textContent).toBe("Plain output");
+    expect(container.querySelector("[data-log-format='shell']")?.classList.contains("font-mono")).toBe(true);
+    expect(container.querySelector("[data-log-format='shell'] code")?.className).toBe("language-bash");
+    expect(container.querySelector(".markdown-arise code")?.textContent).toBe("inline code");
+    expect(container.querySelector("[data-log-turn='1'] > details > summary")?.classList.contains("font-mono")).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+  }
+});
+
 test("live log turns order a reused session after review and only the latest turn runs", async () => {
   const container = document.createElement("div");
   document.body.append(container);
