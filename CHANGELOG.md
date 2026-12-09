@@ -17,7 +17,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- Dashboard Chat page: talk to an agent in long-lived sessions, each a quest of the new built-in `conversation` pipeline that stays open for follow-up messages. Chat commands `/new`, `/stop`, `/interrupt`, `/agent` and `/help` manage sessions; see `docs/chat.md` for an arise admin agent setup.
+- Agent chats: long-lived conversations with one agent outside any pipeline, stored in the new `chats` and `chat_messages` tables and managed from the dashboard Chat page, `arise chats`, `/api/chats` and the `arise_chat_*` MCP tools. The Chat page shows each turn's full transcript (reasoning, tool, skill and MCP calls), and chat commands `/new`, `/stop`, `/interrupt`, `/delete`, `/agent` and `/help` manage chats; see `docs/chat.md` for an arise admin agent setup.
+- Live agent activity keeps the full reasoning text instead of cutting it to 160 characters.
 
 - Selecting a pipeline step in Quest Details scopes logs to its recorded sessions, filters the timeline and events, and keeps script output in the step panel. Show all restores the quest-wide view.
 

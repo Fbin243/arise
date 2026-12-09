@@ -57,6 +57,31 @@ quest's **Discuss with an agent** panel.
 
 See [design and recovery semantics](insights/step-agent-chat.md).
 
+## Agent chats
+
+Agent chats are long-lived conversations with one agent that belong to no
+pipeline. See [Chat](chat.md).
+
+- `GET /api/chats?quest=<id>` lists chats, most recently updated first, optionally
+  only those linked to a quest.
+- `POST /api/chats` takes `{agent?, text?, title?, quest?}` and returns HTTP 201
+  with the chat. `agent` defaults to `arise`; `quest` links the chat to a quest.
+- `GET /api/chats/:id?before=<message id>` returns `{chat, messages}`; a chat has
+  `status` `working`, `idle` or `closed`, `queued`, `costUsd` and `preview`.
+- `POST /api/chats/:id/messages` takes `{text}` and queues a turn; a closed chat
+  reopens.
+- `POST /api/chats/:id/interrupt` aborts the running turn and keeps the chat.
+- `POST /api/chats/:id/stop` drops queued turns, aborts the running one and
+  closes the chat.
+- `DELETE /api/chats/:id` deletes the chat and its messages.
+- `GET /api/chats/:id/transcript` returns the agent's full transcript (reasoning,
+  tool, skill and MCP calls) with an `ETag`.
+
+CLI: `arise chats list|new|show|send|interrupt|stop|delete|transcript`. MCP:
+`arise_chat_list`, `arise_chat_create`, `arise_chat_get`, `arise_chat_send`,
+`arise_chat_interrupt`, `arise_chat_stop`, `arise_chat_delete` and
+`arise_chat_transcript`.
+
 Use this reference to build a daemon client. The main listener is `http://127.0.0.1:7777` (`ARISE_PORT`). Paths below include `/api`. Send JSON bodies with `Content-Type: application/json`; errors normally contain `error`, optionally `problems`. See [Setup](setup.md#credentials-and-listeners) for listener and credential configuration.
 
 ## Authentication

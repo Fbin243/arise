@@ -30,6 +30,7 @@ import { RecoveryService } from "./recovery-service.js";
 import { doctorRuntime } from "./doctor-runtime.js";
 import { startQuestDoctor } from "./quest-doctor.js";
 import { bindStepChat } from "./step-chat.js";
+import { ChatService } from "./chat-service.js";
 
 export type { RepoRuntime } from "./config-runtime.js";
 export type { ServiceOptions } from "./options.js";
@@ -46,6 +47,7 @@ export class QuestService {
   readonly recovery: RecoveryService;
   readonly packs: PackManager;
   readonly maintenance: MaintenanceGate;
+  readonly chats: ChatService = new ChatService(this);
   private readonly kernel: Kernel;
   private readonly repoListeners = new Set<(path: string) => void | Promise<void>>();
   private closed = false;

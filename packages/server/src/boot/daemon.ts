@@ -354,6 +354,7 @@ async function serveOwned(
   if (boot === undefined) await activate();
   writePidFile(cfg.home, process.pid, cfg.parentPid);
   janitor.start();
+  service.chats.resume();
 
   return {
     service,

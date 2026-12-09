@@ -1,4 +1,5 @@
 import { automationSurface } from "./surface-automation.js";
+import { chatSurface } from "./surface-chats.js";
 import type { SurfaceEndpoint, SurfaceInput, SurfaceOutput } from "./surface-contract.js";
 import { questSurface } from "./surface-quests.js";
 import { registrySurface } from "./surface-registry.js";
@@ -10,6 +11,7 @@ import { upgradeSurface } from "./surface-upgrade.js";
 export const agentSurface = {
   ...systemSurface,
   ...questSurface,
+  ...chatSurface,
   ...automationSurface,
   ...registrySurface,
   ...definitionSurface,

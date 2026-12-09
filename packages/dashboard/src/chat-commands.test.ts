@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { conversationAgent, conversationsOf, parseChatCommand } from "./chat-commands";
+import { parseChatCommand } from "./chat-commands";
 
 describe("parseChatCommand", () => {
   test("plain text is a message", () => {
@@ -19,6 +19,7 @@ describe("parseChatCommand", () => {
     expect(parseChatCommand("/stop")).toEqual({ kind: "stop" });
     expect(parseChatCommand("/interrupt")).toEqual({ kind: "interrupt" });
     expect(parseChatCommand("/help")).toEqual({ kind: "help" });
+    expect(parseChatCommand("/delete")).toEqual({ kind: "delete" });
     expect(parseChatCommand("/stop now")).toEqual({ kind: "invalid", error: "/stop takes no arguments." });
   });
 
@@ -30,23 +31,5 @@ describe("parseChatCommand", () => {
 
   test("unknown commands point at help", () => {
     expect(parseChatCommand("/deploy")).toEqual({ kind: "invalid", error: "Unknown command /deploy. Type /help for the list." });
-  });
-});
-
-describe("conversations", () => {
-  test("conversationAgent reads a non-empty agent fact", () => {
-    expect(conversationAgent({ "conversation.agent": "arise" })).toBe("arise");
-    expect(conversationAgent({ "conversation.agent": "" })).toBeNull();
-    expect(conversationAgent({ "conversation.agent": 1 })).toBeNull();
-    expect(conversationAgent({})).toBeNull();
-  });
-
-  test("conversationsOf keeps conversations, newest first", () => {
-    const quests = [
-      { id: "a", facts: { "conversation.agent": "arise" }, createdAt: 1 },
-      { id: "b", facts: {}, createdAt: 3 },
-      { id: "c", facts: { "conversation.agent": "arise" }, createdAt: 2 },
-    ];
-    expect(conversationsOf(quests).map((quest) => quest.id)).toEqual(["c", "a"]);
   });
 });
