@@ -171,7 +171,7 @@ test("timeline shows step elapsed time and accumulated retry costs in a single s
 });
 
 const timelineStep = (id: string, kind: string, bot: string | null, sessionIds: string[]): QuestStep => ({
-  id, kind, bot, sessionIds, stage: id, needs: [], on: {}, status: "success", attempts: 1, detail: null, outputFile: null, updatedAt: null,
+  id, kind, bot, sessionIds, stage: id, needs: [], on: {}, status: "success", attempts: 1, detail: null, outputFile: null, input: null, outputs: null, updatedAt: null,
   enteredAt: null, loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
 });
 const timelineMove = (id: number, stepId: string, to: TimelineTransition["to"], at: number): TimelineTransition => ({ id, stepId, to, at, from: "ready", event: "start", sinceStart: 0 });
@@ -222,6 +222,40 @@ test("timeline splits a reused session only when another step ran, keeping job r
     expect(container.textContent).toContain("Show more logs");
     expect(container.querySelectorAll("[data-transcript-anchor]").length).toBeLessThan(100);
     expect(container.querySelectorAll("details[open]")).toHaveLength(1);
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+  }
+});
+
+test("non-agent steps show their input and output on their latest run only", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const timeline = {
+    steps: [
+      { ...timelineStep("check", "script", null, []), input: '{\n  "shell": "make test"\n}', detail: "tests passed", outputs: '{\n  "count": 3\n}' },
+      { ...timelineStep("gate", "approval", null, []), status: "wait" as const, input: '{\n  "message": "Ship it?"\n}' },
+      timelineStep("quiet", "wait", null, []),
+    ],
+    transitions: [
+      timelineMove(1, "check", "running", 1000), timelineMove(2, "check", "failed", 1100),
+      timelineMove(3, "check", "running", 1200), timelineMove(4, "check", "succeeded", 1300),
+      timelineMove(5, "gate", "running", 1400), timelineMove(6, "quiet", "running", 1500),
+    ],
+  };
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><ExecutionTimeline questId="q" turns={[]} timeline={timeline} activeAgents={undefined} /></QueryClientProvider>));
+    expect(container.querySelectorAll("[data-step-io='check']")).toHaveLength(1);
+    const check = container.querySelector("[data-step-io='check']");
+    expect(check?.closest("[data-transcript-turn]")?.textContent).toContain("run 2");
+    expect(check?.querySelector("summary")?.textContent).toBe("Input and output");
+    expect(check?.textContent).toContain("make test");
+    expect(check?.textContent).toContain("tests passed");
+    expect(check?.textContent).toContain("\"count\": 3");
+    expect(container.querySelector("[data-step-io='gate'] summary")?.textContent).toBe("Input");
+    expect(container.querySelector("[data-step-io='gate']")?.textContent).toContain("Ship it?");
+    expect(container.querySelector("[data-step-io='quiet']")).toBeNull();
   } finally {
     await act(async () => root.unmount());
     client.clear();

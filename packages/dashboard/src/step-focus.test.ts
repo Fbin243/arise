@@ -8,7 +8,7 @@ type Event = QuestDetail["events"][number];
 function step(over: Partial<Step>): Step {
   return {
     id: "build", kind: "agent", stage: "build", bot: "worker", needs: [], on: {}, status: "success", attempts: 1, detail: null,
-    outputFile: null, updatedAt: 5000, enteredAt: 1000, loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0,
+    outputFile: null, input: null, outputs: null, updatedAt: 5000, enteredAt: 1000, loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0,
     timeoutMin: null, maxWaitMin: null, sessionIds: [], ...over,
   };
 }

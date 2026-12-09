@@ -4,6 +4,7 @@ import type { QuestDetail } from "../api";
 import { StepChat } from "../StepChat";
 import { QuestArise } from "./QuestArise";
 import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 import { tab, tabOff, tabOn, tabs } from "../ui";
 
 type Mode = "agent" | "arise";
@@ -17,7 +18,7 @@ function Launcher({ open, stuck, onToggle }: { open: boolean; stuck: number; onT
   const label = stuck > 0 ? `Quest chat · ${stuck} stuck finding${stuck === 1 ? "" : "s"}` : "Quest chat";
   return <button type="button" aria-label={open ? "Hide quest chat" : "Open quest chat"} title={label} aria-expanded={open}
     onClick={onToggle}
-    className="fixed right-5 bottom-5 z-30 grid size-13 cursor-pointer place-items-center rounded-full border border-accent bg-accent text-accent-ink shadow-xl transition-transform duration-150 ease-sys hover:scale-105 hover:bg-accent-hi">
+    className="icon-action fixed right-5 bottom-5 z-30 grid size-13 cursor-pointer place-items-center rounded-full bg-accent text-accent-ink transition-transform duration-150 ease-sys hover:scale-105 hover:bg-accent-hi">
     <Icon name={open ? "close" : "message"} />
     {stuck > 0 && !open && <span aria-hidden="true" className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full border-2 border-bg bg-bad px-1 font-mono text-3xs text-fg">{stuck}</span>}
   </button>;
@@ -39,9 +40,7 @@ export function QuestChat({ quest }: { quest: QuestDetail }) {
           </button>)}
         </div>
         <span className="min-w-0 flex-1 truncate text-right font-mono text-2xs text-dim">{quest.id}</span>
-        {open && <button type="button" aria-label="Close quest chat" className="px-2 py-1 text-xs text-muted hover:text-accent" onClick={() => setOpen(false)}>
-          <Icon name="minus" />
-        </button>}
+        {open && <IconButton icon="minus" label="Close quest chat" onClick={() => setOpen(false)} />}
       </header>
       <div className={mode === "agent" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
         <StepChat id={quest.id} terminal={quest.lane === "done"} active={open && mode === "agent"} />
