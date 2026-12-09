@@ -6,6 +6,7 @@ it.each([
   ["system_status", {}, "/status"],
   ["janitor_status", {}, "/janitor"],
   ["doctor_get", { cached: true }, "/health/doctor"],
+  ["doctor_quests", {}, "/health/doctor/quests"],
   ["metrics_get", {}, "/metrics"],
   ["model_list", {}, "/models"],
   ["models", {}, "/models"],

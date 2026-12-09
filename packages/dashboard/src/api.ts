@@ -187,9 +187,10 @@ export const api = {
   approve: (id: string) => unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "approve" } })),
   reject: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: { reason: "rejected by human" } })),
   stop: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: {} })),
-  chats: () => unwrap(http().api.chats.$get({ query: {} })),
+  chats: (quest?: string) => unwrap(http().api.chats.$get({ query: quest === undefined ? {} : { quest } })),
   chat: (id: string) => unwrap(http().api.chats[":id"].$get({ param: { id }, query: {} })),
-  createChat: (agent: string, text: string) => unwrap(http().api.chats.$post({ json: { agent, text } })),
+  createChat: (agent: string, text: string, quest?: string) =>
+    unwrap(http().api.chats.$post({ json: { agent, text, ...(quest === undefined ? {} : { quest }) } })),
   sendChat: (id: string, text: string) => unwrap(http().api.chats[":id"].messages.$post({ param: { id }, json: { text } })),
   interruptChat: (id: string) => unwrap(http().api.chats[":id"].interrupt.$post({ param: { id } })),
   stopChat: (id: string) => unwrap(http().api.chats[":id"].stop.$post({ param: { id } })),

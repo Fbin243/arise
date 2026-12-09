@@ -5,7 +5,6 @@ import type { QuestService } from "../app/quest-service.js";
 import { requireQuest } from "./quest-guard.js";
 import { record, valid } from "./validate.js";
 import { healthFindings } from "../app/quest-health.js";
-import { decideDoctor, doctorReport, startQuestDoctor } from "../app/quest-doctor.js";
 
 export interface RecoveryRouteDeps {
   engine: QuestService;
@@ -35,17 +34,6 @@ export function recoveryRoutes(d: RecoveryRouteDeps) {
     })
     .post("/health/doctor/scan", async (c) => c.json({ ok: true, ...(await engine.recovery.scan()) }))
     .get("/health/doctor/quests", (c) => c.json(healthFindings(engine.store)))
-    .post("/quests/:id/doctor", guard, async (c) => c.json(await startQuestDoctor(engine, c.req.param("id"))))
-    .get("/quests/:id/doctor", guard, (c) => c.json(doctorReport(engine, c.req.param("id"))))
-    .post(
-      "/quests/:id/doctor/decide",
-      valid("json", z.strictObject({ child: z.string(), solution: z.string().optional(), feedback: z.string().max(8000).optional() })),
-      guard,
-      async (c) => {
-        await decideDoctor(engine, c.req.param("id"), c.req.valid("json"));
-        return c.json({ ok: true });
-      },
-    )
     .post("/quests/:id/steps/:step/retry", guard, (c) => {
       try {
         controls(c.req.param("id")).retryStep(c.req.param("id"), c.req.param("step"));

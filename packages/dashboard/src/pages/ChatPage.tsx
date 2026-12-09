@@ -132,7 +132,7 @@ function Composer({ run, agent, options, setAgent }: {
 
 export function ChatPage({ route }: { route: Route }) {
   const { scope } = useScope();
-  const chats = useQuery({ queryKey: ["chats"], queryFn: api.chats, refetchInterval: 3000 });
+  const chats = useQuery({ queryKey: ["chats"], queryFn: () => api.chats(), refetchInterval: 3000 });
   const sessions = chats.data?.items ?? [];
   const current = sessions.find((session) => session.id === route.id) ?? null;
   const [agent, setAgent] = useState(DEFAULT_AGENT);
