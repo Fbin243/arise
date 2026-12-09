@@ -2,15 +2,15 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { QuestDetail } from "../api";
 import { StepChat } from "../StepChat";
-import { QuestDoctor } from "./QuestDoctor";
+import { QuestArise } from "./QuestArise";
 import { Icon } from "./Icon";
 import { tab, tabOff, tabOn, tabs } from "../ui";
 
-type Mode = "agent" | "diagnose";
+type Mode = "agent" | "arise";
 
 const modes: { id: Mode; label: string }[] = [
   { id: "agent", label: "Agent" },
-  { id: "diagnose", label: "Diagnose" },
+  { id: "arise", label: "Arise" },
 ];
 
 function Launcher({ open, stuck, onToggle }: { open: boolean; stuck: number; onToggle: () => void }) {
@@ -26,7 +26,7 @@ function Launcher({ open, stuck, onToggle }: { open: boolean; stuck: number; onT
 export function QuestChat({ quest }: { quest: QuestDetail }) {
   const stuck = quest.doctor?.stuck.length ?? 0;
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>(stuck > 0 ? "diagnose" : "agent");
+  const [mode, setMode] = useState<Mode>(stuck > 0 ? "arise" : "agent");
   return createPortal(<div>
     <Launcher open={open} stuck={stuck} onToggle={() => setOpen(!open)} />
     <section role="dialog" aria-modal="false" aria-label="Quest chat" hidden={!open}
@@ -35,7 +35,7 @@ export function QuestChat({ quest }: { quest: QuestDetail }) {
         <div role="tablist" aria-label="Chat mode" className={tabs}>
           {modes.map((item) => <button key={item.id} type="button" role="tab" aria-selected={mode === item.id}
             className={`${tab} ${mode === item.id ? tabOn : tabOff}`} onClick={() => setMode(item.id)}>
-            {item.label}{item.id === "diagnose" && stuck > 0 && <span className="ml-1.5 text-bad">●</span>}
+            {item.label}{item.id === "arise" && stuck > 0 && <span className="ml-1.5 text-bad">●</span>}
           </button>)}
         </div>
         <span className="min-w-0 flex-1 truncate text-right font-mono text-2xs text-dim">{quest.id}</span>
@@ -46,8 +46,8 @@ export function QuestChat({ quest }: { quest: QuestDetail }) {
       <div className={mode === "agent" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
         <StepChat id={quest.id} terminal={quest.lane === "done"} active={open && mode === "agent"} />
       </div>
-      <div className={mode === "diagnose" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-        <QuestDoctor quest={quest} active={open && mode === "diagnose"} />
+      <div className={mode === "arise" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+        <QuestArise quest={quest} active={open && mode === "arise"} />
       </div>
     </section>
   </div>, document.body);

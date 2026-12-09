@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { CatalogsRepo } from "./catalogs.js";
 import { AgentSessionsRepo } from "./agent-sessions.js";
 import { ChangesRepo } from "./changes.js";
+import { ChatsRepo } from "./chats.js";
 import { CostsRepo } from "./costs.js";
 import { CronRepo } from "./cron.js";
 import { type Db, openDb } from "./db.js";
@@ -58,6 +59,7 @@ export class Store implements StorePort {
   readonly waits: WaitBindingsRepo;
   readonly semaphores: SemaphoresRepo;
   readonly agentSessions: AgentSessionsRepo;
+  readonly chats: ChatsRepo;
   afterTx: (() => void) | undefined;
   private applying = false;
 
@@ -87,6 +89,7 @@ export class Store implements StorePort {
     this.waits = new WaitBindingsRepo(this.db);
     this.semaphores = new SemaphoresRepo(this.db);
     this.agentSessions = new AgentSessionsRepo(this.db);
+    this.chats = new ChatsRepo(this.db);
   }
 
   id(): string {

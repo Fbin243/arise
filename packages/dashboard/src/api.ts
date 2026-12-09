@@ -14,6 +14,8 @@ export type StepStatus = QuestStep["status"];
 export type QuestPause = NonNullable<Quest["pause"]>;
 export type TranscriptSession = Data<R["quests"][":id"]["transcript"]["$get"]>["sessions"][number];
 export type TranscriptEntry = TranscriptSession["entries"][number];
+export type ChatSession = Data<R["chats"][":id"]["$get"]>["chat"];
+export type ChatMessage = Data<R["chats"][":id"]["$get"]>["messages"][number];
 export type RuntimeForm = Data<R["quests"][":id"]["sessions"][":session"]["forms"]["$get"]>["forms"][number];
 export type Provider = Data<R["providers"]["$get"]>[number];
 export type Model = Data<R["models"]["$get"]>["available"][number];
@@ -185,6 +187,14 @@ export const api = {
   approve: (id: string) => unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "approve" } })),
   reject: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: { reason: "rejected by human" } })),
   stop: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: {} })),
+  chats: (quest?: string) => unwrap(http().api.chats.$get({ query: quest === undefined ? {} : { quest } })),
+  chat: (id: string) => unwrap(http().api.chats[":id"].$get({ param: { id }, query: {} })),
+  createChat: (agent: string, text: string, quest?: string) =>
+    unwrap(http().api.chats.$post({ json: { agent, text, ...(quest === undefined ? {} : { quest }) } })),
+  sendChat: (id: string, text: string) => unwrap(http().api.chats[":id"].messages.$post({ param: { id }, json: { text } })),
+  interruptChat: (id: string) => unwrap(http().api.chats[":id"].interrupt.$post({ param: { id } })),
+  stopChat: (id: string) => unwrap(http().api.chats[":id"].stop.$post({ param: { id } })),
+  deleteChat: (id: string) => unwrap(http().api.chats[":id"].$delete({ param: { id } })),
   retry: (id: string) => unwrap(http().api.quests[":id"].restart.$post({ param: { id }, json: {} })),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => {
     switch (action) {

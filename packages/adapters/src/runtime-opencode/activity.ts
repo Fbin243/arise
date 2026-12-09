@@ -165,7 +165,7 @@ export function toActivity(event: ActivityEvent, state: ActivityState): MappedAc
     case "session.text.ended":
       return line(event.data.sessionID, "text", event.data.text, event.created);
     case "session.reasoning.ended":
-      return line(event.data.sessionID, "reasoning", shorten(event.data.text), event.created);
+      return line(event.data.sessionID, "reasoning", event.data.text.trim(), event.created);
     case "session.step.started": {
       const n = (state.steps.get(event.data.sessionID) ?? 0) + 1;
       state.steps.set(event.data.sessionID, n);

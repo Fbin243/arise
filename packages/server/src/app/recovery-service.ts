@@ -4,6 +4,8 @@ import type { AutomationService } from "./automation-service.js";
 import type { ConfigRuntime } from "./config-runtime.js";
 import { type CheckStatus, type DoctorContext, type DoctorReport, runDoctor } from "./doctor.js";
 import { type Kernel, runtimeScopeOf } from "./kernel.js";
+import type { Incident } from "./chat-monitor.js";
+import { checkIncidents, failedIncidents, healthIncident } from "./monitor-incidents.js";
 import { scanQuestHealth } from "./quest-health.js";
 
 export interface WatchdogSummary {
@@ -18,7 +20,8 @@ function errorText(e: unknown): string {
 }
 
 export class RecoveryService {
-  diagnose: ((id: string) => Promise<unknown>) | undefined;
+  onIncident: ((incident: Incident) => unknown) | undefined;
+  private since: number | undefined;
   private last: CheckStatus = "ok";
   private report: DoctorReport | undefined;
 
@@ -92,9 +95,12 @@ export class RecoveryService {
       }
     }
     const watchers = await this.watcherChanges(now);
-    await this.scanHealth(now);
+    const incidents = (await scanQuestHealth(this.k, this.config, now)).map(healthIncident);
     const report = await this.doctor(now);
+    incidents.push(...checkIncidents(report, this.report), ...failedIncidents(store, this.since ?? now));
+    this.since = now;
     this.report = report;
+    for (const incident of incidents) this.raise(incident);
     if (report.status === "fail" && this.last !== "fail") {
       const bad = report.checks.filter((c) => c.status === "fail");
       bus.emit("arise.doctor.failed", { checks: bad.map((c) => c.id) }, { key: `doctor:${String(now)}`, source: "watchdog" });
@@ -106,17 +112,14 @@ export class RecoveryService {
     return { findings, advanced, watchers, doctor: report.status };
   }
 
-  private async scanHealth(now: number): Promise<void> {
-    for (const id of await scanQuestHealth(this.k, this.config, now)) {
-      try {
-        await this.diagnose?.(id);
-      } catch (error) {
-        const detail = errorText(error);
-        const key = `doctor-error:${id}:${detail}`;
-        if (!this.k.store.events.byKey("arise.doctor.error", key)) {
-          this.k.bus.emit("arise.doctor.error", { quest: id, detail }, { key, source: "quest-doctor" });
-          this.k.life.event(id, "doctor.error", detail);
-        }
+  private raise(incident: Incident): void {
+    try {
+      this.onIncident?.(incident);
+    } catch (error) {
+      const detail = errorText(error);
+      const key = `monitor-error:${incident.key}:${detail}`;
+      if (!this.k.store.events.byKey("arise.monitor.error", key)) {
+        this.k.bus.emit("arise.monitor.error", { ...incident, error: detail }, { key, source: "monitor" });
       }
     }
   }

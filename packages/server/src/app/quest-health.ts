@@ -64,34 +64,41 @@ function inspect(k: Kernel, runtime: QuestRuntime, q: QuestRow, now: number) {
   );
 }
 
-async function publish(k: Kernel, q: QuestRow, findings: QuestFinding[]) {
+export interface HealthIncident {
+  quest: QuestRow;
+  finding: QuestFinding;
+}
+
+async function publish(k: Kernel, q: QuestRow, findings: QuestFinding[]): Promise<QuestFinding[]> {
   const signal = { signature: signature(k.store, q), findings };
   if (JSON.stringify(k.store.facts.all(q.id)["doctor.signal"]) !== JSON.stringify(signal)) {
     k.store.facts.set(q.id, "doctor.signal", signal);
   }
+  const fresh: QuestFinding[] = [];
   for (const f of findings) {
     const name = f.reason === "gate" ? "arise.quest.reminder" : "arise.quest.stuck";
     const key = `quest-doctor:${q.id}:${f.key}`;
     if (k.store.events.byKey(name, key) !== undefined) continue;
+    fresh.push(f);
     k.bus.emit(name, { quest: q.id, ...f }, { key, source: "quest-doctor" });
     k.life.event(q.id, f.reason === "gate" ? "doctor.reminder" : "doctor.stuck", JSON.stringify(f));
     await ignoreFailure(k.channels.deliver([], { questId: q.id, kind: "needs_human", title: q.title, text: f.detail }), (message) => {
       k.life.event(q.id, "doctor.notify_error", message);
     });
   }
+  return fresh;
 }
 
-export async function scanQuestHealth(k: Kernel, config: ConfigRuntime, now: number): Promise<string[]> {
-  const detected: string[] = [];
+export async function scanQuestHealth(k: Kernel, config: ConfigRuntime, now: number): Promise<HealthIncident[]> {
+  const incidents: HealthIncident[] = [];
   for (const q of k.store.quests.all()) {
-    if (q.completed || q.terminated || k.store.links.parents(q.id, "doctor").length > 0) continue;
+    if (q.completed || q.terminated) continue;
     const runtime = config.runtimeFor(q);
     if (runtime === undefined) continue;
     const settings = DoctorConfigSchema.safeParse(runtime.config.modules["doctor"] ?? {});
     if (!settings.success || !settings.data.enabled) continue;
-    const findings = inspect(k, runtime, q, now);
-    await publish(k, q, findings);
-    if (findings.some((f) => f.reason !== "gate") && settings.data.autoDiagnose) detected.push(q.id);
+    const fresh = await publish(k, q, inspect(k, runtime, q, now));
+    for (const finding of fresh) incidents.push({ quest: q, finding });
   }
-  return detected;
+  return incidents;
 }

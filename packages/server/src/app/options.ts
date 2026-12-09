@@ -2,7 +2,6 @@ import type { EnginePorts, Registries, RuntimeRegistry, Telemetry } from "@arise
 import type { Channel } from "@arise/sdk/plugin";
 import type { AppEnv } from "./env.js";
 import type { ModuleHost } from "./module-host.js";
-import type { TranscriptPagesPort } from "@arise/sdk/ports";
 
 export interface PackOptions {
   githubBase?: string;
@@ -16,7 +15,6 @@ export interface ServiceOptions {
   dbPath: string;
   onDatabaseBackup?: (path: string) => void;
   ports: EnginePorts;
-  doctorTranscript?: TranscriptPagesPort;
   channels?: Channel[];
   stopFile: string;
   home?: string;

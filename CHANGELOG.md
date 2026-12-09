@@ -17,7 +17,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- Dashboard Chat page: talk to an agent in long-lived sessions, each a quest of the new built-in `conversation` pipeline that stays open for follow-up messages. Chat commands `/new`, `/stop`, `/interrupt`, `/agent` and `/help` manage sessions; see `docs/chat.md` for an arise admin agent setup.
+- Agent chats: long-lived conversations with one agent outside any pipeline, stored in the new `chats` and `chat_messages` tables and managed from the dashboard Chat page, `arise chats`, `/api/chats` and the `arise_chat_*` MCP tools. The Chat page shows each turn's full transcript (reasoning, tool, skill and MCP calls), and chat commands `/new`, `/stop`, `/interrupt`, `/delete`, `/agent` and `/help` manage chats; see `docs/chat.md` for an arise admin agent setup.
+- Live agent activity keeps the full reasoning text instead of cutting it to 160 characters.
 
 - Selecting a pipeline step in Quest Details scopes logs to its recorded sessions, filters the timeline and events, and keeps script output in the step panel. Show all restores the quest-wide view.
 
@@ -28,9 +29,10 @@ All notable changes to this project are documented in this file. The format is b
 
 - Dashboard Notifications history in the header: each quest alert is recorded once, survives reloads in the browser, and appears as a toast only the first time. Dismissing a toast marks it read and keeps it in a paginated, searchable list; the "more notifications" summary toast opens that list.
 - Stopped or rejected quests move to a separate Terminated lane on the board, the quest list filter and the CLI instead of mixing with completed quests, and raise no alerts.
-- Quest Doctor detects repeated failures, revision cycles, event silence and old human waits using the existing watchdog. Dashboard, CLI and MCP expose evidence and a bounded doctor child with explicit solution approval and short-lived parent-scoped recovery tools. Direct filesystem/YAML repair is intentionally denied.
+- Quest health detection finds repeated failures, revision cycles, event silence and old human waits using the existing watchdog. Dashboard, CLI and MCP expose the evidence.
+- Monitor: with `modules.doctor.monitor.enabled`, stuck quests, long approval waits, failing system checks, agent runtime problems and failed quests open or continue an agent chat (the `arise` agent by default) that investigates and fixes them. Autonomy levels `observe`, `safe` and `full`, per-trigger selection, a per-incident and a daily cost limit, and fingerprint deduplication bound it; see `docs/monitor.md`.
 - Discuss with a pipeline step's existing agent through the dashboard, HTTP, CLI or MCP without revising or advancing the quest. Apply refreshes structured outputs while approval remains waiting.
-- Quest Details moves step discussion and Quest Doctor into one floating chat window opened from a bubble launcher, with Agent and Diagnose modes, chat bubbles for messages, doctor reports and stuck findings, and a stuck-finding badge on the launcher. The window fetches only while open in the active mode and keeps drafts when minimized.
+- Quest Details moves step discussion into one floating chat window opened from a bubble launcher, with Agent and Arise modes: Arise chats with the `arise` agent about the quest and lists stuck findings, and the launcher shows a stuck-finding badge. The window fetches only while open in the active mode and keeps drafts when minimized.
 - A built-in janitor runs at startup and every fifteen minutes. It stops process groups whose recorded owner is gone and removes registered scratch, staging and native-fixture directories, with a sixty-second grace, a per-run cap and no action on unreadable ledgers. `arise janitor`, `arise janitor --dry-run` and `arise janitor run`, the MCP janitor tools, `/api/janitor`, `/api/status`, an `arise.janitor.completed` event, the daemon log and Preferences report what was found, released and skipped.
 
 ### Changed

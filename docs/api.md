@@ -57,6 +57,32 @@ quest's **Discuss with an agent** panel.
 
 See [design and recovery semantics](insights/step-agent-chat.md).
 
+## Agent chats
+
+Agent chats are long-lived conversations with one agent that belong to no
+pipeline. See [Chat](chat.md).
+
+- `GET /api/chats?quest=<id>` lists chats, most recently updated first, optionally
+  only those linked to a quest.
+- `POST /api/chats` takes `{agent?, text?, title?, quest?}` and returns HTTP 201
+  with the chat. `agent` defaults to `arise`; `quest` links the chat to a quest.
+- `GET /api/chats/:id?before=<message id>` returns `{chat, messages}`; a chat has
+  `status` `working`, `idle` or `closed`, `queued`, `costUsd` and `preview`.
+- `POST /api/chats/:id/messages` takes `{text}` and queues a turn; a closed chat
+  reopens.
+- `POST /api/chats/:id/interrupt` aborts the running turn and keeps the chat.
+- `POST /api/chats/:id/stop` drops queued turns, aborts the running one and
+  closes the chat.
+- `DELETE /api/chats/:id` deletes the chat and its messages.
+- `GET /api/chats/:id/transcript` returns the agent's full transcript (reasoning,
+  tool, skill and MCP calls) with an `ETag`.
+
+CLI: `arise chats` with the subcommands list, new, show, send, interrupt,
+stop, delete and transcript. MCP:
+`arise_chat_list`, `arise_chat_create`, `arise_chat_get`, `arise_chat_send`,
+`arise_chat_interrupt`, `arise_chat_stop`, `arise_chat_delete` and
+`arise_chat_transcript`.
+
 Use this reference to build a daemon client. The main listener is `http://127.0.0.1:7777` (`ARISE_PORT`). Paths below include `/api`. Send JSON bodies with `Content-Type: application/json`; errors normally contain `error`, optionally `problems`. See [Setup](setup.md#credentials-and-listeners) for listener and credential configuration.
 
 ## Authentication
@@ -127,8 +153,7 @@ Expect `{"ok": true, "stop": false}` when global STOP is clear. A minimal health
 - `GET /api/health/doctor`: `{ status, at, checks }`; `?cached=1` prefers the latest report.
 - `POST /api/health/doctor/scan`: run watchdog checks now.
 - `GET /api/health/doctor/quests`: detected quest evidence and gate reminders.
-- `POST /api/quests/:id/doctor`: start or reuse a scoped doctor child; `GET` reads reports.
-- `POST /api/quests/:id/doctor/decide`: approve `{child, solution}` or re-diagnose with `{child, feedback}`. See [Quest Doctor](quest-doctor.md).
+  See [Monitor](monitor.md) for the agent that handles detected problems.
 - `GET /api/metrics`: `{ families }`; `?format=prometheus` returns Prometheus text. `arise_routes_total{route,tier,outcome}` counts request resolutions (`outcome` is `routed` or `rejected`).
 
 Janitor reports contain `scope`, `dryRun`, `completedAt` (Unix milliseconds), `counts`, `totalActions`, `truncated`, at most 100 process `actions`, and optional `error`. The optional `resources` section independently contains `dryRun`, `counts`, `totalActions`, `truncated`, at most 100 filesystem `actions`, and optional `error`. Status and report endpoints are not cacheable. Registered pack staging, tool scratch and native fixture resources are covered; quest worktree and session cleanup are not. Applied reports also emit an `arise.janitor.completed` bus event. CLI equivalents are `arise janitor [status]`, `arise janitor --dry-run` and `arise janitor run`.

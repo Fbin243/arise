@@ -32,11 +32,13 @@ const chat = { step: "build", targets: [{ step: "build", agent: "worker", canApp
 
 async function mount(stuck: boolean) {
   const calls: string[] = [];
-  setHttpClient(createApiClient("http://quest-chat.test", (input, init) => {
+  const posts: unknown[] = [];
+  setHttpClient(createApiClient("http://quest-chat.test", async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
     calls.push(path);
-    return Promise.resolve(Response.json(path.endsWith("/doctor") ? [] : chat));
+    if (request.method === "POST" && path === "/api/chats") posts.push(await request.json());
+    return Promise.resolve(Response.json(path === "/api/chats" ? { items: [] } : chat));
   }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const host = document.createElement("div");
@@ -51,10 +53,10 @@ async function mount(stuck: boolean) {
     await act(async () => { button.click(); await Bun.sleep(20); });
   };
   const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Quest chat"]');
-  return { calls, click, dialog, close: async () => { await act(async () => root.unmount()); client.clear(); host.remove(); } };
+  return { calls, posts, click, dialog, close: async () => { await act(async () => root.unmount()); client.clear(); host.remove(); } };
 }
 
-test("the chat bubble opens one window that switches between agent chat and diagnose without polling while closed", async () => {
+test("the chat bubble opens one window that switches between agent chat and arise without polling while closed", async () => {
   const t = await mount(false);
   try {
     expect(t.dialog()?.hidden).toBe(true);
@@ -66,9 +68,10 @@ test("the chat bubble opens one window that switches between agent chat and diag
     const bubbles = [...document.querySelectorAll('ol[aria-label="Agent chat messages"] > li')].map((li) => li.getAttribute("data-side"));
     expect(bubbles).toEqual(["user", "agent"]);
     expect(document.body.textContent).toContain("worker");
-    await t.click("Diagnose");
-    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Diagnose");
-    expect(t.calls.at(-1)).toBe("/api/quests/q/doctor");
+    await t.click("Arise");
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Arise");
+    expect(t.calls.at(-1)).toBe("/api/chats");
+    expect(document.body.textContent).toContain("Ask arise about this quest");
     await t.click('[aria-label="Close quest chat"]');
     expect(t.dialog()?.hidden).toBe(true);
     expect(document.querySelector('[aria-label="Close quest chat"]')).toBeNull();
@@ -77,13 +80,36 @@ test("the chat bubble opens one window that switches between agent chat and diag
   }
 });
 
-test("stuck quests badge the bubble and open in diagnose mode", async () => {
+test("stuck quests badge the bubble and open the arise chat", async () => {
   const t = await mount(true);
   try {
     expect(document.querySelector('[aria-label="Open quest chat"]')?.getAttribute("title")).toContain("1 stuck finding");
     await t.click('[aria-label="Open quest chat"]');
-    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain("Diagnose");
-    expect(document.querySelector('ol[aria-label="Doctor messages"] > li[data-side="error"]')?.textContent).toContain("waiting on review");
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain("Arise");
+    expect(document.querySelector('ul[aria-label="Health findings"]')?.textContent).toContain("waiting on review");
+  } finally {
+    await t.close();
+  }
+});
+
+test("the arise tab starts a chat linked to the quest", async () => {
+  const t = await mount(false);
+  try {
+    await t.click('[aria-label="Open quest chat"]');
+    await t.click("Arise");
+    const area = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message arise"]');
+    if (!area) throw new Error("Missing composer");
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(area, "why stuck?");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+      await Bun.sleep(10);
+    });
+    await act(async () => {
+      area.closest("form")?.requestSubmit();
+      await Bun.sleep(30);
+    });
+    expect(t.posts).toEqual([{ agent: "arise", text: "why stuck?", quest: "q" }]);
   } finally {
     await t.close();
   }
