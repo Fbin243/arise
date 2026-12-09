@@ -54,9 +54,7 @@ pub async fn discover(tag: Option<&str>) -> Result<Manifest, String> {
 }
 
 pub fn verify(bytes: &[u8], package: &Package) -> Result<(), String> {
-    if bytes.len() as u64 != package.size
-        || format!("{:x}", Sha256::digest(bytes)) != package.sha256
-    {
+    if bytes.len() as u64 != package.size || hex::encode(Sha256::digest(bytes)) != package.sha256 {
         return Err("download does not match its authenticated size and hash".into());
     }
     verify_signature(bytes, &package.signature, &update_manifest::public_key()?)
@@ -130,11 +128,15 @@ mod tests {
             signature: String::new(),
             build_id: String::new(),
             assets_hash: String::new(),
-            sha256: format!("{:x}", Sha256::digest(b"package")),
+            sha256: "bc4a71180870f7945155fbb02f4b0a2e3faa2a62d6d31b7039013055ed19869a".into(),
             size: 7,
         };
-        assert!(verify(b"changed", &package).is_err());
-        assert!(verify(b"short", &package).is_err());
-        assert!(verify(b"package", &package).is_err());
+        let mismatch = Err("download does not match its authenticated size and hash".into());
+        assert_eq!(verify(b"changed", &package), mismatch);
+        assert_eq!(verify(b"short", &package), mismatch);
+        assert_eq!(
+            verify(b"package", &package),
+            Err("invalid updater signature".into())
+        );
     }
 }

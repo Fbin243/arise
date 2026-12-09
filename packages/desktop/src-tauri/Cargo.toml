@@ -30,7 +30,8 @@ minisign-verify = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 semver = "1"
-sha2 = "0.10"
+sha2 = "0.11"
+hex = "0.4"
 flate2 = "1"
 tar = "0.4"
 
