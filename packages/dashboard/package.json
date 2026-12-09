@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@babel/parser": "^7.29.15",
-    "@babel/types": "^7.29.15",
+    "@babel/types": "^8.1.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/hast": "^3.0.5",
     "@types/react": "^19.3.3",
