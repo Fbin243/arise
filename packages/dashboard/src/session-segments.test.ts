@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { TimelineTransition, TranscriptEntry, TranscriptSession } from "./api";
 import { executions } from "./execution-timeline";
-import { sessionSegments } from "./session-segments";
-import { transcriptTurns } from "./transcript";
+import { activeSegments, reuseSegments, sessionSegments } from "./session-segments";
+import { activeTranscriptTurns, transcriptTurns } from "./transcript";
 
 const steps = [
   { id: "build", kind: "agent", bot: "builder" },
@@ -85,6 +85,32 @@ describe("session segments", () => {
     const after = sessionSegments(transcriptTurns([session([prompt(11), reply(12), job(13), reply(14)])]), runs);
     expect(after.map((segment) => segment.id)).toEqual(before.map((segment) => segment.id));
     expect(after[0]?.entries).toHaveLength(4);
+  });
+
+  it("reuses unchanged segments so only the growing part rerenders", () => {
+    const transitions = [move("plan", "running", 10), move("plan", "succeeded", 20), move("build", "running", 30)];
+    const first = [prompt(11), reply(12)];
+    const read = (tail: TranscriptEntry[]) => {
+      const sessions = [session(first, "s1"), session(tail, "s2")];
+      return sessionSegments(transcriptTurns(sessions), executions(transitions, steps));
+    };
+    const before = read([prompt(31)]);
+    const after = reuseSegments(before, read([prompt(31), reply(32)]));
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
+    const copies = after.map((segment) => ({ ...segment, entries: [...segment.entries] }));
+    expect(reuseSegments(after, copies).every((segment, index) => segment === after[index])).toBe(true);
+  });
+
+  it("marks the merged segment running when its latest part started inside the running step", () => {
+    const transitions = [move("build", "running", 10)];
+    const turns = transcriptTurns([session([prompt(11), reply(12), prompt(50)])]);
+    const segments = sessionSegments(turns, executions(transitions, steps));
+    expect(segments).toHaveLength(1);
+    expect(segments[0]?.parts).toHaveLength(2);
+    const active = activeSegments(segments, activeTranscriptTurns(turns, [{ agent: "builder", startedAt: 40 }]));
+    expect([...active]).toEqual(segments.map((segment) => segment.id));
+    expect(activeSegments(segments, activeTranscriptTurns(turns, [{ agent: "builder", startedAt: 60 }])).size).toBe(0);
   });
 
   it("orders segments of separate sessions by start", () => {

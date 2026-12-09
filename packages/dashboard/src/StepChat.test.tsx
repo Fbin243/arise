@@ -11,7 +11,7 @@ const saved = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
   window, document: window.document, navigator: window.navigator, HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement, HTMLTextAreaElement: window.HTMLTextAreaElement,
-  ResizeObserver: window.ResizeObserver, Event: window.Event, IS_REACT_ACT_ENVIRONMENT: true,
+  ResizeObserver: window.ResizeObserver, Event: window.Event, KeyboardEvent: window.KeyboardEvent, IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -75,10 +75,10 @@ test("chat messages, Apply, interrupt and older history use the dedicated endpoi
       Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(input, "why now?");
       input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click(t.host, "Send chat");
+    await click(t.host, "Send");
     expect(t.host.textContent).toContain("Queued");
     expect(await t.calls.find((req) => req.method === "POST")?.json()).toEqual({ step: "build", text: "why now?" });
-    await click(t.host, "Apply discussion");
+    await click(t.host, "Apply");
     await click(t.host, "Interrupt");
     expect(t.calls.filter((req) => req.method === "POST").map((req) => new URL(req.url).pathname)).toEqual([
       "/api/quests/q/chat", "/api/quests/q/chat/apply", "/api/quests/q/interrupt",
@@ -106,6 +106,28 @@ test("large loaded history mounts only the newest bubbles and typing does not re
       input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(t.calls).toHaveLength(reads);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Enter sends the chat message while Shift+Enter and IME composition keep editing", async () => {
+  const t = await view();
+  try {
+    const input = t.host.querySelector("textarea");
+    if (!input) throw new Error("Missing textarea");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(input, "ship it");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const press = async (init: { shiftKey?: boolean; isComposing?: boolean }) => {
+      await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })); await Bun.sleep(20); });
+    };
+    await press({ shiftKey: true });
+    await press({ isComposing: true });
+    expect(t.calls.filter((req) => req.method === "POST")).toHaveLength(0);
+    await press({});
+    expect(await t.calls.find((req) => req.method === "POST")?.json()).toEqual({ step: "build", text: "ship it" });
   } finally {
     await t.close();
   }
