@@ -11,6 +11,8 @@ All notable changes to this project are documented in this file. The format is b
 - Agents get an animal avatar: the dashboard picks a random animal (100 hand-drawn silhouettes) and color when an agent is created and stores it as `avatar: { animal, color }` in the agent config; agents without one get a stable avatar derived from their id. Avatars show in the agents list, the chat header and agent chat bubbles, which are now borderless. The agent rank badges and rank filter are removed.
 - Quest Timeline and Logs share one chronological view: agent avatars open the existing log reader, system steps use diamond markers, and repeated runs and conversation turns remain separate with session IDs.
 - Quest Timeline groups agent logs per session and step run instead of per prompt: background job results, follow-up prompts and resumes of the same step stay in one node, and a new node starts only when the session moves to another step or the step runs again after another step.
+- Quest Timeline stays responsive while scrolling during live updates: new logs render at low priority, unchanged nodes are reused instead of rerendered, and scrolling across nodes no longer rerenders every log node. A merged node shows Running again when its session resumes inside the running step.
+- Step chat sends on Enter (Shift+Enter adds a line), and its buttons read Send and Apply.
 - Quest Details fills the viewport below the page header with no outer frame: the navigation, quest content, file preview and file explorer are separate full-height panes that scroll independently, and the quest title and Back button stay pinned at the top of the quest pane.
 
 ### Added

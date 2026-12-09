@@ -57,10 +57,10 @@ function ChatComposer({ id, step, canApply, disabled }: { id: string; step: stri
   return <form onSubmit={(event) => { event.preventDefault(); if (text.trim()) mutation.mutate(false); }} className="space-y-2 p-3 pt-1">
     {mutation.isSuccess && <p role="status" className={hint}>Queued. The pipeline will not advance because of this message.</p>}
     {error && <p role="alert" className={reason}>{error.message}</p>}
-    <PromptArea label="Message this step's agent" value={text} onChange={setText} rows={2} className="min-h-12" />
+    <PromptArea label="Message this step's agent" value={text} onChange={setText} rows={2} className="min-h-12" enterSends />
     <div className="flex flex-wrap items-center gap-2">
-      <button type="submit" className={primaryButton} disabled={disabled || mutation.isPending || !text.trim()}>Send chat</button>
-      {canApply && <button type="button" className={button} disabled={disabled || mutation.isPending} onClick={() => mutation.mutate(true)}>Apply discussion</button>}
+      <button type="submit" className={primaryButton} disabled={disabled || mutation.isPending || !text.trim()}>Send</button>
+      {canApply && <button type="button" className={button} disabled={disabled || mutation.isPending} onClick={() => mutation.mutate(true)}>Apply</button>}
       <button type="button" className={ghostButton} disabled={disabled || interrupt.isPending} onClick={() => interrupt.mutate()}>Interrupt</button>
     </div>
   </form>;

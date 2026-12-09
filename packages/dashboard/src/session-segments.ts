@@ -4,6 +4,7 @@ import type { TranscriptTurn } from "./transcript";
 
 export interface SessionSegment extends TranscriptTurn {
   runs: Execution[];
+  parts: string[];
   prompts: number;
   jobs: number;
 }
@@ -72,6 +73,7 @@ function segment(draft: Draft, index: number): SessionSegment {
     turnNumber: index + 1,
     entries,
     runs: draft.runs,
+    parts: draft.turns.map((turn) => turn.id),
     prompts: draft.turns.filter((turn) => turn.entries[0]?.kind === "prompt").length,
     jobs: draft.turns.filter((turn) => turn.trigger.kind === "background").length,
   };
@@ -88,4 +90,36 @@ export function sessionSegments(turns: readonly TranscriptTurn[], runs: readonly
   return [...sessions.values()]
     .flatMap((list) => drafts([...list].sort((a, b) => a.started - b.started || a.turnNumber - b.turnNumber), runs, known).map(segment))
     .sort((a, b) => a.started - b.started || a.sessionNumber - b.sessionNumber || a.turnNumber - b.turnNumber);
+}
+
+function sameList<T>(a: readonly T[], b: readonly T[], same: (x: T, y: T) => boolean): boolean {
+  return a.length === b.length && a.every((item, index) => {
+    const other = b[index];
+    return other !== undefined && same(item, other);
+  });
+}
+
+function sameRun(a: Execution, b: Execution): boolean {
+  return a.id === b.id && a.state === b.state && a.ended === b.ended && a.attempt === b.attempt && a.agent === b.agent;
+}
+
+function sameSegment(a: SessionSegment, b: SessionSegment): boolean {
+  return a.id === b.id && a.started === b.started && a.turnNumber === b.turnNumber && a.sessionNumber === b.sessionNumber
+    && a.session.title === b.session.title && a.session.agent === b.session.agent && a.session.created === b.session.created
+    && a.prompts === b.prompts && a.jobs === b.jobs
+    && sameList(a.parts, b.parts, (x, y) => x === y)
+    && sameList(a.entries, b.entries, (x, y) => x === y)
+    && sameList(a.runs, b.runs, sameRun);
+}
+
+export function reuseSegments(previous: readonly SessionSegment[], next: readonly SessionSegment[]): SessionSegment[] {
+  const known = new Map(previous.map((segment) => [segment.id, segment]));
+  return next.map((segment) => {
+    const old = known.get(segment.id);
+    return old && sameSegment(old, segment) ? old : segment;
+  });
+}
+
+export function activeSegments(segments: readonly SessionSegment[], activeTurns: ReadonlySet<string>): Set<string> {
+  return new Set(segments.filter((segment) => segment.parts.some((part) => activeTurns.has(part))).map((segment) => segment.id));
 }

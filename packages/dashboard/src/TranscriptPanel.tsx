@@ -1,6 +1,6 @@
 import { IconButton } from "./components/IconButton";
 import { Icon } from "./components/Icon";
-import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type TranscriptEntry, type TranscriptSession } from "./api";
 import { transcriptReader } from "./transcript-query";
@@ -168,6 +168,10 @@ function useTranscriptWindow(rows: Row[], following: boolean) {
   return window;
 }
 
+function ignoreReading() {
+  return () => undefined;
+}
+
 function useTurnRetention(active: boolean, turn: string | undefined) {
   const navigation = useContext(TranscriptNavigation);
   const following = navigation?.following ?? true;
@@ -175,7 +179,9 @@ function useTurnRetention(active: boolean, turn: string | undefined) {
   useLayoutEffect(() => {
     if (following) wasActive.current = active;
   }, [active, following]);
-  return !following && (wasActive.current || navigation?.readingTurn === turn);
+  const subscribe = navigation?.subscribeReading ?? ignoreReading;
+  const reading = useSyncExternalStore(subscribe, () => navigation?.isReading(turn) ?? false);
+  return !following && (wasActive.current || reading);
 }
 
 function useKeptRows(): [ReadonlySet<string>, (identity: string, open: boolean) => void] {

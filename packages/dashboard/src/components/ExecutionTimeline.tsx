@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type QuestStep, type TimelineTransition } from "../api";
 import { storedAvatar, type StoredAvatar } from "../agent-avatar";
@@ -7,7 +7,7 @@ import { executionRows, executions, type Execution, type ExecutionRow } from "..
 import { formatDuration } from "../lanes";
 import { useNow } from "../pages/QuestBoard";
 import { RuntimeQuestions } from "../RuntimeQuestions";
-import { sessionSegments } from "../session-segments";
+import { activeSegments, reuseSegments, sessionSegments, type SessionSegment } from "../session-segments";
 import { TranscriptSessionView } from "../TranscriptPanel";
 import { activeTranscriptTurns, type RunningTranscriptAgent, type TranscriptTurn } from "../transcript";
 import { BackgroundJobs } from "../TranscriptEntryView";
@@ -91,7 +91,7 @@ function StepIoFor({ questId, step }: { questId: string; step: QuestStep | undef
   return step ? <StepIo questId={questId} step={step} /> : null;
 }
 
-export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turns, timeline, activeAgents, stepId = null }: {
+export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turns: liveTurns, timeline: liveTimeline, activeAgents, stepId = null }: {
   questId: string;
   turns: readonly TranscriptTurn[];
   timeline: ExecutionTimelineData;
@@ -101,10 +101,14 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
   const { scope } = useScope();
   const registry = useQuery({ queryKey: ["registry", "list", "agents", scope.repo], queryFn: () => api.registryList("agents", scope.repo), staleTime: 60_000 });
   const avatars = useMemo(() => new Map((registry.data?.items ?? []).map((item) => [item.id, storedAvatar(item.value["avatar"])])), [registry.data]);
+  const turns = useDeferredValue(liveTurns);
+  const timeline = useDeferredValue(liveTimeline);
+  const previous = useRef<readonly SessionSegment[]>([]);
   const runs = useMemo(() => executions(timeline.transitions, timeline.steps), [timeline.transitions, timeline.steps]);
-  const segments = useMemo(() => sessionSegments(turns, runs, timeline.steps), [turns, runs, timeline.steps]);
+  const segments = useMemo(() => reuseSegments(previous.current, sessionSegments(turns, runs, timeline.steps)), [turns, runs, timeline.steps]);
+  useLayoutEffect(() => { previous.current = segments; }, [segments]);
   const rows = useMemo(() => executionRows(runs, segments).filter((row) => stepId === null || row.execution === undefined || row.execution.stepId === stepId), [runs, segments, stepId]);
-  const active = useMemo(() => activeTranscriptTurns(segments, activeAgents), [segments, activeAgents]);
+  const active = useMemo(() => activeSegments(segments, activeTranscriptTurns(turns, activeAgents)), [segments, turns, activeAgents]);
   const jobs = useMemo(() => backgroundJobs(turns.flatMap((turn) => turn.entries)), [turns]);
   const latest = new Map(segments.map((turn) => [turn.session.sessionId, turn.id]));
   const tail = segments.findLast((turn) => turn.entries.length > 0)?.id;

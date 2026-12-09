@@ -4,7 +4,8 @@ import { primaryButton } from "./ui";
 interface Navigation {
   following: boolean;
   tailRevealRevision: number;
-  readingTurn: string | undefined;
+  isReading: (turn: string | undefined) => boolean;
+  subscribeReading: (listener: () => void) => () => void;
   readingEntry: (turn: string | undefined) => string | undefined;
   pause: (reason?: "find") => void;
   revealOlder: (button: HTMLButtonElement, first: string) => void;
@@ -74,6 +75,22 @@ function restoreAnchor(viewport: HTMLElement, anchor: Anchor) {
   if (Math.abs(offset - anchor.offset) >= 1) viewport.scrollTop += offset - anchor.offset;
 }
 
+function useReadingTurn() {
+  const reading = useRef<string | undefined>(undefined);
+  const listeners = useRef(new Set<() => void>());
+  const isReading = useCallback((turn: string | undefined) => reading.current === turn, []);
+  const subscribeReading = useCallback((listener: () => void) => {
+    listeners.current.add(listener);
+    return () => { listeners.current.delete(listener); };
+  }, []);
+  const setReadingTurn = useCallback((turn: string | undefined) => {
+    if (reading.current === turn) return;
+    reading.current = turn;
+    for (const listener of listeners.current) listener();
+  }, []);
+  return { isReading, subscribeReading, setReadingTurn };
+}
+
 function useTranscriptScroll(open: boolean, content: ReactNode) {
   const viewport = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -85,11 +102,11 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
   const follow = useRef(true);
   const [following, setFollowing] = useState(true);
   const [jumpRevision, setJumpRevision] = useState(0);
-  const [readingTurn, setReadingTurn] = useState<string>();
+  const { isReading, subscribeReading, setReadingTurn } = useReadingTurn();
   const capture = useCallback((node: HTMLElement | null) => {
     anchor.current = node ? visibleAnchor(node) : null;
     setReadingTurn(anchor.current?.turn);
-  }, []);
+  }, [setReadingTurn]);
   const setFollow = useCallback((next: boolean) => {
     follow.current = next;
     setFollowing(next);
@@ -138,7 +155,7 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     setReadingTurn(turn);
     setFollow(false);
     schedule();
-  }, [schedule, setFollow]);
+  }, [schedule, setFollow, setReadingTurn]);
   const onScroll = () => {
     const node = viewport.current;
     if (!open || !node || node.scrollTop === top.current) return;
@@ -167,15 +184,15 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     const current = anchor.current;
     return current?.turn === turn ? current?.entry : undefined;
   }, []);
-  return { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, revealOlder, onScroll, jump };
+  return { viewport, body, following, jumpRevision, isReading, subscribeReading, readingEntry, pause, revealOlder, onScroll, jump };
 }
 
 export function TranscriptViewport({ open, live, children }: { open: boolean; live: boolean; children: ReactNode }) {
-  const { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, revealOlder, onScroll, jump } = useTranscriptScroll(open, children);
+  const { viewport, body, following, jumpRevision, isReading, subscribeReading, readingEntry, pause, revealOlder, onScroll, jump } = useTranscriptScroll(open, children);
   const wasLive = useRef(live);
   useLayoutEffect(() => { if (live) wasLive.current = true; }, [live]);
   const tailRevealRevision = jumpRevision + Number(live || wasLive.current);
-  const navigation = useMemo(() => ({ following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder }), [following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder]);
+  const navigation = useMemo(() => ({ following, tailRevealRevision, isReading, subscribeReading, readingEntry, pause, revealOlder }), [following, tailRevealRevision, isReading, subscribeReading, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
       <div className="relative border border-line">
