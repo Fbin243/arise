@@ -98,7 +98,7 @@ test("ignored output cannot block a managed command on unread pipes", async () =
 test("handoffs persist the target identity before detaching and retain supervisor-owned logs", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-handoff-")));
   const logFile = join(root, "output");
-  const child = await spawnManaged(["sh", "-c", "printf handed-off; printf error >&2; cat"], {
+  const child = await spawnManaged(["sh", "-c", "cat >/dev/null; printf handed-off; printf error >&2"], {
     root: join(root, "ledger"),
     handoff: true,
     output: "ignore",
@@ -112,13 +112,12 @@ test("handoffs persist the target identity before detaching and retain superviso
     expect(child.commandIdentity?.groupId).toBe(child.pid);
     child.detach();
     await child.stdin.end();
-    expect(await child.exited).toBeGreaterThanOrEqual(0);
+    await until(() => probeProcessGroup(child.pid) === "empty");
     expect(readFileSync(logFile, "utf8")).toBe("handed-offerror");
     expect(openProcessLedger(join(root, "ledger")).read()).toHaveLength(1);
     expect(() => child.detach()).not.toThrow();
   } finally {
-    if (child.exitCode === null) child.kill();
-    await child.exited;
+    if (!exited(child.pid)) child.kill();
     rmSync(root, { recursive: true, force: true });
   }
 });
