@@ -172,8 +172,8 @@ export function TranscriptViewport({ open, children }: { open: boolean; children
   const navigation = useMemo(() => ({ following, readingTurn, readingEntry, pause, revealOlder }), [following, readingTurn, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
-      <div className="relative">
-        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
+      <div className="relative isolate">
+        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="isolate max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
           <div ref={body}>{children}</div>
         </div>
         {!following && (

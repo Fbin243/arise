@@ -64,6 +64,8 @@ test("small scrolls near the tail are not snapped back and the jump button overl
     await scroll(700);
     expect(viewport.scrollTop).toBe(700);
     const button = jump();
+    expect(viewport.parentElement?.classList.contains("isolate")).toBe(true);
+    expect(viewport.classList.contains("isolate")).toBe(true);
     expect(button?.parentElement?.classList.contains("absolute")).toBe(true);
     expect(viewport.contains(button ?? null)).toBe(false);
     expect(viewport.parentElement?.contains(button ?? null)).toBe(true);
