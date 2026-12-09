@@ -77,7 +77,8 @@ pipeline. See [Chat](chat.md).
 - `GET /api/chats/:id/transcript` returns the agent's full transcript (reasoning,
   tool, skill and MCP calls) with an `ETag`.
 
-CLI: `arise chats list|new|show|send|interrupt|stop|delete|transcript`. MCP:
+CLI: `arise chats` with the subcommands list, new, show, send, interrupt,
+stop, delete and transcript. MCP:
 `arise_chat_list`, `arise_chat_create`, `arise_chat_get`, `arise_chat_send`,
 `arise_chat_interrupt`, `arise_chat_stop`, `arise_chat_delete` and
 `arise_chat_transcript`.
