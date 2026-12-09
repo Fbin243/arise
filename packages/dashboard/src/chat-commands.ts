@@ -1,12 +1,9 @@
-export const CONVERSATION_PIPELINE = "conversation";
-export const CONVERSATION_AGENT_FACT = "conversation.agent";
-export const CONVERSATION_STEP = "talk";
-
 export type ChatCommand =
   | { kind: "message"; text: string }
   | { kind: "new"; text: string }
   | { kind: "stop" }
   | { kind: "interrupt" }
+  | { kind: "delete" }
   | { kind: "agent"; agent: string }
   | { kind: "help" }
   | { kind: "invalid"; error: string };
@@ -15,6 +12,7 @@ export const CHAT_COMMANDS: { usage: string; summary: string }[] = [
   { usage: "/new [message]", summary: "Start a new session, with an optional first message." },
   { usage: "/stop", summary: "Stop the current session." },
   { usage: "/interrupt", summary: "Interrupt the agent's current turn." },
+  { usage: "/delete", summary: "Delete the current session and its messages." },
   { usage: "/agent <id>", summary: "Choose the agent for new sessions." },
   { usage: "/help", summary: "List the chat commands." },
 ];
@@ -36,6 +34,8 @@ export function parseChatCommand(input: string): ChatCommand {
       return bare(name, rest, { kind: "stop" });
     case "interrupt":
       return bare(name, rest, { kind: "interrupt" });
+    case "delete":
+      return bare(name, rest, { kind: "delete" });
     case "help":
       return bare(name, rest, { kind: "help" });
     case "agent":
@@ -43,13 +43,4 @@ export function parseChatCommand(input: string): ChatCommand {
     default:
       return { kind: "invalid", error: `Unknown command /${name}. Type /help for the list.` };
   }
-}
-
-export function conversationAgent(facts: Record<string, unknown>): string | null {
-  const agent = facts[CONVERSATION_AGENT_FACT];
-  return typeof agent === "string" && agent !== "" ? agent : null;
-}
-
-export function conversationsOf<T extends { facts: Record<string, unknown>; createdAt: number }>(quests: readonly T[]): T[] {
-  return quests.filter((quest) => conversationAgent(quest.facts) !== null).sort((a, b) => b.createdAt - a.createdAt);
 }

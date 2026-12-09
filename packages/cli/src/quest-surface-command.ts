@@ -35,15 +35,6 @@ function questSurfaceCommands(client: AriseApi): SubCommandsDef {
   const id = { type: "positional", required: true, description: "Exact full quest id" } as const;
   return {
     submit: questSubmitCommand(client),
-    doctor: defineCommand({
-      meta: { name: "doctor", description: "Start a scoped recovery doctor for a stuck quest" },
-      args: { id },
-      async run({ args }) {
-        const result = await unwrap(api.quests[":id"].doctor.$post({ param: { id: args.id } }));
-        recordResult(result);
-        console.log(JSON.stringify(result));
-      },
-    }),
     activity: defineCommand({
       meta: { name: "activity", description: "Read bounded quest activity" },
       args: { id, limit: { type: "string", default: "100", description: "Maximum 1–200 items" } },

@@ -18,7 +18,6 @@ import { registerProviderTools } from "./provider-tools.js";
 import { registerCapabilityTools } from "./capability-tools.js";
 import { registerPageTools } from "./page-tools.js";
 import { registerUpgradeTools } from "./upgrade-tools.js";
-import { registerDoctorTools } from "./doctor-tools.js";
 
 export function createServer(api: ApiClient, options: ServerOptions = {}): McpServer {
   const server = new McpServer({ name: "arise", version: "1.0.0" });
@@ -40,6 +39,5 @@ export function createServer(api: ApiClient, options: ServerOptions = {}): McpSe
   registerCapabilityTools(context);
   registerPageTools(context);
   registerUpgradeTools(context);
-  registerDoctorTools(context);
   return server;
 }

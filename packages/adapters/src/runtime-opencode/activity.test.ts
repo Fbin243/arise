@@ -54,14 +54,14 @@ describe("activity mapping", () => {
   it("maps reasoning, text and failures", () => {
     const state = createActivityState();
     const events: ActivityEvent[] = [
-      { type: "session.reasoning.ended", created, data: { sessionID, text: `think ${"y".repeat(400)}` } },
+      { type: "session.reasoning.ended", created, data: { sessionID, text: `think\n${"y".repeat(400)} ` } },
       { type: "session.text.ended", created, data: { sessionID, text: "done" } },
       { type: "session.step.failed", created, data: { sessionID, assistantMessageID: "m1", error: { message: "boom" } } },
       { type: "session.execution.failed", created, data: { sessionID, error: { message: "fatal" } } },
     ];
     const out = events.map((e) => toActivity(e, state));
     expect(out[0]?.kind).toBe("reasoning");
-    expect(out[0]?.text).toHaveLength(160);
+    expect(out[0]?.text).toBe(`think\n${"y".repeat(400)}`);
     expect(out[1]).toMatchObject({ kind: "text", text: "done" });
     expect(out[2]).toMatchObject({ kind: "error", text: "boom" });
     expect(out[3]).toMatchObject({ kind: "error", text: "fatal" });

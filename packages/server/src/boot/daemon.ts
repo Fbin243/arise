@@ -176,7 +176,6 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
       dbPath: join(cfg.home, "arise.db"),
       onDatabaseBackup,
       ports,
-      doctorTranscript: runtime,
       stopFile: stopFilePath(cfg.home),
       home: cfg.home,
       defaultsDir: infra.roots.defaults,
@@ -354,6 +353,7 @@ async function serveOwned(
   if (boot === undefined) await activate();
   writePidFile(cfg.home, process.pid, cfg.parentPid);
   janitor.start();
+  service.chats.resume();
 
   return {
     service,

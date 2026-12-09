@@ -227,9 +227,34 @@ export interface AgentSessionsTable {
   created_at: number;
 }
 
+export interface ChatsTable {
+  id: string;
+  agent: string;
+  title: string;
+  runtime: string | null;
+  session_id: string | null;
+  quest_id: string | null;
+  origin: Generated<string>;
+  closed_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface ChatMessagesTable {
+  id: Generated<number>;
+  chat_id: string;
+  role: string;
+  text: string;
+  cost_usd: Generated<number>;
+  tokens: Generated<number>;
+  created_at: number;
+}
+
 export interface Schema {
   catalogs: { id: string; source: string; fetched_at: number; payload_json: string };
   agent_sessions: AgentSessionsTable;
+  chats: ChatsTable;
+  chat_messages: ChatMessagesTable;
   repos: ReposTable;
   quests: QuestsTable;
   quest_steps: QuestStepsTable;

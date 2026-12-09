@@ -42,38 +42,38 @@ interface Call {
   body: unknown;
 }
 
-function quest(id: string, lane: string) {
-  return { id, title: `Session ${id}`, status: lane === "done" ? "Done" : "Waiting", lane, facts: { "conversation.agent": "arise" }, createdAt: Date.now() - 1000, labels: {} };
+function chat(id: string, status: string) {
+  return { id, agent: "arise", title: `Session ${id}`, questId: null, origin: "user", status, sessionId: null, queued: 0, costUsd: 0, preview: null, createdAt: Date.now() - 1000, updatedAt: Date.now() - 1000, closedAt: null };
 }
 
-function detail(id: string, lane: string) {
-  return { ...quest(id, lane), prompt: "hello arise", pipeline: "conversation", steps: [{ id: "talk", kind: "agent", bot: "arise", status: "success", detail: "Hi, how can I help?", outputFile: null, sessionIds: ["s1"] }] };
-}
+const messages = [
+  { id: 1, chatId: "c1", role: "user", text: "hello arise", costUsd: 0, tokens: 0, createdAt: 1 },
+  { id: 2, chatId: "c1", role: "agent", text: "All green.", costUsd: 0, tokens: 0, createdAt: 2 },
+];
 
 function Screen() {
   const route = useRoute();
   return <ChatPage route={route} />;
 }
 
-async function render(lane = "waiting") {
+async function render(status = "idle") {
   const calls: Call[] = [];
   setHttpClient(
     createApiClient("http://chat.test", async (input, init) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      const body = request.method === "GET" ? null : await request.json();
+      const body = request.method === "GET" || request.method === "DELETE" ? null : await request.text().then((text) => (text ? JSON.parse(text) : null));
       calls.push({ method: request.method, path: url.pathname, body });
-      if (url.pathname === "/api/quests") return Response.json([quest("q1", lane), { ...quest("other", "waiting"), facts: {} }]);
-      const one = /^\/api\/quests\/([^/]+)$/.exec(url.pathname)?.[1];
-      if (one) return Response.json(detail(one, one === "q1" ? lane : "waiting"));
-      if (url.pathname.endsWith("/chat")) return Response.json(request.method === "GET" ? { step: "talk", targets: [], items: [{ id: "c1", kind: "chat.user", text: "status?" }, { id: "c2", kind: "chat.reply", text: "All green." }], before: null } : { step: "talk" });
-      if (url.pathname === "/api/requests") return Response.json({ id: "q2" }, { status: 201 });
-      if (url.pathname.endsWith("/stop") || url.pathname.endsWith("/interrupt")) return Response.json({ ok: true });
+      if (url.pathname === "/api/chats" && request.method === "GET") return Response.json({ items: [chat("c1", status)] });
+      if (url.pathname === "/api/chats") return Response.json(chat("c2", "working"), { status: 201 });
+      const one = /^\/api\/chats\/([^/]+)$/.exec(url.pathname)?.[1];
+      if (one && request.method === "GET") return Response.json({ chat: chat(one, status), messages: one === "c1" ? messages : [] });
+      if (url.pathname.startsWith("/api/chats/")) return Response.json(request.method === "DELETE" ? { ok: true } : chat("c1", status));
       if (url.pathname === "/api/registry/agents") return Response.json({ items: [{ id: "helper", enabled: true }, { id: "off", enabled: false }] });
       return Response.json({ items: [] });
     }),
   );
-  window.location.hash = "#/chat/q1";
+  window.location.hash = "#/chat/c1";
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const container = document.createElement("div");
   document.body.append(container);
@@ -120,28 +120,25 @@ function posts(calls: Call[]) {
   return calls.filter((call) => call.method === "POST").map((call) => [call.path, call.body]);
 }
 
-test("lists only conversation sessions and shows the opening exchange with the chat", async () => {
+test("lists chat sessions and shows the selected thread", async () => {
   const { container } = await render();
-  const sessions = container.querySelector('[aria-label="Chat sessions"]');
-  expect(sessions?.textContent).toContain("Session q1");
-  expect(sessions?.textContent).not.toContain("Session other");
+  expect(container.querySelector('[aria-label="Chat sessions"]')?.textContent).toContain("Session c1");
   const thread = container.querySelector('[aria-label="Conversation messages"]')?.textContent ?? "";
   expect(thread).toContain("hello arise");
-  expect(thread).toContain("Hi, how can I help?");
   expect(thread).toContain("All green.");
 });
 
-test("plain text continues the open session through step chat", async () => {
+test("plain text continues the selected session", async () => {
   const { container, calls } = await render();
   await submit(container, "deploy it");
-  expect(posts(calls)).toEqual([["/api/quests/q1/chat", { step: "talk", text: "deploy it" }]]);
+  expect(posts(calls)).toEqual([["/api/chats/c1/messages", { text: "deploy it" }]]);
 });
 
-test("commands stop, interrupt, switch agent and list help", async () => {
+test("commands interrupt, stop, switch agent and list help", async () => {
   const { container, calls } = await render();
   await submit(container, "/interrupt");
   await submit(container, "/stop");
-  expect(posts(calls).map(([path]) => path)).toEqual(["/api/quests/q1/interrupt", "/api/quests/q1/stop"]);
+  expect(posts(calls).map(([path]) => path)).toEqual(["/api/chats/c1/interrupt", "/api/chats/c1/stop"]);
   expect(container.textContent).toContain("Session stopped.");
   await submit(container, "/agent helper");
   expect(container.textContent).toContain("New sessions will use helper.");
@@ -151,29 +148,28 @@ test("commands stop, interrupt, switch agent and list help", async () => {
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("Unknown command /nope");
 });
 
-test("/new with text starts a conversation quest with the chosen agent", async () => {
+test("/new with text starts a session with the chosen agent", async () => {
   const { container, calls } = await render();
   await submit(container, "/agent helper");
   await submit(container, "/new check the pipelines");
-  expect(posts(calls)).toEqual([[
-    "/api/requests",
-    { text: "check the pipelines", source: "http", pipeline: "conversation", facts: { "conversation.agent": "helper" } },
-  ]]);
-  expect(window.location.hash).toBe("#/chat/q2");
+  expect(posts(calls)).toEqual([["/api/chats", { agent: "helper", text: "check the pipelines" }]]);
+  expect(window.location.hash).toBe("#/chat/c2");
 });
 
-test("a message after the session ended starts a new one", async () => {
-  const { container, calls } = await render("done");
-  expect(container.textContent).toContain("This session has ended.");
+test("a closed session cannot be stopped but a message reopens it", async () => {
+  const { container, calls } = await render("closed");
+  expect(container.textContent).toContain("This session is closed.");
   await submit(container, "/stop");
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("No open session.");
   await submit(container, "again");
-  expect(posts(calls).map(([path]) => path)).toEqual(["/api/requests"]);
+  expect(posts(calls)).toEqual([["/api/chats/c1/messages", { text: "again" }]]);
 });
 
-test("/new without text opens a blank session", async () => {
-  const { container } = await render();
-  await submit(container, "/new");
+test("/delete removes the session and /new without text opens a blank one", async () => {
+  const { container, calls } = await render();
+  await submit(container, "/delete");
+  expect(calls.some((call) => call.method === "DELETE" && call.path === "/api/chats/c1")).toBe(true);
   expect(window.location.hash).toBe("#/chat");
+  await submit(container, "/new");
   expect(container.textContent).toContain("Your first message starts a session with arise.");
 });

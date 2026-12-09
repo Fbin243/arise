@@ -29,6 +29,7 @@ import { metricsRoutes } from "./routes-metrics.js";
 import { opsRoutes } from "./routes-ops.js";
 import { packRoutes } from "./routes-packs.js";
 import { questViewRoutes } from "./routes-quest-views.js";
+import { chatRoutes } from "./routes-chats.js";
 import { questRoutes } from "./routes-quests.js";
 import { recoveryRoutes } from "./routes-recovery.js";
 import { registryRoutes } from "./routes-registry.js";
@@ -171,6 +172,7 @@ export function createApi(d: HttpDeps) {
       }),
     )
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript, forms: d.forms }))
+    .route("/", chatRoutes({ engine: d.engine, transcript: d.transcript }))
     .route("/", workdirRoutes(d.engine))
     .route("/", accountRoutes(d.accounts))
     .route("/", modelPricesRoutes(d.engine.store.catalogs))

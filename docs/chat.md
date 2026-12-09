@@ -1,43 +1,50 @@
 # Chat
 
-The dashboard **Chat** page (`#/chat`, shortcut `g h`) talks to one agent in a
-long-lived session. Each session is a quest that runs the built-in
-`conversation` pipeline from `arise/code`:
+The dashboard **Chat** page (`#/chat`, shortcut `g h`) manages long-lived
+conversations with one agent. A chat belongs to no pipeline and no quest run: it
+is stored in the `chats` and `chat_messages` tables, runs the agent directly on
+its runtime and resumes the same agent session for every later message.
 
-1. `talk` runs the selected agent with the first message as its prompt.
-2. `open` waits for the `custom.conversation.close` event for that quest, so the
-   quest stays open and every later message continues the same recorded agent
-   session through [step agent chat](insights/step-agent-chat.md).
+The thread shows each message next to the agent's full transcript for that
+turn: reasoning, tool calls, skills and MCP calls, the same view as quest logs.
+How much reasoning appears depends on the model: some providers return only
+short summaries.
 
-Waiting time does not count against the quest time budget; cost still uses the
-quest limits. Stopping the quest ends the session, and a closed session no
-longer accepts messages.
+A chat is `working` while a turn runs, `idle` when it waits for the next
+message and `closed` after `/stop`. Messages sent while a turn runs are queued in
+order. A new message reopens a closed chat. When the daemon restarts, unanswered
+messages of open chats are run again. Each turn's cost is recorded on the
+message and summed on the chat.
 
-The agent is stored in the `conversation.agent` fact. The page lists the quests
-that have this fact, newest first.
+A chat may be linked to a quest (`arise chats new --quest <id>`); its first turn
+then tells the agent which quest it is about.
 
 ## Commands
 
 Type a command in the composer instead of a message. Start a message with `//`
 to send a literal leading `/`.
 
-| Command          | Effect                                                                |
-| ---------------- | --------------------------------------------------------------------- |
-| `/new [message]` | Start a new session, with the message as its first prompt when given. |
-| `/stop`          | Stop the open session.                                                |
-| `/interrupt`     | Interrupt the agent's current turn and keep the session.              |
-| `/agent <id>`    | Use another agent for new sessions.                                   |
-| `/help`          | List the commands.                                                    |
+| Command          | Effect                                                             |
+| ---------------- | ------------------------------------------------------------------ |
+| `/new [message]` | Start a new chat, with the message as its first prompt when given. |
+| `/stop`          | Stop the open chat and close it.                                   |
+| `/interrupt`     | Interrupt the agent's current turn and keep the chat.              |
+| `/delete`        | Delete the current chat and its messages.                          |
+| `/agent <id>`    | Use another agent for new chats.                                   |
+| `/help`          | List the commands.                                                 |
 
-A plain message continues the selected open session, or starts a new one when no
-open session is selected. New sessions use the agent picked in the composer,
-`arise` by default, in the repository selected in the scope picker.
+A plain message continues the selected chat, or starts a new one when none is
+selected. New chats use the agent picked in the composer, `arise` by default.
+
+The same operations are available from the CLI (`arise chats ...`), MCP
+(`arise_chat_*`) and HTTP (see [API](api.md#agent-chats)), so agents can talk to
+each other through `arise chats send`.
 
 ## An admin agent
 
-The page works with any agent. To manage arise itself from chat, define an agent
-with id `arise` in `~/.arise/agents/` and give it the arise MCP server and the
-admin skills, for example:
+Chats work with any agent. To manage arise itself, define an agent with id
+`arise` in `~/.arise/agents/` and give it the arise MCP server and the admin
+skills, for example:
 
 ```yaml
 # ~/.arise/mcps/arise.yaml
@@ -56,5 +63,4 @@ skills: [arise-concepts, arise-pipelines, arise-quests, arise-troubleshoot]
 ```
 
 Copy the skills you want from `defaults/agent-skills/` into `~/.arise/skills/`.
-The agent then edits pipelines, runs quests and resolves issues with its own
-tools and permissions; chat adds no extra sandbox.
+The agent works with its own tools and permissions; chat adds no extra sandbox.

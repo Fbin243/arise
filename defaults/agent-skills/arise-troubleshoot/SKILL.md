@@ -20,7 +20,7 @@ Read the [diagnostics reference](references/diagnostics.md). Record `arise versi
 5. For scripts inspect interpreter, protocol 2 object framing, stdout contamination, timeout and capabilities. For providers list login/model readiness without key entry or spend; delegate credentials to private input.
 6. For automation compare enabled state, timezone, TTL, actual target and delivery outcome; webhook test success does not prove ingress authentication. For packs verify lock/dependencies/ownership before touching contents.
 7. Propose a single minimal recovery with exact scope/effects and ask for approval. Preserve evidence before reset, replay or replacement; verify the same operation after recovery.
-8. For a stuck quest, inspect `arise doctor quests` and its evidence identifiers before `arise quest doctor <id>`. The scoped doctor uses diagnose → solution approval → fix → verify. Missing policy sign-off is a human action, never permission to fabricate facts or approve the parent's gates. The repository's docs/quest-doctor.md describes supported actions and limitations.
+8. For a stuck quest, inspect `arise doctor quests` and its evidence identifiers, then the quest with `arise show <id>`. Missing policy sign-off is a human action, never permission to fabricate facts or approve the quest's gates. The repository's docs/monitor.md describes detection and the monitor.
 
 ## Exact mappings
 
@@ -38,7 +38,7 @@ Read the [diagnostics reference](references/diagnostics.md). Record `arise versi
 
 No automatic approval, installs, provider spend, resets or replay. Collect the smallest redacted evidence; local files and process output can contain secrets even if an API error was sanitized. Never ask for keys in chat or enable a broad shell grant to diagnose permissions.
 
-Quest Doctor's optional `modules.doctor.autoDiagnose` explicitly permits bounded diagnostic spend, not automatic recovery. Recovery still requires approval of a specific solution. Its short-lived parent-scoped MCP credential must never be replaced with the global daemon credential. Filesystem and YAML repairs are denied in the scoped workflow.
+When the monitor (`modules.doctor.monitor`) opens a chat for an incident, follow its autonomy level: `observe` only diagnoses, `safe` asks in the chat before destructive or permanent changes, `full` may fix configuration, pipelines or code and must verify.
 
 ## Verification
 
