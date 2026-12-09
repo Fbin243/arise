@@ -84,10 +84,10 @@ pub fn readiness(plan: &Plan, value: &Value, expected: &Identity) -> bool {
     let Some(boot) = value["bootId"].as_str() else {
         return false;
     };
-    let proof = format!(
-        "{:x}",
-        Sha256::digest(format!("arise-upgrade-proof:{}:{boot}", plan.nonce))
-    );
+    let proof = hex::encode(Sha256::digest(format!(
+        "arise-upgrade-proof:{}:{boot}",
+        plan.nonce
+    )));
     value["phase"] == "maintenance"
         && value["operation"] == plan.operation
         && value["proof"] == proof
@@ -465,10 +465,7 @@ pub(crate) mod tests {
             candidate_stamp: None,
             error: None,
         };
-        let proof = format!(
-            "{:x}",
-            Sha256::digest(format!("arise-upgrade-proof:{}:boot", plan.nonce))
-        );
+        let proof = "7d07160fe45702407f7a5c26809d95875c33d4d0acd0790d6a10d65ff9b42e5b";
         let mut value = json!({ "bootId":"boot", "proof":proof, "phase":"maintenance",
             "operation":"desktop-test", "productVersion":"2.0.0", "buildId":"new",
             "integrity":"ok", "assetsOk":true, "problems":[] });

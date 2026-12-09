@@ -173,10 +173,10 @@ pub fn validate(
                     .bytes()
                     .all(|byte| byte.is_ascii_hexdigit())))
         || package.build_id
-            != format!(
-                "{:x}",
-                Sha256::digest(format!("arise-build:{version}:{}", package.assets_hash))
-            )[..16]
+            != hex::encode(Sha256::digest(format!(
+                "arise-build:{version}:{}",
+                package.assets_hash
+            )))[..16]
         || package.signature.is_empty()
     {
         return Err("invalid authenticated package identity".into());
@@ -243,11 +243,6 @@ mod tests {
 
     fn manifest(target: &str, suffix: &str) -> Manifest {
         let assets_hash = "a".repeat(64);
-        let build_id = format!(
-            "{:x}",
-            Sha256::digest(format!("arise-build:2.0.0:{assets_hash}"))
-        )[..16]
-            .to_string();
         Manifest {
             version: "2.0.0".into(),
             notes: "Signed release notes".into(),
@@ -258,7 +253,7 @@ mod tests {
                 Package {
                     url: format!("{RELEASES}/download/v2.0.0/package{suffix}"),
                     signature: "signature".into(),
-                    build_id,
+                    build_id: "bd876a5338435f1d".into(),
                     assets_hash,
                     sha256: "b".repeat(64),
                     size: 7,
@@ -300,8 +295,7 @@ mod tests {
         let mut publication = manifest(target, ".app.tar.gz");
         if let Some(package) = publication.platforms.get_mut(target) {
             package.assets_hash = "0123456789abcdef".into();
-            package.build_id =
-                format!("{:x}", Sha256::digest("arise-build:2.0.0:0123456789abcdef"))[..16].into();
+            package.build_id = "a82ac43cc251907e".into();
         }
         assert!(matches!(
             validate(&publication, target, "1.2.0", None),
