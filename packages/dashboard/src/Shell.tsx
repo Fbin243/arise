@@ -127,10 +127,10 @@ export function sidebarIntent(key: string, horizontal: boolean): 1 | -1 | "first
   return key === "Enter" || (!horizontal && key === "ArrowRight") ? "enter" : undefined;
 }
 
-function ScopeBar() {
+function ScopeBar({ noProjectLabel }: { noProjectLabel: string }) {
   const { scope, setRepo, setScope } = useScope();
   const repos = useQuery({ queryKey: ["repos"], queryFn: api.repos });
-  const repoOptions = useMemo(() => repositoryOptions("All projects", repos.data), [repos.data]);
+  const repoOptions = useMemo(() => repositoryOptions(noProjectLabel, repos.data), [noProjectLabel, repos.data]);
   const name = repos.data?.find((r) => r.id === scope.repo || r.name === scope.repo)?.name ?? scope.repo;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -297,7 +297,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         <UpgradeBanner actions={upgrade} />
         <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
-          <ScopeBar />
+          <ScopeBar noProjectLabel={route.tab === "pipelines" ? "Shared pipelines" : "All projects"} />
           <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
             <DaemonVersionButton actions={upgrade} />
             <HealthIndicator stopped={stopped} known={health.data !== undefined} />

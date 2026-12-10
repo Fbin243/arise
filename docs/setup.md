@@ -315,6 +315,8 @@ Back up arise by stopping the daemon and copying `$ARISE_HOME` (database, regist
 
 Managed projects may supply `config.yaml` and registry folders under `<project>/.arise/`. Bundled defaults and built-in packs provide base entries; user/project layers override them. Invalid registry entries surface problems in the log, dashboard and API. API edits reload configuration; restart after direct disk edits when a reload has not occurred.
 
+On the dashboard's **Pipelines** page, **Shared pipelines** in the **Project** picker shows definitions available without a project. Choose a registered project in that picker to see its effective pipeline list, including its project-specific definitions. The **Write scope** control separately determines where edits are saved.
+
 `workspace.base` defaults to `main`; `auto` uses each repository's default branch. `workspace.keep` preserves repository-free scratch directories. `ARISE_WORKTREE_ROOT` overrides the worktree root; `ARISE_WORKSPACE` selects the fallback workspace repository. See [Configuration](config.md).
 
 Secrets are loaded at startup from the environment and home `.env`. `GITHUB_TOKEN` falls back to `gh auth token`. A missing `ARISE_WEBHOOK_SECRET` is generated in `state/webhook-secret`. Generated credentials are not written into `.env`.

@@ -4,6 +4,7 @@ import { RegistryPage } from "../components/RegistryPage";
 import { storedAvatar } from "../agent-avatar";
 import { AgentTestPanel, McpTestPanel, ToolTestPanel } from "../components/TestPanels";
 import type { Route } from "../router";
+import { useScope } from "../scope";
 import { PipelineGraph, RunPipeline } from "./PipelinePanels";
 import { agentsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registry-configs";
 import type { RegistryConfig } from "../components/RegistryPage";
@@ -27,7 +28,11 @@ const pipelines: RegistryConfig = {
 };
 
 export function PipelinesPage({ route }: { route: Route }) {
-  return <RegistryPage config={pipelines} selected={route.id} />;
+  const { scope } = useScope();
+  const blurb = scope.repo === null
+    ? "Showing shared pipelines. Choose a project in the Project picker to see its pipelines."
+    : undefined;
+  return <RegistryPage config={pipelines} selected={route.id} blurb={blurb} />;
 }
 
 export function AgentsPage({ route }: { route: Route }) {
