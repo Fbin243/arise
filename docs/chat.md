@@ -40,6 +40,19 @@ The same operations are available from the CLI (`arise chats ...`), MCP
 (`arise_chat_*`) and HTTP (see [API](api.md#agent-chats)), so agents can talk to
 each other through `arise chats send`.
 
+## Arise chat in Quest Details
+
+Open the quest chat bubble and select **Arise**. Type `/` or choose **/ Commands**
+to see the three commands available in this composer: `/help`, `/interrupt`
+(ends the current turn and keeps the session open) and `/stop` (closes the session).
+Use the arrow keys to highlight a command, Enter or Tab to fill it in, and
+**Run** or Ctrl/Cmd+Enter to execute it. Start with `//` to send a literal slash.
+Use the standalone **Chat** page for commands such as `/new`, `/agent` and `/delete`.
+
+The conversation follows new messages and growing replies while you are at the
+bottom. Scroll up to read older messages without losing your place. Scroll back
+to the bottom or choose the **Jump to latest** down arrow to resume following.
+
 ## An admin agent
 
 Chats work with any agent. To manage arise itself, define an agent with id

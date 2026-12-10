@@ -4,7 +4,7 @@ import { effectiveKeymap, isActionId } from "./keymap";
 export function iconTarget(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const button = target.closest("button");
-  if (!button) return null;
+  if (!button || button.getAttribute("data-tooltip") === "") return null;
   const compact = button.matches("[data-icon-button], .icon-action") || button.querySelector(":scope > [data-icon-action]");
   if (compact) return button;
   if (!button.querySelector("svg") || !button.hasAttribute("aria-label")) return null;
