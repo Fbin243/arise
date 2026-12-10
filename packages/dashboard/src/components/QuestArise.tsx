@@ -1,9 +1,9 @@
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type QuestDetail } from "../api";
+import { api, type ChatSession, type QuestDetail } from "../api";
 import { ChatThread } from "./ChatThread";
-import { PromptArea } from "./PromptArea";
-import { hint, primaryButton, reason } from "../ui";
+import { QuestChatComposer, type QuestChatNotice } from "./QuestChatComposer";
+import { hint, reason } from "../ui";
 
 const AGENT = "arise";
 
@@ -15,43 +15,74 @@ function Findings({ quest }: { quest: QuestDetail }) {
   </ul>;
 }
 
-export function QuestArise({ quest, active }: { quest: QuestDetail; active: boolean }) {
+function useQuestConversation(quest: string, active: boolean) {
   const client = useQueryClient();
-  const [text, setText] = useState("");
+  const [selected, setSelected] = useState<string>();
+  const [notice, setNotice] = useState<QuestChatNotice | null>(null);
+  const queryKey = ["chats", quest];
   const chats = useQuery({
-    queryKey: ["chats", quest.id],
-    queryFn: () => api.chats(quest.id),
+    queryKey,
+    queryFn: () => api.chats(quest),
     enabled: active,
     refetchInterval: active ? 5000 : false,
   });
-  const current = chats.data?.items.find((c) => c.status !== "closed") ?? chats.data?.items[0];
+  const items = chats.data?.items;
+  const current = selected === undefined
+    ? items?.find((chat) => chat.status !== "closed") ?? items?.[0]
+    : items?.find((chat) => chat.id === selected);
+  if (selected === undefined && current !== undefined) setSelected(current.id);
+  const refresh = (chat: ChatSession) => {
+    client.setQueryData<{ items: ChatSession[] }>(queryKey, (previous) => ({
+      items: [chat, ...(previous?.items ?? []).filter((item) => item.id !== chat.id)],
+    }));
+    return Promise.all([
+      client.invalidateQueries({ queryKey: ["chats"] }),
+      client.invalidateQueries({ queryKey: ["chat", chat.id] }),
+    ]);
+  };
+  const onError = (error: Error) => setNotice({ text: error.message, error: true });
   const send = useMutation({
     mutationFn: (message: string) =>
-      current === undefined ? api.createChat(AGENT, message, quest.id) : api.sendChat(current.id, message),
-    onSuccess: async () => {
-      setText("");
-      await client.invalidateQueries({ queryKey: ["chats", quest.id] });
-      if (current !== undefined) await client.invalidateQueries({ queryKey: ["chat", current.id] });
+      current === undefined ? api.createChat(AGENT, message, quest) : api.sendChat(current.id, message),
+    onMutate: () => setNotice(null),
+    onError,
+    onSuccess: (chat) => {
+      setSelected(chat.id);
+      return refresh(chat);
     },
   });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const message = text.trim();
-    if (message !== "" && !send.isPending) send.mutate(message);
+  const change = useMutation({
+    mutationFn: ({ command, id }: { command: "interrupt" | "stop"; id: string }) =>
+      command === "interrupt" ? api.interruptChat(id) : api.stopChat(id),
+    onMutate: () => setNotice(null),
+    onError,
+    onSuccess: (chat, { command }) => {
+      setNotice({ text: command === "stop" ? "Arise chat session closed." : "Interrupt requested for the current Arise turn. The session stays open." });
+      return refresh(chat);
+    },
+  });
+  const control = (command: "interrupt" | "stop") => {
+    if (current === undefined || current.status === "closed") {
+      setNotice({ text: chats.isPending || (current === undefined && send.isPending)
+        ? "Wait for this Arise chat session to load." : "No open Arise chat session.", error: true });
+    } else if (!change.isPending) {
+      change.mutate({ command, id: current.id });
+    }
   };
+  return { chats, current, send, control, controlling: change.isPending, notice };
+}
+
+export function QuestArise({ quest, active }: { quest: QuestDetail; active: boolean }) {
+  const { chats, current, send, control, controlling, notice } = useQuestConversation(quest.id, active);
   return <div className="flex min-h-0 flex-1 flex-col">
     <Findings quest={quest} />
-    <div className="min-h-0 flex-1 overflow-y-auto px-3">
+    {chats.error && <p role="alert" className={`${reason} px-3 text-bad`}>{chats.error.message}</p>}
+    <div className="flex min-h-0 flex-1 flex-col px-3">
       {current === undefined
-        ? <p className={hint}>Ask arise about this quest. It reads the quest with the CLI and its tools, and can fix it.</p>
-        : active && <ChatThread id={current.id} />}
+        ? <p className={`${hint} overflow-y-auto`}>Ask arise about this quest. It reads the quest with the CLI and its tools, and can fix it.</p>
+        : active && <ChatThread key={current.id} id={current.id} followWhilePinned />}
     </div>
-    <form className="flex flex-col gap-2 border-t border-line p-3" onSubmit={submit}>
-      <PromptArea value={text} onChange={setText} label="Message arise" placeholder="Why is this quest stuck?" rows={2} />
-      {send.error !== null && <p role="alert" className={`${reason} text-bad`}>{send.error.message}</p>}
-      <div className="flex justify-end">
-        <button type="submit" className={primaryButton} disabled={text.trim() === "" || send.isPending}>Send</button>
-      </div>
-    </form>
+    <QuestChatComposer send={(text, accepted) => send.mutate(text, { onSuccess: accepted })} control={control}
+      canSend={chats.data !== undefined && !send.isPending && !controlling} controlling={controlling} notice={notice} />
   </div>;
 }

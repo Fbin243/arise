@@ -34,6 +34,7 @@ All notable changes to this project are documented in this file. The format is b
 - Monitor: with `modules.doctor.monitor.enabled`, stuck quests, long approval waits, failing system checks, agent runtime problems and failed quests open or continue an agent chat (the `arise` agent by default) that investigates and fixes them. Autonomy levels `observe`, `safe` and `full`, per-trigger selection, a per-incident and a daily cost limit, and fingerprint deduplication bound it; see `docs/monitor.md`.
 - Discuss with a pipeline step's existing agent through the dashboard, HTTP, CLI or MCP without revising or advancing the quest. Apply refreshes structured outputs while approval remains waiting.
 - Quest Details moves step discussion into one floating chat window opened from a bubble launcher, with Agent and Arise modes: Arise chats with the `arise` agent about the quest and lists stuck findings, and the launcher shows a stuck-finding badge. The window fetches only while open in the active mode and keeps drafts when minimized.
+- The Arise quest chat composer offers a scoped slash menu for `/help`, `/interrupt` and `/stop`, with keyboard and pointer selection.
 - A built-in janitor runs at startup and every fifteen minutes. It stops process groups whose recorded owner is gone and removes registered scratch, staging and native-fixture directories, with a sixty-second grace, a per-run cap and no action on unreadable ledgers. `arise janitor`, `arise janitor --dry-run` and `arise janitor run`, the MCP janitor tools, `/api/janitor`, `/api/status`, an `arise.janitor.completed` event, the daemon log and Preferences report what was found, released and skipped.
 
 ### Changed
@@ -50,6 +51,7 @@ All notable changes to this project are documented in this file. The format is b
 - Child processes no longer outlive Arise when the daemon, a script step or a test run is killed. Scripts, shell checks, the OpenCode server, Claude sign-in, MCP discovery and built-in Git and GitHub commands run under a supervisor that binds them to their parent's start identity, records them in an ownership ledger and terminates their whole process group on exit, timeout, cancel or parent death. A lint rule rejects new unsupervised spawns.
 - Quest Details keeps the outer window fixed while quest content, file previews and the explorer scroll independently, including stacked layouts. Screen-reader labels no longer escape the quest scroll container.
 - Quest logs no longer jitter near the bottom: small manual scrolls are not snapped back to the tail, and the Jump to latest button floats over the log view instead of resizing the page.
+- Arise quest chat follows incoming messages and growing replies while at the end. Scrolling up keeps older messages in view; the down-arrow button jumps back to the latest reply and resumes following.
 - Saving quest work no longer fails with "paths are ignored by one of your .gitignore files" when the project's own `.gitignore` lists `.arise-evidence`. Evidence files are still never committed.
 
 ## [1.5.21] - 2026-12-07

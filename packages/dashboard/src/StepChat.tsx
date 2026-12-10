@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Data, unwrap } from "@arise/client";
-import { api, http } from "./api";
+import { http } from "./api";
 import { PromptArea } from "./components/PromptArea";
 import { Dropdown } from "./components/Dropdown";
 import { ChatBubble, type BubbleSide, thread } from "./components/ChatBubble";
@@ -52,8 +52,7 @@ function ChatComposer({ id, step, canApply, disabled }: { id: string; step: stri
       await client.invalidateQueries({ queryKey: ["step-chat", id] });
     },
   });
-  const interrupt = useMutation({ mutationFn: () => api.interrupt(id) });
-  const error = mutation.error ?? interrupt.error;
+  const error = mutation.error;
   return <form onSubmit={(event) => { event.preventDefault(); if (text.trim()) mutation.mutate(false); }} className="space-y-2 p-3 pt-1">
     {mutation.isSuccess && <p role="status" className={hint}>Queued. The pipeline will not advance because of this message.</p>}
     {error && <p role="alert" className={reason}>{error.message}</p>}
@@ -61,7 +60,6 @@ function ChatComposer({ id, step, canApply, disabled }: { id: string; step: stri
     <div className="flex flex-wrap items-center gap-2">
       <button type="submit" className={primaryButton} disabled={disabled || mutation.isPending || !text.trim()}>Send</button>
       {canApply && <button type="button" className={button} disabled={disabled || mutation.isPending} onClick={() => mutation.mutate(true)}>Apply</button>}
-      <button type="button" className={ghostButton} disabled={disabled || interrupt.isPending} onClick={() => interrupt.mutate()}>Interrupt</button>
     </div>
   </form>;
 }
@@ -101,7 +99,7 @@ export const StepChat = memo(function StepChat({ id, terminal, active = true }: 
         onChange={(value) => { setStep(value); setBefore(undefined); }} />
     </div>}
     <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3">
-      <p className={`${hint} text-center`}>Chat does not revise or approve a step. Apply replaces outputs while approval stays waiting.</p>
+      <p className={`${hint} text-center`}>This chat targets the selected step. Sending a message does not revise or approve it. Apply replaces outputs while approval stays waiting. Slash commands are in the Arise tab.</p>
       {query.error && <p role="alert" className={reason}>{query.error.message}</p>}
       {data?.step === null && <p className={`${hint} text-center`}>No agent session recorded yet.</p>}
       {data && data.before !== null && <div className="flex justify-center"><button type="button" className={ghostButton} onClick={() => setBefore(data.before ?? undefined)}>Older messages</button></div>}

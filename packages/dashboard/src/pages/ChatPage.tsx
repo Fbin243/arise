@@ -144,7 +144,7 @@ export function ChatPage({ route }: { route: Route }) {
     <div className="grid min-h-[32rem] gap-3 md:grid-cols-[16rem_minmax(0,1fr)]">
       <nav aria-label="Sessions" className={`${surface} max-h-[75vh] overflow-y-auto`}><SessionList sessions={sessions} current={route.id} /></nav>
       <section aria-label="Conversation" className={`${surface} flex max-h-[75vh] min-h-0 flex-col`}>
-        {route.id ? <ChatThread key={route.id} id={route.id} /> : <div className="flex-1 p-6"><EmptyState title="New session" hint={`Your first message starts a session with ${agent}.`} /></div>}
+        {route.id ? <ChatThread key={route.id} id={route.id} showNewCommand /> : <div className="flex-1 p-6"><EmptyState title="New session" hint={`Your first message starts a session with ${agent}.`} /></div>}
         {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={`m-0 whitespace-pre-wrap px-3 py-2 text-sm ${notice.tone === "error" ? "text-bad" : "text-muted"}`}>{notice.text}</p>}
         <Composer run={run} agent={agent} options={options} setAgent={setAgent} />
       </section>

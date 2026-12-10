@@ -65,7 +65,7 @@ async function click(host: HTMLElement, label: string) {
   await act(async () => { button.click(); await Bun.sleep(20); });
 }
 
-test("chat messages, Apply, interrupt and older history use the dedicated endpoints", async () => {
+test("step chat sends and applies to the selected step without offering a quest-wide interrupt", async () => {
   const t = await view();
   try {
     expect([...t.host.querySelectorAll('ol[aria-label="Agent chat messages"] > li')].map((li) => li.getAttribute("data-side"))).toEqual(["user", "agent", "system", "error"]);
@@ -79,9 +79,10 @@ test("chat messages, Apply, interrupt and older history use the dedicated endpoi
     expect(t.host.textContent).toContain("Queued");
     expect(await t.calls.find((req) => req.method === "POST")?.json()).toEqual({ step: "build", text: "why now?" });
     await click(t.host, "Apply");
-    await click(t.host, "Interrupt");
+    expect(t.host.textContent).toContain("Slash commands are in the Arise tab");
+    expect([...t.host.querySelectorAll("button")].some((button) => button.textContent === "Interrupt")).toBe(false);
     expect(t.calls.filter((req) => req.method === "POST").map((req) => new URL(req.url).pathname)).toEqual([
-      "/api/quests/q/chat", "/api/quests/q/chat/apply", "/api/quests/q/interrupt",
+      "/api/quests/q/chat", "/api/quests/q/chat/apply",
     ]);
     await click(t.host, "Older messages");
     expect(t.calls.some((req) => new URL(req.url).searchParams.get("before") === "10")).toBe(true);
