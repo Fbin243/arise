@@ -54,11 +54,13 @@ export function RegistryDetail({ config, id, onDeleted }: { config: RegistryConf
 function RegistryContent({
   config,
   selected,
+  blurb,
   actions,
   footer,
 }: {
   config: RegistryConfig;
   selected: string | null;
+  blurb?: string;
   actions?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -76,7 +78,7 @@ function RegistryContent({
   const showNew = creating && selected === null;
   return (
     <PageLayout>
-      <PageTitle title={config.title} actions={actions} />
+      <PageTitle title={config.title} blurb={blurb} actions={actions} />
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.data && <ProblemList problems={list.data.problems ?? []} />}
       {list.data && <WarningList warnings={list.data.warnings ?? []} />}
