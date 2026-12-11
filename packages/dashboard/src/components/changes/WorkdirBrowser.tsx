@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { problemsOf } from "../../api";
 import { errorText, field, hint, iconButton, num, tab, tabOff, tabOn, tabs } from "../../ui";
 import { type ChangesView, type DiffHunk, type FileChange, workdirApi } from "../../workdir-api";
+import { Dropdown } from "../Dropdown";
 import { ActionLabel } from "../Icon";
 import { FilePane, DEFAULT_PANE, type PaneSettings } from "./FilePane";
 import { FileTree } from "./FileTree";
@@ -120,10 +121,9 @@ function Explorer({ browser: b }: { browser: Browser }) {
         )}
         <button type="button" className={iconButton} onClick={() => void b.refresh()}><ActionLabel icon="refresh" label="Refresh files" busy={b.changes.isFetching} /></button>
       </div>
-      {b.vcs && <select aria-label="Compare changes" className={`${field} w-full min-w-0`} value={b.range} onChange={(event) => { b.setRange(event.currentTarget.value); b.onPath(null); }}>
-          <option value="">Whole quest</option>
-          {b.ranges.data?.ranges.map((item) => <option key={item.id} value={item.id}>{item.stepId} · {new Date(item.at).toLocaleTimeString()} (saved)</option>)}
-      </select>}
+      {b.vcs && <Dropdown label="Compare changes" className="w-full" value={b.range}
+        options={[{ value: "", label: "Whole quest" }, ...(b.ranges.data?.ranges ?? []).map((item) => ({ value: item.id, label: `${item.stepId} · ${new Date(item.at).toLocaleTimeString()} (saved)` }))]}
+        onChange={(next) => { b.setRange(next); b.onPath(null); }} />}
       {b.changes.data && <Summary changes={b.changes.data} />}
       {b.readOnly && <span className={hint}>Read-only saved changes{b.range ? " · excludes unsaved edits" : " · worktree unavailable"}</span>}
     </div>

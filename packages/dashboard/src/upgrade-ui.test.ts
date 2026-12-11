@@ -120,16 +120,16 @@ function defaultResponse(url: string) {
   }
 }
 
-function options(container: ParentNode) {
-  return required(container.querySelector<HTMLSelectElement>('div[role="dialog"] select'));
+const options = (container: ParentNode) => required(container.querySelector<HTMLButtonElement>('div[role="dialog"] [role="combobox"][aria-label="Select a release"]'));
+
+async function releaseOption(container: ParentNode, version: string) {
+  if (options(container).getAttribute("aria-expanded") !== "true") await act(async () => options(container).click());
+  return [...container.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.includes(`${version} ·`));
 }
 
 async function choose(container: ParentNode, version: string) {
-  const select = options(container);
-  await act(async () => {
-    select.value = version;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  const option = required(await releaseOption(container, version));
+  await act(async () => option.click());
   await tick();
 }
 
@@ -477,7 +477,9 @@ test("a version change reloads catalog eligibility before offering Upgrade again
       status: "fresh", checkedAt: null, versions: [{ ...newer, relation: "older" }],
     }));
   });
-  const releaseRow = () => container.querySelector(`[role="dialog"] select option[value="${newer.version}"]`);
+  await waitForUi(() => container.querySelector('[aria-label="Select a release"]') !== null, "refreshed release picker");
+  await releaseOption(container, newer.version);
+  const releaseRow = () => [...container.querySelectorAll('[role="option"]')].find((item) => item.textContent?.includes(`${newer.version} ·`));
   await waitForUi(() => releaseRow()?.textContent?.endsWith(" · older") === true, "refreshed release eligibility");
   expect(reads).toBe(2);
   expect(findButton(container, "Upgrade")).toBeUndefined();

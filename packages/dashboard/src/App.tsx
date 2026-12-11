@@ -3,6 +3,7 @@ import { ConfigDraftContext, ConfigDraftStore } from "./config-draft";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { NAV, navTabOf } from "./nav";
 import { ToastProvider } from "./components/Toast";
+import { ScrollIndicator } from "./components/ScrollIndicator";
 import { useLiveUpdates } from "./live";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { ConfigPage } from "./pages/ConfigPage";
@@ -97,6 +98,7 @@ function AuthenticatedApp() {
     <ScopeProvider>
       <ConfigDraftProvider>
         <ToastProvider>
+          <ScrollIndicator />
           <Shell route={route}>
             <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
               <Page route={route} />

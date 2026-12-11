@@ -67,7 +67,7 @@ export function createModelsPricing(store: CatalogStore, options: PricingOptions
     const previous = cached();
     if (previous && (now() - previous.fetchedAt < DAY || now() < retryAt)) return previous.rates;
     if (now() < retryAt) throw new Error("Token cost unavailable: models.dev refresh retry deferred");
-    if (inFlight) return inFlight;
+    if (inFlight !== undefined) return inFlight;
     inFlight = refresh();
     try {
       return await inFlight;

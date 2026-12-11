@@ -412,6 +412,7 @@ The dashboard can open quests directly from Cron watch instances, and pack tests
 
 ### Fixed
 
+- Quest log controls stay inside their pane and below notifications. Native scrollbars remain hidden while custom indicators keep normal scrolling. Transcript prose matches its header typography, and timeline rows distinguish missing costs from recorded zero and retain sub-cent costs.
 - A new GitHub CI completion on the same pull request head wakes a waiting quest. Older completions of the currently required checks do not wake it, even after a daemon restart. Outcomes without a check-run identity still use the per-head fallback.
 - Steering a quest aborts the running agent turn and re-prompts the same session with the new instructions instead of being lost.
 - Go to step works while a step is running: it stops the current work, resets to the target step and continues with the given guidance.

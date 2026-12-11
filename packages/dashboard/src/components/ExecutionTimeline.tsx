@@ -14,6 +14,7 @@ import { BackgroundJobs } from "../TranscriptEntryView";
 import { backgroundJobs } from "../transcript-background";
 import { TurnHeader } from "../TranscriptTurnHeader";
 import { formatDateTime } from "../time";
+import { formatTimelineCost } from "../timeline-cost";
 import { toneOf, type Tone } from "../timeline";
 import { AgentAvatar } from "./AgentAvatar";
 import { Icon } from "./Icon";
@@ -22,6 +23,7 @@ import { StepIo } from "./StepIo";
 export interface ExecutionTimelineData {
   transitions: readonly TimelineTransition[];
   steps: readonly QuestStep[];
+  costs?: readonly { step: string | null; usd: number }[];
 }
 
 const colors: Record<Tone, string> = {
@@ -55,7 +57,7 @@ function Marker({ agent, isAgent, avatar, color }: { agent: string | null | unde
   return <AgentAvatar id={agent} avatar={avatar} className="size-8" />;
 }
 
-function RowHeading({ row, order, active = false, avatar }: { row: ExecutionRow; order: number; active?: boolean; avatar?: StoredAvatar | null }) {
+function RowHeading({ row, order, active = false, avatar, cost }: { row: ExecutionRow; order: number; active?: boolean; avatar?: StoredAvatar | null; cost?: number }) {
   const { execution, turn } = row;
   const agent = turn?.session.agent ?? execution?.agent;
   const isAgent = turn !== undefined || execution?.isAgent === true;
@@ -74,7 +76,10 @@ function RowHeading({ row, order, active = false, avatar }: { row: ExecutionRow;
       <span className="min-w-0 flex-1 py-0.5">
         <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
           <span className="font-mono text-xs font-semibold wrap-anywhere">{execution?.stepId ?? agent ?? "Step"}</span>
-          {durationEnd !== null && durationEnd !== undefined && <span className="font-mono text-xs text-muted">{formatDuration(Math.max(0, durationEnd - start))}</span>}
+          <span className="text-xs text-muted" title="Recorded cost across all runs of this step">
+            {durationEnd !== null && durationEnd !== undefined && `${formatDuration(Math.max(0, durationEnd - start))} · `}
+            {formatTimelineCost(cost)}
+          </span>
         </span>
         <span className="mt-0.5 block font-mono text-3xs text-dim wrap-anywhere">
           {formatDateTime(start)} → {endLabel}
@@ -113,6 +118,13 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
   const latest = new Map(segments.map((turn) => [turn.session.sessionId, turn.id]));
   const tail = segments.findLast((turn) => turn.entries.length > 0)?.id;
   const stepsById = useMemo(() => new Map(timeline.steps.map((step) => [step.id, step])), [timeline.steps]);
+  const costs = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const cost of timeline.costs ?? []) {
+      if (cost.step !== null) totals.set(cost.step, (totals.get(cost.step) ?? 0) + cost.usd);
+    }
+    return totals;
+  }, [timeline.costs]);
   const latestRun = useMemo(() => new Map(runs.map((run) => [run.stepId, run.id])), [runs]);
   const ioStep = (execution: Execution | undefined) => execution && latestRun.get(execution.stepId) === execution.id ? stepsById.get(execution.stepId) : undefined;
   const pending = timeline.steps.filter((step) => step.status === "pending" && (stepId === null || step.id === stepId));
@@ -121,10 +133,10 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
       <ol data-transcript-turns="" aria-label="Step timeline" className="m-0 list-none p-0">
         {rows.map((row, index) => <li key={row.id} data-transcript-turn={row.id} data-log-turn={row.turn ? index + 1 : undefined} data-log-session={row.turn?.session.sessionId} className="relative min-w-0 pb-1 before:absolute before:top-5 before:bottom-0 before:left-7 before:border-l before:border-line last:before:hidden">
           {row.turn ? <>
-            <TranscriptSessionView session={row.turn.session} turn={{ ...row.turn, order: index + 1 }} active={active.has(row.turn.id)} isTail={row.turn.id === tail} headingKey={`${row.execution?.id}:${row.execution?.state}:${row.execution?.ended}:${avatars.get(row.turn.session.agent)?.animal}:${avatars.get(row.turn.session.agent)?.color}`} heading={<RowHeading row={row} order={index + 1} active={active.has(row.turn.id)} avatar={avatars.get(row.turn.session.agent)} />} />
+            <TranscriptSessionView session={row.turn.session} turn={{ ...row.turn, order: index + 1 }} active={active.has(row.turn.id)} isTail={row.turn.id === tail} headingKey={`${row.execution?.id}:${row.execution?.state}:${row.execution?.ended}:${costs.get(row.execution?.stepId ?? "")}:${avatars.get(row.turn.session.agent)?.animal}:${avatars.get(row.turn.session.agent)?.color}`} heading={<RowHeading row={row} order={index + 1} active={active.has(row.turn.id)} avatar={avatars.get(row.turn.session.agent)} cost={costs.get(row.execution?.stepId ?? "")} />} />
             {latest.get(row.turn.session.sessionId) === row.turn.id && <div className="ml-13 mr-3"><RuntimeQuestions questId={questId} sessionId={row.turn.session.sessionId} active={active.has(row.turn.id)} /></div>}
           </> : <>
-            <div className="px-3 py-1.5"><RowHeading row={row} order={index + 1} active={activeAgents !== undefined && row.execution?.ended === null} avatar={avatars.get(row.execution?.agent ?? "")} /></div>
+            <div className="px-3 py-1.5"><RowHeading row={row} order={index + 1} active={activeAgents !== undefined && row.execution?.ended === null} avatar={avatars.get(row.execution?.agent ?? "")} cost={costs.get(row.execution?.stepId ?? "")} /></div>
             <StepIoFor questId={questId} step={ioStep(row.execution)} />
           </>}
         </li>)}
