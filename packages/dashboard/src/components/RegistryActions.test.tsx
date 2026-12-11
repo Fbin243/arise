@@ -410,21 +410,16 @@ async function typeValue(input: HTMLInputElement | HTMLTextAreaElement, value: s
   });
 }
 
-async function reloadDraft(container: ParentNode) {
-  await act(async () => buttons(container, "Updated, reload")[0]?.click());
-  expect(container.textContent).toContain("Discard unsaved changes?");
-  await act(async () => {
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Discard and reload");
-    expect(confirm).toBeDefined();
-    confirm?.click();
-    await Bun.sleep(25);
-  });
+function expectDeferredNotice(container: ParentNode) {
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("Updated elsewhere");
+  expect(buttons(container, "Updated, reload")).toHaveLength(0);
 }
 
-test("dirty agent forms defer matching skill options until explicitly reloaded", async () => {
+test("dirty agent forms defer matching skill options and apply them automatically once clean", async () => {
   let id = "first-skill";
   let reads = 0;
-  setHttpClient(createApiClient("http://registry.test", async (input) => {
+  setHttpClient(createApiClient("http://registry.test", async (input, init) => {
+    if (init?.method === "PUT") return Response.json({ id: "demo", scope: "user", reloadProblems: [], entry: detail("demo", "") });
     if (new URL(String(input)).pathname !== "/api/skills") return Response.json({});
     reads++;
     return Response.json({ items: [{ id }] });
@@ -445,8 +440,11 @@ test("dirty agent forms defer matching skill options until explicitly reloaded",
     expect(reads).toBe(1);
     expect(buttons(container, "first-skill")).toHaveLength(1);
     expect(buttons(container, id)).toHaveLength(0);
-    await reloadDraft(container);
+    expectDeferredNotice(container);
+    await act(async () => buttons(editorActions(container, "agent").header, "Save")[0]?.click());
+    await act(async () => { await Bun.sleep(25); });
     expect(reads).toBe(2);
+    expect(container.textContent).not.toContain("Updated elsewhere");
     expect(buttons(container, id)).toHaveLength(1);
     expect(buttons(container, "first-skill")).toHaveLength(0);
   } finally {
@@ -456,12 +454,16 @@ test("dirty agent forms defer matching skill options until explicitly reloaded",
 
 function StructuredCron() {
   const query = useLiveQuery({ queryKey: ["registry", "get", "cron", "demo", null], queryFn: () => api.registryGet("cron", "demo", null) });
-  return query.data && <RegistryEditor kind="cron" noun="job" entry={query.data} template={pipelinesConfig.template}
-    fields={[{ key: "then", label: "Then", kind: "json" }]} onSaved={() => undefined} onDeleted={() => undefined} />;
+  const [open, setOpen] = useState(true);
+  return <>
+    <button type="button" onClick={() => setOpen(!open)}>Toggle editor</button>
+    {open && query.data && <RegistryEditor kind="cron" noun="job" entry={query.data} template={pipelinesConfig.template}
+      fields={[{ key: "then", label: "Then", kind: "json" }]} onSaved={() => undefined} onDeleted={() => undefined} />}
+  </>;
 }
 
 for (const invalid of [true, false]) {
-  test(`structured cron field ${invalid ? "protects invalid text after blur and discards it explicitly" : "adopts live pristine values in place"}`, async () => {
+  test(`structured cron field ${invalid ? "protects invalid text after blur and applies newer data once the editor closes" : "adopts live pristine values in place"}`, async () => {
     let action = "first";
     let reads = 0;
     setHttpClient(createApiClient("http://registry.test", async (input) => {
@@ -485,7 +487,13 @@ for (const invalid of [true, false]) {
         expect(document.activeElement).not.toBe(area);
         expect(reads).toBe(1);
         expect(area.value).toBe("{broken");
-        await reloadDraft(container);
+        expectDeferredNotice(container);
+        await act(async () => buttons(container, "Toggle editor")[0]?.click());
+        await act(async () => { await Bun.sleep(25); });
+        expect(reads).toBe(2);
+        await act(async () => buttons(container, "Toggle editor")[0]?.click());
+        expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Then"]')?.value).toContain("next");
+        return;
       }
       expect(reads).toBe(2);
       expect(container.querySelector('textarea[aria-label="Then"]')).toBe(area);

@@ -293,7 +293,7 @@ test("Stop confirmation is discarded when the selected quest changes", async () 
   await openStop(container);
   expect(activeStopDialog(container).textContent).toContain(`Quest ID: ${quest.id}`);
 
-  await act(async () => decisionButton(container, "← Back to Kanban").click());
+  await act(async () => decisionButton(container, "Back to Kanban").click());
   expect((await waitFor(container, `${detailHeader} h2[title="Another quest"]`))?.textContent).toBe("Another quest");
   expect(container.querySelector(stopDialog)).toBeNull();
   await openStop(container);

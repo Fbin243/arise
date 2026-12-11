@@ -35,6 +35,7 @@ export class RefreshGuard {
   get saving(): boolean { return [...this.edits.values()].some((edit) => edit.saving); }
   get reloadRequired(): boolean { return [...this.edits.values()].some((edit) => edit.reloadRequired); }
   get protects(): boolean { return this.focused || this.dirty || this.saving || this.pending; }
+  get held(): boolean { return this.focused || this.dirty || this.saving; }
 
   snapshot = (): number => this.revision;
 
@@ -67,6 +68,7 @@ export class RefreshGuard {
   focus(focused: boolean): void {
     this.focused = focused;
     if (focused) this.captureReads();
+    else this.apply();
   }
 
   edit(id: symbol, edit: Edit | null): void {
@@ -80,6 +82,7 @@ export class RefreshGuard {
     if (reloadRequired !== this.reloadRequired || ((this.pending || reloadRequired) && (dirty !== this.dirty || saving !== this.saving))) {
       this.notify();
     }
+    this.apply();
   }
 
   defer(query: Query): void {
@@ -95,6 +98,10 @@ export class RefreshGuard {
     this.changes.clear();
     this.notify();
     void this.client.refetchQueries({ predicate: (query) => changes.has(query), type: "active" }, { cancelRefetch: false });
+  }
+
+  private apply(): void {
+    if (this.pending && !this.held) this.reload(false);
   }
 
   private captureReads(): void {

@@ -3,7 +3,7 @@ import { hashKey, keepPreviousData, type UseQueryOptions, useQuery, useQueryClie
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { RefreshGuard } from "./refresh-guard-state";
 import { shouldRefetchOnMount } from "./live-scheduler";
-import { button } from "./ui";
+import { button, hint } from "./ui";
 
 const GuardContext = createContext<RefreshGuard | null>(null);
 
@@ -16,20 +16,23 @@ function isEditable(target: EventTarget | null): boolean {
 function ReloadAction({ guard }: { guard: RefreshGuard }) {
   useSyncExternalStore(guard.subscribe, guard.snapshot);
   const [confirm, setConfirm] = useState(false);
-  if (!guard.pending && !guard.reloadRequired) return null;
-  return (
-    <div className="flex items-center gap-2" role="status">
-      <button type="button" className={button} disabled={guard.saving} onClick={() => {
-        if (guard.dirty) setConfirm(true);
-        else guard.reload(false);
-      }}>{guard.pending ? "Updated, reload" : "Reload from disk"}</button>
-      {confirm && <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard and reload" danger disabled={guard.saving}
-        onCancel={() => setConfirm(false)} onConfirm={() => {
-          setConfirm(false);
-          guard.reload(true);
-        }} />}
-    </div>
-  );
+  if (guard.reloadRequired) {
+    return (
+      <div className="flex items-center gap-2" role="status">
+        <button type="button" className={button} disabled={guard.saving} onClick={() => {
+          if (guard.dirty) setConfirm(true);
+          else guard.reload(false);
+        }}>Reload from disk</button>
+        {confirm && <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard and reload" danger disabled={guard.saving}
+          onCancel={() => setConfirm(false)} onConfirm={() => {
+            setConfirm(false);
+            guard.reload(true);
+          }} />}
+      </div>
+    );
+  }
+  if (!guard.pending || !guard.dirty) return null;
+  return <p className={hint} role="status">Updated elsewhere. Newer data loads when you save or discard your changes.</p>;
 }
 
 export function RefreshBoundary({ children }: { children: ReactNode }) {

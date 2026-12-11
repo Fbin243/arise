@@ -32,7 +32,6 @@ import { WorkdirBrowser } from "../components/changes/WorkdirBrowser";
 import { RuntimeQuestions } from "../RuntimeQuestions";
 import {
   actions,
-  ghostButton,
   muted,
   panelTitle,
   pill,
@@ -298,8 +297,8 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
 
 export function Detail({ id, onClose, initialPath }: { id: string; onClose: () => void; initialPath?: string | null | undefined }) {
   const { data, error } = useQuery({ ...questDetailOptions(id), ...useQuestFallback() });
-  const back = <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>;
-  const head = data && <>{back}<QuestHeader data={data} /></>;
+  const back = <IconButton icon="back" label="Back to Kanban" shortcutAction="back" data-back="" onClick={onClose} />;
+  const head = data && <div className="flex min-w-0 items-start pt-1 pl-1">{back}<div className="min-w-0 flex-1"><QuestHeader data={data} /></div></div>;
   return (
     <section aria-label="Quest detail" className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
