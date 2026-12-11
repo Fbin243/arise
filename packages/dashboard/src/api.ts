@@ -186,7 +186,13 @@ export const api = {
   reject: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: { reason: "rejected by human" } })),
   stop: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: {} })),
   chats: (quest?: string) => unwrap(http().api.chats.$get({ query: quest === undefined ? {} : { quest } })),
-  chat: (id: string) => unwrap(http().api.chats[":id"].$get({ param: { id }, query: {} })),
+  chat: (id: string, page: { before?: number; limit?: number } = {}) => unwrap(http().api.chats[":id"].$get({
+    param: { id },
+    query: {
+      ...(page.before === undefined ? {} : { before: String(page.before) }),
+      ...(page.limit === undefined ? {} : { limit: String(page.limit) }),
+    },
+  })),
   createChat: (agent: string, text: string, quest?: string) =>
     unwrap(http().api.chats.$post({ json: { agent, text, ...(quest === undefined ? {} : { quest }) } })),
   sendChat: (id: string, text: string) => unwrap(http().api.chats[":id"].messages.$post({ param: { id }, json: { text } })),

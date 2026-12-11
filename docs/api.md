@@ -66,8 +66,10 @@ pipeline. See [Chat](chat.md).
   only those linked to a quest.
 - `POST /api/chats` takes `{agent?, text?, title?, quest?}` and returns HTTP 201
   with the chat. `agent` defaults to `arise`; `quest` links the chat to a quest.
-- `GET /api/chats/:id?before=<message id>` returns `{chat, messages}`; a chat has
-  `status` `working`, `idle` or `closed`, `queued`, `costUsd` and `preview`.
+- `GET /api/chats/:id?before=<message id>&limit=<1-100>` returns `{chat, messages}`:
+  the newest `limit` messages (default 100) older than `before`, oldest first. A
+  page shorter than `limit` is the start of the history. A chat has `status`
+  `working`, `idle` or `closed`, `queued`, `costUsd` and `preview`.
 - `POST /api/chats/:id/messages` takes `{text}` and queues a turn; a closed chat
   reopens.
 - `POST /api/chats/:id/interrupt` aborts the running turn and keeps the chat.
