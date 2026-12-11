@@ -225,6 +225,19 @@ test("the quest Arise jump button displays only an arrow and resumes following w
   expect(observed.size).toBe(0);
 });
 
+test("chat log turns clip to the panel width instead of scrolling rows past its background", async () => {
+  const view = await mount();
+  try {
+    const turn = required<HTMLElement>(view.list, "[data-chat-turn]");
+    const style = turn.className.split(" ");
+    expect(style).toEqual(expect.arrayContaining(["min-w-0", "overflow-hidden"]));
+    expect(style).not.toContain("overflow-x-auto");
+    expect(style).not.toContain("chat-log-turn");
+  } finally {
+    await view.close();
+  }
+});
+
 test("standalone chat still jumps on message count changes", async () => {
   const view = await mount(false);
   try {

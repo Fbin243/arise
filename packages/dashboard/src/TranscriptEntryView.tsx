@@ -64,8 +64,8 @@ function ToolSummary({ entry, index, running }: { entry: Extract<TranscriptEntry
   return (
     <summary className={transcriptLine}>
       <span className={style.badge}>{category}</span>
-      <span data-find-document={`${index}:name`} className={`shrink-0 ${style.title}`}>{entry.name}</span>
-      <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 truncate text-muted">{entry.summary.trim() && entry.summary}</span>
+      <span data-find-document={`${index}:name`} title={entry.name} className={`min-w-0 truncate ${style.title}`}>{entry.name}</span>
+      <span data-find-document={`${index}:summary`} title={entry.summary.trim() || undefined} className="min-w-0 flex-1 truncate text-muted">{entry.summary.trim() && entry.summary}</span>
       {job && <JobChip id={job} job={jobs.get(job)} />}
       {running ? <RunningIndicator compact /> : <span className={`shrink-0 ${toolStatusTone[entry.status]}`}>{statusMark(entry.status)}</span>}
     </summary>

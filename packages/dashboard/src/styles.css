@@ -154,16 +154,6 @@
   }
 }
 
-.chat-log-turn summary {
-  min-width: max-content;
-}
-
-.chat-log-turn summary .truncate {
-  flex-shrink: 0;
-  overflow: visible;
-  text-overflow: clip;
-}
-
 @utility markdown-arise {
   --color-muted: var(--color-panel-2);
 
