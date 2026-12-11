@@ -397,3 +397,38 @@ test("a page that leaves the reader near the top loads the next one without anot
     await view.close();
   }
 });
+
+test("a new message does not reopen the previous run's collapsed logs before the new run appears", async () => {
+  setHttpClient(createApiClient("http://chat-thread.test", async () => Response.json({ items: [] })));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const idle: ChatSession = { ...chat, status: "idle" };
+  client.setQueryData(["chat", chat.id], { chat: idle, messages: [message(1)] });
+  client.setQueryData(["chat-transcript", chat.id], { sessions: [session] });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<QueryClientProvider client={client}><ChatThread id={chat.id} /></QueryClientProvider>));
+  try {
+    const details = required<HTMLDetailsElement>(host, "[data-chat-turn] details");
+    expect(details.open).toBe(false);
+    await act(async () => {
+      client.setQueryData(["chat", chat.id], { chat, messages: [message(1), message(2000)] });
+      await Bun.sleep(10);
+    });
+    expect(host.textContent).toContain("Message 2000");
+    expect(required<HTMLDetailsElement>(host, "[data-chat-turn] details").open).toBe(false);
+    expect(host.querySelector("[data-chat-turn] [data-log-running]")).toBeNull();
+    await act(async () => {
+      client.setQueryData(["chat-transcript", chat.id], { sessions: [{ ...session, entries: [
+        ...session.entries, { kind: "prompt", ts: 2001, text: "Message 2000", truncated: false },
+      ] }] });
+      await Bun.sleep(10);
+    });
+    const turns = [...host.querySelectorAll("[data-chat-turn]")].map((turn) => turn.querySelector("details")?.open);
+    expect(turns).toEqual([false, true]);
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+  }
+});
