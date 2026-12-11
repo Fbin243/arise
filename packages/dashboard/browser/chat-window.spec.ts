@@ -214,13 +214,14 @@ test("chat can resize, maximize and scroll to the end of long logs without chang
     await tool.hover();
     expect(await tool.evaluate((node) => getComputedStyle(node).filter)).toBe("none");
     expect(await borders()).toEqual(before);
-    expect(await turn.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
-    await turn.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
-    expect(await turn.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-    const end = tool.locator("[data-find-document$=':name']");
-    expect(await end.evaluate((node) => {
+    expect(await turn.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    const name = tool.locator("[data-find-document$=':name']");
+    await expect(name).toHaveCSS("text-overflow", "ellipsis");
+    await expect(name).toHaveAttribute("title", /-END$/);
+    expect(await tool.evaluate((node) => {
       const outer = node.closest("[data-chat-turn]")?.getBoundingClientRect();
-      return outer !== undefined && node.getBoundingClientRect().right <= outer.right;
+      const status = node.lastElementChild?.getBoundingClientRect();
+      return outer !== undefined && status !== undefined && node.getBoundingClientRect().right <= outer.right && status.right <= outer.right;
     })).toBe(true);
     await tool.click();
     await expect(turn).toContainText("Full tool output");
