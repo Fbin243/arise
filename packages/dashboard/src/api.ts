@@ -198,6 +198,8 @@ export const api = {
   sendChat: (id: string, text: string) => unwrap(http().api.chats[":id"].messages.$post({ param: { id }, json: { text } })),
   interruptChat: (id: string) => unwrap(http().api.chats[":id"].interrupt.$post({ param: { id } })),
   stopChat: (id: string) => unwrap(http().api.chats[":id"].stop.$post({ param: { id } })),
+  markChat: (id: string, marks: { pinned?: boolean; done?: boolean }) =>
+    unwrap(http().api.chats[":id"].$patch({ param: { id }, json: marks })),
   deleteChat: (id: string) => unwrap(http().api.chats[":id"].$delete({ param: { id } })),
   retry: (id: string) => unwrap(http().api.quests[":id"].restart.$post({ param: { id }, json: {} })),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => {

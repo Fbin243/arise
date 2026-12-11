@@ -12,6 +12,7 @@ export interface ChatRouteDeps {
 
 const createBody = z.object({ agent: optionalText, text: optionalText, title: optionalText, quest: optionalText });
 const sendBody = z.object({ text: requiredText("text") });
+const markBody = z.object({ pinned: z.boolean().optional(), done: z.boolean().optional() });
 const listQuery = z.object({ quest: z.string().optional() });
 const pageQuery = z.object({
   before: z.coerce.number().int().positive().optional(),
@@ -40,6 +41,11 @@ export function chatRoutes(d: ChatRouteDeps) {
       if (chat === undefined) return c.json({ error: "not found" }, 404);
       const page = c.req.valid("query");
       return c.json({ chat, messages: chats.messages(chat.id, page.before, page.limit) }, 200);
+    })
+    .patch("/chats/:id", valid("json", markBody), (c) => {
+      const chat = chats.mark(c.req.param("id"), c.req.valid("json"));
+      if (chat === undefined) return c.json({ error: "not found" }, 404);
+      return c.json(chat, 200);
     })
     .post("/chats/:id/messages", valid("json", sendBody), (c) => {
       if (chats.get(c.req.param("id")) === undefined) return c.json({ error: "not found" }, 404);

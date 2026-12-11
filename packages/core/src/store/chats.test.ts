@@ -54,3 +54,17 @@ test("chat spend sums messages since a time, optionally by origin", () => {
   expect(store.chats.costSince(0, "monitor")).toBe(6);
   store.close();
 });
+
+test("a chat is pinned and marked done without changing its activity time", () => {
+  const store = new Store();
+  store.chats.create({ id: "c1", agent: "arise", title: "t" }, 1);
+  expect(store.chats.must("c1")).toMatchObject({ pinnedAt: null, doneAt: null });
+  expect(store.chats.mark("c1", { pinned: true, done: true }, 5)).toBe(true);
+  expect(store.chats.must("c1")).toMatchObject({ pinnedAt: 5, doneAt: 5, updatedAt: 1 });
+  expect(store.chats.mark("c1", { done: false }, 6)).toBe(true);
+  expect(store.chats.must("c1")).toMatchObject({ pinnedAt: 5, doneAt: null });
+  expect(store.chats.mark("c1", {})).toBe(true);
+  expect(store.chats.mark("missing", {})).toBe(false);
+  expect(store.chats.mark("missing", { pinned: true })).toBe(false);
+  store.close();
+});

@@ -1,19 +1,27 @@
 import type { ChatSession } from "../api";
+import { isDone, isPinned } from "../chat-groups";
 import { useNow } from "../pages/QuestBoard";
 import { formatDuration } from "../lanes";
+import { Icon } from "./Icon";
 import { RunningIndicator } from "./RunningIndicator";
+
+function idleLabel(session: ChatSession): string {
+  if (isPinned(session)) return `Pinned · ${session.status}`;
+  if (isDone(session)) return `Done · ${session.status}`;
+  return session.status;
+}
 
 export function ChatSessionStatus({ session, active }: { session: ChatSession; active: boolean }) {
   const working = session.status === "working";
   const now = useNow(working && active);
   const activity = session.activity;
-  const end = activity?.finishedAt ?? now;
-  return <span className="flex w-full min-w-0 items-center gap-1 text-3xs text-dim" data-chat-status={session.status}>
-    {working ? <RunningIndicator compact decorative />
-      : <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-dim" />}
-    <span className="min-w-0 flex-1 truncate" title={working ? activity?.step ?? "Agent running" : session.status}>
-      {working ? activity?.step ?? "Agent running" : session.status}
-    </span>
-    {activity && <span className="shrink-0 font-mono tabular-nums" aria-label="Turn duration">{formatDuration(Math.max(0, end - activity.startedAt))}</span>}
+  const duration = activity ? formatDuration(Math.max(0, (activity.finishedAt ?? now) - activity.startedAt)) : null;
+  const step = activity?.step ?? "Agent running";
+  const label = working ? [step, duration].filter((part) => part !== null).join(" · ") : idleLabel(session);
+  return <span className="flex shrink-0 items-center text-dim" data-chat-status={session.status} data-turn-duration={duration ?? undefined} title={label}>
+    {working && <RunningIndicator compact decorative />}
+    {!working && isPinned(session) && <Icon name="pin" className="size-3" />}
+    {!working && !isPinned(session) && isDone(session) && <Icon name="check" className="size-3" />}
+    <span className="sr-only">{label}</span>
   </span>;
 }

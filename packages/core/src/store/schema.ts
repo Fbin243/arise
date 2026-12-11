@@ -236,6 +236,8 @@ export interface ChatsTable {
   quest_id: string | null;
   origin: Generated<string>;
   closed_at: number | null;
+  pinned_at: number | null;
+  done_at: number | null;
   created_at: number;
   updated_at: number;
 }

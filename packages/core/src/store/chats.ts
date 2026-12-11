@@ -11,6 +11,8 @@ export interface ChatRow {
   questId: string | null;
   origin: string;
   closedAt: number | null;
+  pinnedAt: number | null;
+  doneAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -40,6 +42,11 @@ export interface NewChatMessage {
   tokens?: number;
 }
 
+export interface ChatMarks {
+  pinned?: boolean | undefined;
+  done?: boolean | undefined;
+}
+
 export interface ChatListFilter {
   questId?: string | undefined;
   limit?: number | undefined;
@@ -60,6 +67,8 @@ interface ChatRecord {
   quest_id: string | null;
   origin: string;
   closed_at: number | null;
+  pinned_at: number | null;
+  done_at: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -74,6 +83,8 @@ function chatOf(r: ChatRecord): ChatRow {
     questId: r.quest_id,
     origin: r.origin,
     closedAt: r.closed_at,
+    pinnedAt: r.pinned_at,
+    doneAt: r.done_at,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -93,6 +104,8 @@ export class ChatsRepo {
         runtime: null,
         session_id: null,
         closed_at: null,
+        pinned_at: null,
+        done_at: null,
         created_at: now,
         updated_at: now,
       }),
@@ -142,6 +155,16 @@ export class ChatsRepo {
 
   reopen(id: string, now = Date.now()): void {
     this.db.run(this.db.qb.updateTable("chats").set({ closed_at: null, updated_at: now }).where("id", "=", id));
+  }
+
+  mark(id: string, marks: ChatMarks, now = Date.now()): boolean {
+    const at = (on: boolean) => (on ? now : null);
+    const set = {
+      ...(marks.pinned === undefined ? {} : { pinned_at: at(marks.pinned) }),
+      ...(marks.done === undefined ? {} : { done_at: at(marks.done) }),
+    };
+    if (Object.keys(set).length === 0) return this.get(id) !== undefined;
+    return this.db.run(this.db.qb.updateTable("chats").set(set).where("id", "=", id)) > 0;
   }
 
   remove(id: string): boolean {

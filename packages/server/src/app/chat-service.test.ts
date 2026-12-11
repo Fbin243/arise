@@ -111,3 +111,21 @@ test("resume replays an unanswered message of an open chat", async () => {
   expect(t.engine.chats.messages("c1").at(-1)).toMatchObject({ role: "agent", text: "back" });
   expect(() => t.engine.chats.send("c1", "  ")).toThrow("message text is required");
 });
+
+test("a chat reports its quest project and keeps pins while a new message brings it back into work", async () => {
+  const t = setup({ replies: { worker: ["ok", "again"] } });
+  const quest = await t.engine.requests.submit({ text: "fix login", source: "test", repo: t.rt.name, pipeline: "simple" });
+  if (!quest.ok) throw new Error(quest.error);
+  const chat = t.engine.chats.create({ agent: "worker", text: "hi", questId: quest.id });
+  await t.engine.chats.idle();
+  expect(chat).toMatchObject({ project: t.rt.name, pinnedAt: null, doneAt: null });
+  expect(t.engine.chats.create({ agent: "worker" }).project).toBeNull();
+  expect(t.engine.chats.mark(chat.id, { pinned: true, done: true })).toMatchObject({
+    pinnedAt: expect.any(Number),
+    doneAt: expect.any(Number),
+  });
+  t.engine.chats.send(chat.id, "more");
+  await t.engine.chats.idle();
+  expect(t.engine.chats.view(chat.id)).toMatchObject({ pinnedAt: expect.any(Number), doneAt: null });
+  expect(t.engine.chats.mark("missing", { pinned: true })).toBeUndefined();
+});

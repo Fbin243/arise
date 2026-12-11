@@ -53,10 +53,22 @@ test("the chat routes reject unknown chats, quests and empty messages", async ()
   expect((await t.app.request("/api/chats/nope/stop", { method: "POST" })).status).toBe(404);
   expect((await t.app.request("/api/chats/nope", { method: "DELETE" })).status).toBe(404);
   expect((await t.app.request("/api/chats/nope/transcript")).status).toBe(404);
+  expect((await t.app.request("/api/chats/nope", { ...json({ pinned: true }), method: "PATCH" })).status).toBe(404);
   expect((await t.app.request("/api/chats", json({ quest: "missing" }))).status).toBe(400);
   const chat = (await (await t.app.request("/api/chats", json({}))).json()) as { id: string };
   expect((await t.app.request(`/api/chats/${chat.id}/messages`, json({ text: " " }))).status).toBe(400);
   expect((await t.app.request(`/api/chats/${chat.id}/transcript`)).status).toBe(503);
+  expect((await t.app.request(`/api/chats/${chat.id}`, { ...json({ pinned: "yes" }), method: "PATCH" })).status).toBe(400);
+});
+
+test("the chat routes pin a chat and mark it done", async () => {
+  const t = setup();
+  const chat = (await (await t.app.request("/api/chats", json({}))).json()) as { id: string };
+  const marked = await t.app.request(`/api/chats/${chat.id}`, { ...json({ pinned: true, done: true }), method: "PATCH" });
+  expect(marked.status).toBe(200);
+  expect(await marked.json()).toMatchObject({ id: chat.id, pinnedAt: expect.any(Number), doneAt: expect.any(Number) });
+  const cleared = await t.app.request(`/api/chats/${chat.id}`, { ...json({ pinned: false }), method: "PATCH" });
+  expect(await cleared.json()).toMatchObject({ pinnedAt: null, doneAt: expect.any(Number) });
 });
 
 test("the chat transcript reads the bound agent session", async () => {
