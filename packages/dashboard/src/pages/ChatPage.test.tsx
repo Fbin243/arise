@@ -47,8 +47,8 @@ function chat(id: string, status: string) {
 }
 
 const messages = [
-  { id: 1, chatId: "c1", role: "user", text: "hello arise", costUsd: 0, tokens: 0, createdAt: 1 },
-  { id: 2, chatId: "c1", role: "agent", text: "All green.", costUsd: 0, tokens: 0, createdAt: 2 },
+  { id: 1, chatId: "c1", role: "user", text: "hello arise", files: [], costUsd: 0, tokens: 0, createdAt: 1 },
+  { id: 2, chatId: "c1", role: "agent", text: "All green.", files: [], costUsd: 0, tokens: 0, createdAt: 2 },
 ];
 
 function Screen() {

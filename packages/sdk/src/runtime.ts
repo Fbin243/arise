@@ -1,4 +1,4 @@
-import type { AgentBinding } from "./port-types.js";
+import type { AgentBinding, AgentFile } from "./port-types.js";
 
 export interface RuntimeCapabilities {
   structuredOutput: boolean;
@@ -25,6 +25,7 @@ export interface AgentStartRequest {
   agent: string;
   model: string;
   prompt: string;
+  files?: AgentFile[];
   binding: AgentBinding;
   sessionId?: string;
   step?: string;

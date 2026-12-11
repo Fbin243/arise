@@ -11,6 +11,7 @@ export function startRequestOf(args: AgentRunArgs, runId: string): AgentStartReq
     model: args.model,
     prompt: args.prompt,
     binding: args.binding,
+    ...(args.files === undefined ? {} : { files: args.files }),
     ...(args.sessionId === undefined ? {} : { sessionId: args.sessionId }),
     ...(args.step === undefined ? {} : { step: args.step }),
     ...(args.outputSchema === undefined ? {} : { outputSchema: args.outputSchema }),

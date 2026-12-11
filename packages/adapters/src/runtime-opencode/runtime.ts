@@ -29,6 +29,7 @@ import { join } from "node:path";
 import { createRuntimeForms, PendingForms, watchRuntimeForms } from "./forms.js";
 import { readResult } from "./read-result.js";
 import { responsePrompt } from "./result.js";
+import { promptFiles } from "./prompt-files.js";
 import {
   clearFingerprint,
   existingFingerprint,
@@ -104,6 +105,7 @@ function argsOf(req: AgentStartRequest): AgentRunArgs {
     model: req.model,
     prompt: req.prompt,
     binding: req.binding,
+    ...(req.files === undefined ? {} : { files: req.files }),
     ...(req.sessionId === undefined ? {} : { sessionId: req.sessionId }),
     ...(req.step === undefined ? {} : { step: req.step }),
     ...(req.outputSchema === undefined ? {} : { outputSchema: req.outputSchema }),
@@ -318,7 +320,8 @@ class OpenCodeSessions implements OpenCodeRuntime {
     const next = systemFingerprint(a.agent, a.binding.system);
     const prepend = needsSystem(previous, next);
     const text = responsePrompt(prepend ? `${a.binding.system.trim()}\n\n${a.prompt}` : a.prompt, a.outputSchema);
-    const prompt = await this.host.sessions.prompt({ sessionID, text });
+    const files = await promptFiles(a.files);
+    const prompt = await this.host.sessions.prompt({ sessionID, text, ...(files.length === 0 ? {} : { files }) });
     if (prepend) await recordFingerprint(this.host, this.warn, sessionID, next);
     return prompt;
   }

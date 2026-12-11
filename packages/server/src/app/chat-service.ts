@@ -1,8 +1,9 @@
-import type { ChatMarks, ChatMessageRow, ChatRow } from "@arise/core";
+import type { ChatFile, ChatMarks, ChatMessageRow, ChatRow } from "@arise/core";
 import type { AgentRuntime } from "@arise/sdk/ports";
 import { startChatTurn } from "./chat-turn.js";
 import type { QuestService } from "./quest-service.js";
 import type { ChatActivity } from "./chat-activity.js";
+import { ChatFiles, type ChatUpload } from "./chat-files.js";
 
 export const DEFAULT_CHAT_AGENT = "arise";
 const TITLE_CHARS = 80;
@@ -36,11 +37,17 @@ export interface NewChatInput {
   title?: string | undefined;
   questId?: string | undefined;
   origin?: string | undefined;
+  files?: ChatUpload[] | undefined;
+}
+
+interface Queued {
+  text: string;
+  files: ChatFile[];
 }
 
 interface Live {
   activity?: ChatActivity;
-  queue: string[];
+  queue: Queued[];
   running: boolean;
   interrupted: boolean;
   drained: Promise<void>;
@@ -48,7 +55,8 @@ interface Live {
 }
 
 function titleOf(input: NewChatInput, agent: string): string {
-  const text = (input.title ?? input.text ?? "").trim().replace(/\s+/g, " ");
+  const named = (input.files ?? []).map((file) => file.name).join(", ");
+  const text = (input.title ?? (input.text?.trim() || named)).trim().replace(/\s+/g, " ");
   if (text === "") return `Chat with ${agent}`;
   return text.length > TITLE_CHARS ? `${text.slice(0, TITLE_CHARS - 1)}…` : text;
 }
@@ -59,6 +67,7 @@ function message(error: unknown): string {
 
 export class ChatService {
   private readonly live = new Map<string, Live>();
+  readonly files = new ChatFiles(() => this.engine.home);
 
   constructor(private readonly engine: QuestService) {}
 
@@ -76,8 +85,15 @@ export class ChatService {
       origin: input.origin,
     });
     const text = input.text?.trim() ?? "";
-    if (text !== "") this.send(chat.id, text);
-    return this.view(chat.id);
+    const files = input.files ?? [];
+    if (text === "" && files.length === 0) return this.view(chat.id);
+    try {
+      return this.send(chat.id, text, files);
+    } catch (error) {
+      this.files.remove(chat.id);
+      this.engine.store.chats.remove(chat.id);
+      throw error;
+    }
   }
 
   list(questId?: string): ChatView[] {
@@ -98,14 +114,15 @@ export class ChatService {
     return this.engine.store.chats.messages(id, limit, before);
   }
 
-  send(id: string, text: string): ChatView {
+  send(id: string, text: string, uploads: ChatUpload[] = []): ChatView {
     const chat = this.engine.store.chats.must(id);
     const body = text.trim();
-    if (body === "") throw new Error("message text is required");
+    if (body === "" && uploads.length === 0) throw new Error("message text is required");
+    const files = this.files.save(id, uploads);
     if (chat.closedAt !== null) this.engine.store.chats.reopen(id);
     if (chat.doneAt !== null) this.engine.store.chats.mark(id, { done: false });
-    this.engine.store.chats.addMessage(id, { role: "user", text: body });
-    this.enqueue(id, body);
+    this.engine.store.chats.addMessage(id, { role: "user", text: body, files });
+    this.enqueue(id, { text: body, files });
     return this.view(id);
   }
 
@@ -141,6 +158,7 @@ export class ChatService {
     if (this.engine.store.chats.get(id) === undefined) return false;
     await this.stop(id);
     this.live.delete(id);
+    this.files.remove(id);
     return this.engine.store.chats.remove(id);
   }
 
@@ -149,7 +167,7 @@ export class ChatService {
     for (const chat of this.engine.store.chats.open()) {
       const last = this.engine.store.chats.last(chat.id);
       if (last?.role !== "user" || this.live.has(chat.id)) continue;
-      this.enqueue(chat.id, last.text);
+      this.enqueue(chat.id, { text: last.text, files: last.files });
       resumed++;
     }
     return resumed;
@@ -174,7 +192,7 @@ export class ChatService {
       sessionId: chat.sessionId,
       queued: live?.queue.length ?? 0,
       costUsd: this.engine.store.chats.cost(chat.id),
-      preview: last === undefined ? null : last.text.slice(0, 200),
+      preview: last === undefined ? null : (last.text || last.files.map((file) => file.name).join(", ")).slice(0, 200),
       createdAt: chat.createdAt,
       updatedAt: chat.updatedAt,
       closedAt: chat.closedAt,
@@ -194,18 +212,18 @@ export class ChatService {
     return chat.closedAt === null ? "idle" : "closed";
   }
 
-  private enqueue(id: string, text: string): void {
+  private enqueue(id: string, item: Queued): void {
     const live = this.live.get(id) ?? { queue: [], running: false, interrupted: false, drained: Promise.resolve() };
     this.live.set(id, live);
-    live.queue.push(text);
+    live.queue.push(item);
     if (!live.running) live.drained = this.drain(id, live).catch((error: unknown) => this.fail(id, error));
   }
 
   private async drain(id: string, live: Live): Promise<void> {
     live.running = true;
     try {
-      for (let text = live.queue.shift(); text !== undefined; text = live.queue.shift()) {
-        await this.turn(id, live, text);
+      for (let item = live.queue.shift(); item !== undefined; item = live.queue.shift()) {
+        await this.turn(id, live, item);
       }
     } finally {
       live.running = false;
@@ -213,13 +231,14 @@ export class ChatService {
     }
   }
 
-  private async turn(id: string, live: Live, text: string): Promise<void> {
+  private async turn(id: string, live: Live, item: Queued): Promise<void> {
     live.interrupted = false;
     const chat = this.engine.store.chats.get(id);
     if (chat === undefined) return;
     live.activity = { step: "Starting", startedAt: Date.now(), finishedAt: null };
     try {
-      const turn = startChatTurn(this.engine, chat, text, (step) => {
+      const request = { text: this.files.prompt(id, item.text, item.files), files: this.files.agentFiles(id, item.files) };
+      const turn = startChatTurn(this.engine, chat, request, (step) => {
         if (live.activity) live.activity.step = step;
       });
       live.current = { runtime: turn.runtime, chat: id };

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { parseChatFiles } from "./chats.js";
 import { Store } from "./index.js";
 
 test("a chat keeps its messages in order and pages backwards", () => {
@@ -67,4 +68,25 @@ test("a chat is pinned and marked done without changing its activity time", () =
   expect(store.chats.mark("missing", {})).toBe(false);
   expect(store.chats.mark("missing", { pinned: true })).toBe(false);
   store.close();
+});
+
+test("a message keeps its attached files and reads none when absent", () => {
+  const store = new Store();
+  store.chats.create({ id: "c1", agent: "arise", title: "files" }, 1);
+  const files = [{ id: "f1", name: "shot.png", mime: "image/png", size: 42 }];
+  expect(store.chats.addMessage("c1", { role: "user", text: "look", files }, 2).files).toEqual(files);
+  store.chats.addMessage("c1", { role: "user", text: "plain", files: [] }, 3);
+  expect(store.chats.messages("c1").map((m) => m.files)).toEqual([files, []]);
+  expect(store.chats.files("c1")).toEqual(files);
+  expect(store.chats.files("other")).toEqual([]);
+  store.close();
+});
+
+test("stored file lists ignore malformed entries", () => {
+  expect(parseChatFiles(null)).toEqual([]);
+  expect(parseChatFiles("not json")).toEqual([]);
+  expect(parseChatFiles('{"id":"x"}')).toEqual([]);
+  expect(parseChatFiles('[null,{"id":"a"},{"id":"b","name":"n","mime":"text/plain","size":1}]')).toEqual([
+    { id: "b", name: "n", mime: "text/plain", size: 1 },
+  ]);
 });

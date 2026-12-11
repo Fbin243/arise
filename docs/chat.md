@@ -31,6 +31,14 @@ These are chat-turn phases, not pipeline steps: linking a quest does not make
 the chat part of that quest's pipeline. Completed durations stop ticking;
 live clocks stop when the bubble is hidden. Activity is transient and may be
 absent for sessions from before daemon startup.
+Attach files and images with the paperclip button, by dropping them on the
+composer or by pasting an image. Pending files show as chips (images with a
+thumbnail) above the message and can be removed before sending; a message may
+consist of files alone. Each message takes at most 8 files, 10 MB per file and
+20 MB in total. Sent messages show their images and file links in the thread.
+The agent reads the files from `$ARISE_HOME/chat-files/`, and models on the
+OpenCode runtime also receive images and PDFs directly.
+
 Every chat composer sends with **Enter** and adds a line with **Shift+Enter**;
 there is no Send button and no Cmd/Ctrl modifier is required. Empty drafts,
 IME composition and pending submissions do not send another message.

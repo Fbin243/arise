@@ -1,4 +1,5 @@
 import { type ApiClient, ApiError, type Data, createApiClient, unwrap } from "@arise/client";
+import type { ChatUpload } from "./chat-files";
 
 type R = ApiClient["api"];
 
@@ -193,9 +194,10 @@ export const api = {
       ...(page.limit === undefined ? {} : { limit: String(page.limit) }),
     },
   })),
-  createChat: (agent: string, text: string, quest?: string) =>
-    unwrap(http().api.chats.$post({ json: { agent, text, ...(quest === undefined ? {} : { quest }) } })),
-  sendChat: (id: string, text: string) => unwrap(http().api.chats[":id"].messages.$post({ param: { id }, json: { text } })),
+  createChat: (agent: string, text: string, quest?: string, files: ChatUpload[] = []) =>
+    unwrap(http().api.chats.$post({ json: { agent, text, ...(quest === undefined ? {} : { quest }), ...(files.length === 0 ? {} : { files }) } })),
+  sendChat: (id: string, text: string, files: ChatUpload[] = []) =>
+    unwrap(http().api.chats[":id"].messages.$post({ param: { id }, json: { text, ...(files.length === 0 ? {} : { files }) } })),
   interruptChat: (id: string) => unwrap(http().api.chats[":id"].interrupt.$post({ param: { id } })),
   stopChat: (id: string) => unwrap(http().api.chats[":id"].stop.$post({ param: { id } })),
   markChat: (id: string, marks: { pinned?: boolean; done?: boolean }) =>

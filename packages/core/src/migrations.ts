@@ -111,4 +111,5 @@ INSERT OR IGNORE INTO quest_labels(quest_id, key, value)
   CONVERSATION_INDEX_SQL,
   CHATS_SQL,
   CHAT_MARKS_SQL,
+  "ALTER TABLE chat_messages ADD COLUMN files_json TEXT;",
 ];

@@ -90,3 +90,53 @@ test("the chat transcript reads the bound agent session", async () => {
   const other = broken.engine.chats.create({ agent: "worker" });
   expect((await broken.app.request(`/api/chats/${other.id}/transcript`)).status).toBe(502);
 });
+
+test("the chat routes accept attached files and serve them back safely", async () => {
+  const t = setup({ replies: { worker: ["ok", "ok"] } });
+  const png = Buffer.from([137, 80, 78, 71]).toString("base64");
+  const html = Buffer.from("<script>alert(1)</script>").toString("base64");
+  const created = await t.app.request("/api/chats", json({ agent: "worker", files: [{ name: "shot.png", mime: "image/png", data: png }] }));
+  expect(created.status).toBe(201);
+  const chat = (await created.json()) as { id: string };
+  const sent = await t.app.request(
+    `/api/chats/${chat.id}/messages`,
+    json({ text: "", files: [{ name: "page.html", mime: "text/html", data: html }] }),
+  );
+  expect(sent.status).toBe(200);
+  await t.engine.chats.idle();
+  const read = (await (await t.app.request(`/api/chats/${chat.id}`)).json()) as {
+    messages: { role: string; files: { id: string; name: string; mime: string; size: number }[] }[];
+  };
+  const [image, page] = read.messages.filter((m) => m.role === "user").flatMap((m) => m.files);
+  expect(image).toMatchObject({ name: "shot.png", mime: "image/png", size: 4 });
+  expect(page).toMatchObject({ name: "page.html", mime: "text/html" });
+  const served = await t.app.request(`/api/chats/${chat.id}/files/${image?.id ?? ""}`);
+  expect(served.status).toBe(200);
+  expect(served.headers.get("content-type")).toBe("image/png");
+  expect(served.headers.get("content-disposition")).toStartWith("inline;");
+  expect(new Uint8Array(await served.arrayBuffer())).toEqual(new Uint8Array([137, 80, 78, 71]));
+  const download = await t.app.request(`/api/chats/${chat.id}/files/${page?.id ?? ""}`);
+  expect(download.headers.get("content-type")).toBe("application/octet-stream");
+  expect(download.headers.get("content-disposition")).toStartWith("attachment;");
+  expect(download.headers.get("x-content-type-options")).toBe("nosniff");
+  expect((await t.app.request(`/api/chats/${chat.id}/files/../../etc`)).status).toBe(404);
+  expect((await t.app.request(`/api/chats/${chat.id}/files/${crypto.randomUUID()}`)).status).toBe(404);
+  expect((await t.app.request(`/api/chats/other/files/${image?.id ?? ""}`)).status).toBe(404);
+  if (image !== undefined) await Bun.file(t.engine.chats.files.pathOf(chat.id, image)).delete();
+  expect((await t.app.request(`/api/chats/${chat.id}/files/${image?.id ?? ""}`)).status).toBe(404);
+});
+
+test("the chat routes reject empty, malformed and oversized attachments", async () => {
+  const t = setup();
+  const chat = (await (await t.app.request("/api/chats", json({}))).json()) as { id: string };
+  expect((await t.app.request(`/api/chats/${chat.id}/messages`, json({ files: [] }))).status).toBe(400);
+  const bad = await t.app.request(`/api/chats/${chat.id}/messages`, json({ files: [{ name: "a", data: "%%" }] }));
+  expect(bad.status).toBe(400);
+  expect(((await bad.json()) as { error: string }).error).toContain("not valid base64");
+  const many = Array.from({ length: 9 }, () => ({ name: "a", data: "" }));
+  expect((await t.app.request(`/api/chats/${chat.id}/messages`, json({ files: many }))).status).toBe(400);
+  const big = Buffer.alloc(10 * 1024 * 1024 + 1).toString("base64");
+  expect((await t.app.request(`/api/chats/${chat.id}/messages`, json({ files: [{ name: "big", data: big }] }))).status).toBe(413);
+  expect((await t.app.request("/api/chats", json({ agent: "worker", files: [{ name: "big", data: big }] }))).status).toBe(413);
+  expect((await t.app.request("/api/chats/nope/messages", json({ files: [{ name: "a", data: "" }] }))).status).toBe(404);
+});

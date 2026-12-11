@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ChatSession } from "../api";
+import { encodeFiles } from "../chat-files";
 import { buildHash } from "../router";
 import { ChatThread } from "./ChatThread";
 import { hint, reason } from "../ui";
@@ -27,9 +28,10 @@ function useConversation(questId: string | undefined, active: boolean) {
   if (selection.id === undefined) current = scoped.find((session) => session.status !== "closed") ?? scoped[0];
   if (selection.id === undefined && chats.isSuccess) setSelection({ ...selection, id: current?.id ?? null });
   const send = useMutation({
-    mutationFn: (message: string) => {
+    mutationFn: async ({ message, files }: { message: string; files: File[] }) => {
       if (selection.id && !current) throw new Error("Conversation unavailable. Select another Arise conversation.");
-      return current === undefined ? api.createChat("arise", message, selection.questId) : api.sendChat(current.id, message);
+      const uploads = await encodeFiles(files);
+      return current === undefined ? api.createChat("arise", message, selection.questId, uploads) : api.sendChat(current.id, message, uploads);
     },
     onSuccess: async (chat) => {
       setSelection({ id: chat.id, questId: chat.questId ?? undefined });
@@ -93,7 +95,7 @@ export function AriseConversation({ questId, active }: { questId: string | undef
     </div>
      {(send.error ?? mark.error ?? chats.error) && <p role="alert" className={`${reason} text-bad`}>{(send.error ?? mark.error ?? chats.error)?.message}</p>}
      <QuestChatComposer draft={{ value: text, onChange: setText }} label="Message Arise" enterSends compact
-       send={(message, accepted) => send.mutate(message, { onSuccess: accepted })} control={control}
+       send={(message, accepted, files) => send.mutate({ message, files }, { onSuccess: accepted })} control={control}
        canSend={chats.isSuccess && !send.isPending && !change.isPending} controlling={change.isPending} notice={notice} />
     </div>
   </div>;
