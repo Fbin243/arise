@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file. The format is b
 - Transcript sticky headings and Jump to latest stay below Notifications. Native scrollbar tracks no longer overlap nested panes; a shared thin indicator appears while scrolling without reserving a gutter.
 - Timeline log groups no longer automatically collapse or lose mounted rows while scrolling. Scroll indicators stay within their pane's stacking context and visible bounds instead of covering other UI.
 - Chat log rows stay inside the chat panel while the agent runs: long tool names and diff summaries truncate with an ellipsis and a full-text tooltip instead of scrolling past the panel background, and status marks stay in one column. Log-label borders no longer pass through a hover brightness filter.
+- Sending a chat message no longer reopens the previous run's collapsed logs before the new run's logs appear; only the new run's logs open automatically.
 - The Arise chat bubble keeps its solid background and hit area on hover and while open, without scaling or brightness filters.
 
 ### Changed
