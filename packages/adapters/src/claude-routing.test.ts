@@ -63,6 +63,9 @@ test("all native session operations route to their persisted account even outsid
     await routed.sessions.context({ sessionID: "session-a" });
     await routed.message.list({ sessionID: "session-b", limit: 10 });
     await routed.permission.reply({ sessionID: "session-a", requestID: "ask", decision: "reject" });
+    const { url, request } = routed.endpoint;
+    await request(`${url}/api/session/session-b/form`);
+    await request(`${url}/api/session/session-b/form/choice/reply`, { method: "POST" });
     await routed.sessions.switchModel({ sessionID: "session-a", model: { providerID: "claude-agent", id: "same-model" } });
     await routed.sessions.get({ sessionID: "legacy" });
     expect(calls).toContain("a:POST:/api/session/session-a/prompt");
@@ -70,6 +73,8 @@ test("all native session operations route to their persisted account even outsid
     expect(calls).toContain("a:GET:/api/session/session-a/context");
     expect(calls).toContain("b:GET:/api/session/session-b/message");
     expect(calls).toContain("a:POST:/api/session/session-a/permission/ask/reply");
+    expect(calls).toContain("b:GET:/api/session/session-b/form");
+    expect(calls).toContain("b:POST:/api/session/session-b/form/choice/reply");
     expect(calls).toContain("base:GET:/api/session/legacy");
     await pool.close();
     const restored = new ClaudeWorkers(

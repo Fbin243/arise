@@ -2,6 +2,7 @@ import type { EnginePorts, Registries, RuntimeRegistry, Telemetry } from "@arise
 import type { Channel } from "@arise/sdk/plugin";
 import type { AppEnv } from "./env.js";
 import type { ModuleHost } from "./module-host.js";
+import type { PendingFormsOf } from "./runtime-form-view.js";
 
 export interface PackOptions {
   githubBase?: string;
@@ -26,6 +27,7 @@ export interface ServiceOptions {
   tickMs?: number;
   random?: () => number;
   runtimes: () => RuntimeRegistry;
+  pendingForms?: PendingFormsOf;
   telemetry?: Telemetry;
   packs?: PackOptions;
   onRegistriesReload?: (registries: Registries[]) => void;

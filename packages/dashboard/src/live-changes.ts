@@ -4,7 +4,7 @@ import { isRecord } from "./json";
 type Match = (key: QueryKey) => boolean;
 
 const questFamilies = ["quests", "quest", "timeline", "transcript", "watches"];
-const questDataEntities = new Set(["quest_facts", "quest_steps", "step_outputs", "step_state"]);
+const questDataEntities = new Set(["quest_facts", "quest_steps", "step_outputs", "step_state", "runtime_forms"]);
 
 export function fallbackKey(key: QueryKey): boolean {
   switch (key[0]) {

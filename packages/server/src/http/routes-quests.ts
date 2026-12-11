@@ -109,6 +109,7 @@ export function questRoutes(d: QuestRouteDeps) {
     )
     .get("/quests/:id", (c) => {
       const detail = engine.queries.detail(c.req.param("id"));
+      if (detail?.runtimeForms !== undefined) c.header("Cache-Control", "no-store");
       return detail ? c.json(detail) : c.json({ error: "not found" }, 404);
     })
     .get("/quests/:id/steps/:step/output", (c) => {

@@ -9,7 +9,6 @@ import { useFindDocuments } from "./page-find-index";
 import { Collapsible } from "./components/Collapsible";
 import { LoadingIndicator } from "./components/EmptyState";
 import { TypingIndicator } from "./components/TypingIndicator";
-import { RuntimeQuestions } from "./RuntimeQuestions";
 import { DeferredDetails } from "./components/DeferredDetails";
 import { TranscriptNavigation, TranscriptViewport } from "./TranscriptViewport";
 import { formatDateTime } from "./time";
@@ -258,17 +257,15 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
 }, sameSessionView);
 
 interface BodyProps {
-  questId: string;
   turns: readonly TranscriptTurn[];
   activeSessionId?: string | null;
   activeAgents?: readonly RunningTranscriptAgent[];
 }
 
-const Body = memo(function Body({ questId, turns, activeSessionId, activeAgents }: BodyProps) {
+const Body = memo(function Body({ turns, activeSessionId, activeAgents }: BodyProps) {
   const active = useMemo(() => activeTranscriptTurns(turns, activeAgents, activeSessionId), [turns, activeAgents, activeSessionId]);
   const jobs = useMemo(() => backgroundJobs(turns.flatMap((turn) => turn.entries)), [turns]);
   if (turns.length === 0) return <div className={transcriptEmpty}>Waiting for logs…</div>;
-  const latest = new Map(turns.map((turn) => [turn.session.sessionId, turn.id]));
   const tail = turns.findLast((turn) => turn.entries.length > 0)?.id;
   return (
     <BackgroundJobs.Provider value={jobs}>
@@ -276,7 +273,6 @@ const Body = memo(function Body({ questId, turns, activeSessionId, activeAgents 
         <ol data-transcript-turns="" aria-label="Log turn order" className="m-0 list-none p-0">
           {turns.map((turn, index) => (
             <li key={turn.id} data-transcript-turn={turn.id} data-log-turn={index + 1} data-log-session={turn.session.sessionId} className="min-w-0">
-              {latest.get(turn.session.sessionId) === turn.id && <RuntimeQuestions questId={questId} sessionId={turn.session.sessionId} active={active.has(turn.id)} />}
               <TranscriptSessionView session={turn.session} turn={{ ...turn, order: index + 1 }} active={active.has(turn.id)} isTail={turn.id === tail} />
             </li>
           ))}
@@ -341,7 +337,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({ questId, running 
       {error && <div className="py-1.5 text-bad">{error.message}</div>}
       <TranscriptViewport key={questId} open={open} live={running}>
         {!turns && !error && <div className={transcriptEmpty}>Loading logs…</div>}
-        {renderTurns ? renderTurns(turns ?? []) : turns && <Body questId={questId} turns={turns} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
+        {renderTurns ? renderTurns(turns ?? []) : turns && <Body turns={turns} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
       </TranscriptViewport>
     </Collapsible>
   );

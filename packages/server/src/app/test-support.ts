@@ -58,6 +58,8 @@ export function setup(
     dbPath?: string;
     modules?: ServiceOptions["modules"];
     janitor?: ProcessJanitor;
+    pendingForms?: ServiceOptions["pendingForms"];
+    forms?: HttpDeps["forms"];
   } = {},
 ) {
   const { telemetry, onRegistriesReload, staticHandler } = hooks;
@@ -83,6 +85,7 @@ export function setup(
     home,
     env: createEnv(readProcessEnv()),
     runtimes: () => fake.runtimeRegistry,
+    ...(hooks.pendingForms === undefined ? {} : { pendingForms: hooks.pendingForms }),
     ...(hooks.modules === undefined ? {} : { modules: hooks.modules }),
     ...(telemetry === undefined ? {} : { telemetry }),
     ...(onRegistriesReload === undefined ? {} : { onRegistriesReload }),
@@ -101,6 +104,7 @@ export function setup(
     stopFile: join(dir, "STOP"),
     staticHandler,
     janitor: hooks.janitor,
+    ...(hooks.forms === undefined ? {} : { forms: hooks.forms }),
     ...(transcript === undefined ? {} : { transcript }),
   });
   const app = new Hono()

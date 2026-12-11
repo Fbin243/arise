@@ -88,7 +88,12 @@ const statusLabels: Record<string, string> = {
   awaiting_plan: "awaiting plan",
 };
 
-export function statusLabel(status: string): string {
+export function isQuestLive(quest: { activity: string; waitingOnRuntime?: boolean | undefined }): boolean {
+  return quest.activity === "active" || quest.waitingOnRuntime === true;
+}
+
+export function statusLabel(status: string, waitingOnRuntime?: boolean): string {
+  if (waitingOnRuntime) return "Waiting for you";
   return statusLabels[status] ?? status.replace(/_/g, " ");
 }
 

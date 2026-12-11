@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Pending runtime questions appear below quest approvals, outside the execution timeline, and mark the quest as waiting for input while live updates continue.
 - Quest board cards show the human-input reason once, without a duplicate Doctor error or a Stuck badge. Doctor findings remain available in Quest Details.
 - Dashboard notifications use a bell icon with an unread-count badge, hidden at zero and capped at `99+`.
 - Agents get an animal avatar: the dashboard picks a random animal (100 hand-drawn silhouettes) and color when an agent is created and stores it as `avatar: { animal, color }` in the agent config; agents without one get a stable avatar derived from their id. Avatars show in the agents list, the chat header and agent chat bubbles, which are now borderless. The agent rank badges and rank filter are removed.

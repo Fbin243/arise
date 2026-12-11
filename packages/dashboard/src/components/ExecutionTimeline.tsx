@@ -6,7 +6,6 @@ import { useScope } from "../scope";
 import { executionRows, executions, type Execution, type ExecutionRow } from "../execution-timeline";
 import { formatDuration } from "../lanes";
 import { useNow } from "../pages/QuestBoard";
-import { RuntimeQuestions } from "../RuntimeQuestions";
 import { activeSegments, reuseSegments, sessionSegments, type SessionSegment } from "../session-segments";
 import { TranscriptSessionView } from "../TranscriptPanel";
 import { activeTranscriptTurns, type RunningTranscriptAgent, type TranscriptTurn } from "../transcript";
@@ -115,7 +114,6 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
   const rows = useMemo(() => executionRows(runs, segments).filter((row) => stepId === null || row.execution === undefined || row.execution.stepId === stepId), [runs, segments, stepId]);
   const active = useMemo(() => activeSegments(segments, activeTranscriptTurns(turns, activeAgents)), [segments, turns, activeAgents]);
   const jobs = useMemo(() => backgroundJobs(turns.flatMap((turn) => turn.entries)), [turns]);
-  const latest = new Map(segments.map((turn) => [turn.session.sessionId, turn.id]));
   const tail = segments.findLast((turn) => turn.entries.length > 0)?.id;
   const stepsById = useMemo(() => new Map(timeline.steps.map((step) => [step.id, step])), [timeline.steps]);
   const costs = useMemo(() => {
@@ -134,7 +132,6 @@ export const ExecutionTimeline = memo(function ExecutionTimeline({ questId, turn
         {rows.map((row, index) => <li key={row.id} data-transcript-turn={row.id} data-log-turn={row.turn ? index + 1 : undefined} data-log-session={row.turn?.session.sessionId} className="relative min-w-0 pb-1 before:absolute before:top-5 before:bottom-0 before:left-7 before:border-l before:border-line last:before:hidden">
           {row.turn ? <>
             <TranscriptSessionView session={row.turn.session} turn={{ ...row.turn, order: index + 1 }} active={active.has(row.turn.id)} isTail={row.turn.id === tail} headingKey={`${row.execution?.id}:${row.execution?.state}:${row.execution?.ended}:${costs.get(row.execution?.stepId ?? "")}:${avatars.get(row.turn.session.agent)?.animal}:${avatars.get(row.turn.session.agent)?.color}`} heading={<RowHeading row={row} order={index + 1} active={active.has(row.turn.id)} avatar={avatars.get(row.turn.session.agent)} cost={costs.get(row.execution?.stepId ?? "")} />} />
-            {latest.get(row.turn.session.sessionId) === row.turn.id && <div className="ml-13 mr-3"><RuntimeQuestions questId={questId} sessionId={row.turn.session.sessionId} active={active.has(row.turn.id)} /></div>}
           </> : <>
             <div className="px-3 py-1.5"><RowHeading row={row} order={index + 1} active={activeAgents !== undefined && row.execution?.ended === null} avatar={avatars.get(row.execution?.agent ?? "")} cost={costs.get(row.execution?.stepId ?? "")} /></div>
             <StepIoFor questId={questId} step={ioStep(row.execution)} />

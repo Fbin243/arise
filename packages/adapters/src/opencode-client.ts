@@ -15,6 +15,7 @@ type Client = ReturnType<typeof RemoteClient.make>;
 export type Host = Client & {
   sessions: Client["session"];
   endpoint?: { url: string; headers: Record<string, string>; request: typeof fetch };
+  formsEndpoint?: Host["endpoint"];
   nativeAccounts?: ClaudeAccounts;
   listModels?: () => Promise<Awaited<ReturnType<Client["model"]["list"]>> & { errors: { provider: string; message: string }[] }>;
   prepareNative?: (directory: string) => Promise<void>;

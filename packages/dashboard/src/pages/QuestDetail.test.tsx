@@ -268,7 +268,8 @@ test("freeform answers preserve their draft when approval fails and refresh the 
 
 test("quest drafts survive data refresh and failed submits without rebuilding large log history", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["quest", "q"], quest);
+  const guidanceQuest = { ...quest, activity: "waiting_input" };
+  client.setQueryData(["quest", "q"], guidanceQuest);
   client.setQueryData(["transcript", "q"], { sessions: [session] });
   client.setQueryData(["timeline", "q"], { transitions: [], costs: [] });
   let fail = true;
@@ -281,7 +282,7 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
     }
     if (request.url.endsWith("/transcript")) return Response.json({ sessions: [session] });
     if (request.url.endsWith("/forms")) return Response.json({ forms: [] });
-    return Response.json(quest);
+    return Response.json(guidanceQuest);
   }));
   const host = document.createElement("div");
   document.body.append(host);
@@ -297,7 +298,7 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
     const calls = turns.mock.calls.length;
     for (const character of "keep draft") await edit(guidance, guidance.value + character);
     await edit(steer, "independent draft");
-    await act(async () => client.setQueryData(["quest", "q"], { ...quest, title: "Updated quest" }));
+    await act(async () => client.setQueryData(["quest", "q"], { ...guidanceQuest, title: "Updated quest" }));
     expect(guidance.value).toBe("keep draft");
     expect(steer.value).toBe("independent draft");
     expect(turns.mock.calls.length).toBe(calls);

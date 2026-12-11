@@ -110,6 +110,8 @@ export interface RuntimeForm {
     description?: string | undefined;
     type: string;
     custom?: boolean | undefined;
+    minItems?: number | undefined;
+    maxItems?: number | undefined;
     options?: { value: string; label: string; description?: string | undefined }[] | undefined;
   }[];
 }

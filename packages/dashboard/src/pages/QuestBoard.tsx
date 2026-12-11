@@ -5,7 +5,7 @@ import type { StepStatus } from "../api";
 import type { FindRow } from "../paging-find";
 import { progressStates, type StepTone } from "../progress";
 import { LANES, STAGES, groupByLane, isNaming, stageIndex, stageState, timeAgo } from "../lanes";
-import { cardEdge, chip, ghostButton, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
+import { cardEdge, chip, ghostButton, isQuestLive, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
 
 const progressTone: Record<StepTone, string> = {
   ok: "bg-ok",
@@ -45,7 +45,7 @@ function Age({ updatedAt }: { updatedAt: number }) {
 const Card = memo(function Card({ q, onOpen, active, find }: {
   q: Quest; onOpen: (id: string) => void; active: boolean; find?: FindRow | undefined;
 }) {
-  const running = q.activity === "active";
+  const running = isQuestLive(q);
   const pr = prOf(q);
   const edge = active ? "border-accent border-l-accent bg-accent/6" : `border-line ${cardEdge[q.lane]} bg-panel hover:border-line-2`;
   return (
@@ -79,7 +79,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
       )}
       <Stepper stage={q.stage} progress={q.progress} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className={`min-w-0 max-w-full wrap-anywhere ${pill(q.status)}`}>{statusLabel(q.status)}</span>
+        <span className={`min-w-0 max-w-full wrap-anywhere ${pill(q.status)}`}>{statusLabel(q.status, q.waitingOnRuntime)}</span>
         {pr && <span className={`min-w-0 max-w-full wrap-anywhere ${chip}`}>PR #{pr.number}</span>}
       </div>
       {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
