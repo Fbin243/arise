@@ -25,6 +25,26 @@ test("the chat routes create, list, read, message and stop a chat", async () => 
   expect((await t.app.request(`/api/chats/${chat.id}`)).status).toBe(404);
 });
 
+interface Page {
+  messages: { id: number; text: string }[];
+}
+
+test("the chat read pages messages backwards by limit and before cursor", async () => {
+  const t = setup();
+  const chat = t.engine.chats.create({ agent: "worker" });
+  for (const text of ["a", "b", "c", "d", "e"]) t.engine.store.chats.addMessage(chat.id, { role: "user", text });
+  const read = async (query: string) => (await (await t.app.request(`/api/chats/${chat.id}?${query}`)).json()) as Page;
+  const latest = await read("limit=2");
+  expect(latest.messages.map((m) => m.text)).toEqual(["d", "e"]);
+  const older = await read(`limit=2&before=${latest.messages[0]?.id}`);
+  expect(older.messages.map((m) => m.text)).toEqual(["b", "c"]);
+  const start = await read(`limit=2&before=${older.messages[0]?.id}`);
+  expect(start.messages.map((m) => m.text)).toEqual(["a"]);
+  expect((await read("")).messages).toHaveLength(5);
+  expect((await t.app.request(`/api/chats/${chat.id}?limit=0`)).status).toBe(400);
+  expect((await t.app.request(`/api/chats/${chat.id}?limit=101`)).status).toBe(400);
+});
+
 test("the chat routes reject unknown chats, quests and empty messages", async () => {
   const t = setup();
   expect((await t.app.request("/api/chats/nope")).status).toBe(404);

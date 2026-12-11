@@ -90,9 +90,9 @@ export class ChatService {
     return this.viewOf(this.engine.store.chats.must(id));
   }
 
-  messages(id: string, before?: number): ChatMessageRow[] {
+  messages(id: string, before?: number, limit = 100): ChatMessageRow[] {
     this.engine.store.chats.must(id);
-    return this.engine.store.chats.messages(id, 100, before);
+    return this.engine.store.chats.messages(id, limit, before);
   }
 
   send(id: string, text: string): ChatView {

@@ -13,7 +13,10 @@ export interface ChatRouteDeps {
 const createBody = z.object({ agent: optionalText, text: optionalText, title: optionalText, quest: optionalText });
 const sendBody = z.object({ text: requiredText("text") });
 const listQuery = z.object({ quest: z.string().optional() });
-const pageQuery = z.object({ before: z.coerce.number().int().positive().optional() });
+const pageQuery = z.object({
+  before: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
 
 function failure(error: unknown) {
   return { error: error instanceof Error ? error.message : String(error) };
@@ -35,7 +38,8 @@ export function chatRoutes(d: ChatRouteDeps) {
     .get("/chats/:id", valid("query", pageQuery), (c) => {
       const chat = chats.get(c.req.param("id"));
       if (chat === undefined) return c.json({ error: "not found" }, 404);
-      return c.json({ chat, messages: chats.messages(chat.id, c.req.valid("query").before) }, 200);
+      const page = c.req.valid("query");
+      return c.json({ chat, messages: chats.messages(chat.id, page.before, page.limit) }, 200);
     })
     .post("/chats/:id/messages", valid("json", sendBody), (c) => {
       if (chats.get(c.req.param("id")) === undefined) return c.json({ error: "not found" }, 404);

@@ -84,7 +84,8 @@ function layout(viewport: HTMLElement) {
       for (const observer of observers) observer.notify();
     });
   };
-  return { scroll, resize };
+  const grow = (to: number) => { height = to; };
+  return { scroll, resize, grow };
 }
 
 async function mount(questTab = true) {
@@ -253,6 +254,145 @@ test("standalone chat still jumps on message count changes", async () => {
     await view.append();
     expect(view.viewport.scrollTop).toBe(900);
     expect(view.jump()).toBeNull();
+  } finally {
+    await view.close();
+  }
+});
+
+function chatServer(total: number) {
+  const history = Array.from({ length: total }, (_, index) => message(index + 1));
+  const requests: string[] = [];
+  let onOlder = () => {};
+  const failures = { older: 0 };
+  const fetcher = async (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname.endsWith("/transcript")) return Response.json({ sessions: [] });
+    if (!url.pathname.startsWith("/api/chats/")) return Response.json({ items: [] });
+    requests.push(url.search);
+    const before = Number(url.searchParams.get("before") ?? Number.POSITIVE_INFINITY);
+    const limit = Number(url.searchParams.get("limit") ?? 100);
+    if (url.searchParams.has("before") && failures.older > 0) {
+      failures.older -= 1;
+      return Response.json({ error: "history unavailable" }, { status: 502 });
+    }
+    if (url.searchParams.has("before")) onOlder();
+    return Response.json({ chat: { ...chat, status: "idle" }, messages: history.filter((m) => m.id < before).slice(-limit) });
+  };
+  return { history, requests, failures, fetcher, older: (callback: () => void) => { onOlder = callback; } };
+}
+
+async function mountPaged(total: number, followWhilePinned = true) {
+  const server = chatServer(total);
+  setHttpClient(createApiClient("http://chat-thread.test", server.fetcher));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<QueryClientProvider client={client}><ChatThread id={chat.id} followWhilePinned={followWhilePinned} /></QueryClientProvider>));
+  await act(async () => { await Bun.sleep(20); });
+  const list = required<HTMLOListElement>(host, 'ol[aria-label="Conversation messages"]');
+  const viewport = list.closest<HTMLElement>(".overflow-y-auto");
+  if (!viewport) throw new Error("Missing conversation viewport");
+  const settle = () => act(async () => { await Bun.sleep(20); });
+  return {
+    server, client, host, list, viewport, settle, ...layout(viewport),
+    close: async () => { await act(async () => root.unmount()); client.clear(); host.remove(); },
+  };
+}
+
+test("a 10,000 message chat renders only the latest page and loads older pages on scroll without moving the reader", async () => {
+  const view = await mountPaged(10_000);
+  try {
+    expect(view.list.children).toHaveLength(40);
+    expect(view.list.firstElementChild?.textContent).toContain("Message 9961");
+    expect(view.list.lastElementChild?.textContent).toContain("Message 10000");
+    expect(view.server.requests).toEqual(["?limit=40"]);
+    await view.resize(1000);
+    expect(view.viewport.scrollTop).toBe(800);
+    await view.scroll(500);
+    expect(view.server.requests).toHaveLength(1);
+    view.server.older(() => view.grow(2000));
+    await view.scroll(60);
+    await view.settle();
+    expect(view.server.requests).toEqual(["?limit=40", "?before=9961&limit=40"]);
+    expect(view.list.children).toHaveLength(80);
+    expect(view.list.firstElementChild?.textContent).toContain("Message 9921");
+    expect(view.viewport.scrollTop).toBe(1060);
+    expect(view.host.querySelector('[role="status"][aria-label="Loading older messages"]')).toBeNull();
+    expect(view.host.textContent).toContain("Load older messages");
+    view.server.history.push(message(10_001));
+    await act(async () => {
+      await view.client.invalidateQueries({ queryKey: ["chat", chat.id] });
+      await Bun.sleep(20);
+    });
+    expect(view.list.children).toHaveLength(81);
+    expect(view.list.lastElementChild?.textContent).toContain("Message 10001");
+    expect(view.viewport.scrollTop).toBe(1060);
+  } finally {
+    await view.close();
+  }
+});
+
+test("older history stops at the start of the conversation", async () => {
+  const view = await mountPaged(50, false);
+  try {
+    expect(view.list.children).toHaveLength(40);
+    view.server.older(() => view.grow(1300));
+    await view.scroll(10);
+    await view.settle();
+    expect(view.list.children).toHaveLength(50);
+    expect(view.viewport.scrollTop).toBe(310);
+    expect(view.host.textContent).toContain("Start of conversation");
+    expect(view.host.textContent).not.toContain("Load older messages");
+    await view.scroll(0);
+    await view.settle();
+    expect(view.server.requests).toEqual(["?limit=40", "?before=11&limit=40"]);
+  } finally {
+    await view.close();
+  }
+});
+
+test("a short chat shows neither a load control nor a start marker", async () => {
+  const view = await mountPaged(3);
+  try {
+    expect(view.list.children).toHaveLength(3);
+    expect(view.host.textContent).not.toContain("Load older messages");
+    expect(view.host.textContent).not.toContain("Start of conversation");
+  } finally {
+    await view.close();
+  }
+});
+
+test("a failed older page waits for an explicit retry instead of refetching on every scroll", async () => {
+  const view = await mountPaged(100, false);
+  try {
+    view.server.failures.older = 1;
+    await view.scroll(10);
+    await view.settle();
+    expect(required<HTMLElement>(view.host, '[role="alert"]').textContent).toContain("history unavailable");
+    await view.scroll(5);
+    await view.settle();
+    expect(view.server.requests).toHaveLength(2);
+    const retry = [...view.host.querySelectorAll("button")].find((button) => button.textContent === "Load older messages");
+    if (!retry) throw new Error("Missing retry");
+    view.server.older(() => view.grow(4000));
+    await act(async () => { retry.click(); await Bun.sleep(20); });
+    expect(view.list.children).toHaveLength(80);
+    expect(view.host.querySelector('[role="alert"]')).toBeNull();
+  } finally {
+    await view.close();
+  }
+});
+
+test("a page that leaves the reader near the top loads the next one without another scroll", async () => {
+  const view = await mountPaged(130, false);
+  try {
+    await view.scroll(10);
+    await view.settle();
+    await view.settle();
+    expect(view.list.children).toHaveLength(130);
+    expect(view.server.requests).toEqual(["?limit=40", "?before=91&limit=40", "?before=51&limit=40", "?before=11&limit=40"]);
+    expect(view.host.textContent).toContain("Start of conversation");
   } finally {
     await view.close();
   }
