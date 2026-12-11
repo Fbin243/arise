@@ -141,7 +141,13 @@ test("quest detail is inline content with an always available Kanban back action
   try {
     await act(async () => root.render(<QueryClientProvider client={client}><Detail id="missing" onClose={() => undefined} /></QueryClientProvider>));
     expect(container.querySelector('[aria-label="Quest detail"]')).not.toBeNull();
-    expect(container.textContent).toContain("Back to Kanban");
+    const back = container.querySelector<HTMLButtonElement>('button[aria-label="Back to Kanban"]');
+    expect(back?.title).toBe("Back to Kanban");
+    expect(back?.hasAttribute("data-icon-button")).toBe(true);
+    expect(back?.hasAttribute("data-back")).toBe(true);
+    expect(back?.getAttribute("data-shortcut-action")).toBe("back");
+    expect(back?.querySelector("svg")).not.toBeNull();
+    expect(back?.textContent).not.toContain("←");
     expect(container.querySelector("dialog,.fixed")).toBeNull();
     expect(document.body.style.overflow).toBe("");
   } finally {

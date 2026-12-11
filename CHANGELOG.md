@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Quest details use an icon-only Back to Kanban button with the same label, tooltip and `u` shortcut.
+- Cron, configuration, registry and extension views apply newer data automatically instead of showing an Updated, reload button. Updates wait while an editor is focused, has unsaved changes or is saving, and a save conflict still asks before discarding the draft.
 - Pending runtime questions appear below quest approvals, outside the execution timeline, and mark the quest as waiting for input while live updates continue.
 - Loading and running states share the agent's rotating rune across the dashboard and desktop startup, replacing spinners, pulsing markers and skeleton shimmer. Message replies keep their three-dot typing animation; both respect reduced motion.
 - The Arise conversation sidebar supports pointer and keyboard resizing, single-line titles, a bottom New chat button and an internal collapse rail. Visible running sessions show a reduced-motion-aware activity indicator, the runtime's current tool or phase and elapsed turn time.

@@ -400,7 +400,7 @@ test("config loading and load errors have clear states and retry", async () => {
   expect(container.querySelector("textarea")?.value).toBe("");
 });
 
-test("an incoming read is held off after focusing the editor, until explicitly discarding a dirty draft", async () => {
+test("an incoming read is held off while the editor is focused or dirty, then applies without a reload button", async () => {
   let defer = false;
   let raw = "model: first/default\n";
   let complete: ((result: unknown) => void) | undefined;
@@ -420,19 +420,21 @@ test("an incoming read is held off after focusing the editor, until explicitly d
     complete?.(config(raw));
     await settle();
     expect(area.value).toBe("model: first/default\n");
-    expect(container.querySelector('[role="status"]')?.textContent).toContain("Updated");
+    expect(container.textContent).not.toContain("Updated elsewhere");
     await edit(container, "# local draft\n");
-    const reload = [...container.querySelectorAll("button")].find((button) => button.textContent === "Updated, reload");
-    await act(async () => reload?.click());
-    expect(container.querySelector("dialog")?.getAttribute("aria-label")).toBe("Discard unsaved changes?");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("Updated elsewhere");
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent?.includes("reload"))).toBe(false);
+    await act(async () => area.blur());
+    await settle();
     expect(calls).toHaveLength(2);
+    expect(area.value).toBe("# local draft\n");
     defer = false;
-    const confirm = container.querySelector<HTMLButtonElement>('dialog button[type="submit"]');
-    await act(async () => confirm?.click());
+    await edit(container, "model: first/default\n");
     await settle();
     expect(calls).toHaveLength(3);
     expect(container.querySelector("textarea")).toBe(area);
     expect(area.value).toBe(raw);
+    expect(container.textContent).not.toContain("Updated elsewhere");
     expect(saveButton(container)?.disabled).toBe(true);
   } finally {
     scheduler.stop();

@@ -14,7 +14,7 @@ If a candidate has a file-loading, YAML or schema error, the daemon keeps the en
 
 Each attempt is logged with the changed paths, problem count and whether it applied. The `arise.config.reloaded` bus event has source `disk` and payload fields `source`, `files`, `problems` and `applied`. Home paths are relative to `ARISE_HOME`; project paths begin with `<repo-id>/.arise/`.
 
-The dashboard uses `/api/events` notices to refresh affected configuration, registry, cron and extension views. Invalid files remain available in raw editors while the daemon retains its last-known-good runtime. Automatic refresh does not replace an active edit: use **Updated, reload** to fetch the latest values, and confirm before discarding a draft. While disconnected from the event stream, visible settings views check every 45 seconds; remote pack update checks remain manual.
+The dashboard uses `/api/events` notices to refresh affected configuration, registry, cron and extension views. Invalid files remain available in raw editors while the daemon retains its last-known-good runtime. Automatic refresh does not replace an active edit: newer values wait while an editor is focused, has unsaved changes or is saving, and load on their own once you leave the field, save, or close the editor. After a save conflict, **Reload from disk** asks before discarding the draft. While disconnected from the event stream, visible settings views check every 45 seconds; remote pack update checks remain manual.
 
 To disable automatic reloads, set `registry.autoReload: false` in `ARISE_HOME/config.yaml`. Changing this setting in either direction requires a daemon restart.
 
