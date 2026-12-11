@@ -10,6 +10,7 @@ test("agent chat tools call every chat route with exact ids", async () => {
     await client.callTool({ name: "arise_chat_get", arguments: { id: "c1", before: 3 } });
     await client.callTool({ name: "arise_chat_get", arguments: { id: "c1" } });
     await client.callTool({ name: "arise_chat_send", arguments: { id: "c1", text: "more" } });
+    await client.callTool({ name: "arise_chat_mark", arguments: { id: "c1", pinned: true, done: false } });
     await client.callTool({ name: "arise_chat_interrupt", arguments: { id: "c1" } });
     await client.callTool({ name: "arise_chat_stop", arguments: { id: "c1" } });
     await client.callTool({ name: "arise_chat_delete", arguments: { id: "c1" } });
@@ -21,6 +22,7 @@ test("agent chat tools call every chat route with exact ids", async () => {
       "/api/chats/c1?before=3",
       "/api/chats/c1",
       "/api/chats/c1/messages",
+      "/api/chats/c1",
       "/api/chats/c1/interrupt",
       "/api/chats/c1/stop",
       "/api/chats/c1",
@@ -28,6 +30,7 @@ test("agent chat tools call every chat route with exact ids", async () => {
     ]);
     expect(calls[2]?.body).toEqual({ text: "hi", quest: "q1" });
     expect(calls[5]?.body).toEqual({ text: "more" });
+    expect(calls[6]?.body).toEqual({ pinned: true, done: false });
   } finally {
     await client.close();
   }

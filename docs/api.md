@@ -84,7 +84,7 @@ pipeline. See [Chat](chat.md).
 
 CLI: `arise chats` with the subcommands list, new, show, send, interrupt,
 stop, delete and transcript. MCP:
-`arise_chat_list`, `arise_chat_create`, `arise_chat_get`, `arise_chat_send`,
+`arise_chat_list`, `arise_chat_create`, `arise_chat_get`, `arise_chat_mark`, `arise_chat_send`,
 `arise_chat_interrupt`, `arise_chat_stop`, `arise_chat_delete` and
 `arise_chat_transcript`.
 

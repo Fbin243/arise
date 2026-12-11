@@ -26,6 +26,12 @@ export function registerAgentChatTools(ctx: ToolContext): void {
     run: (a) => unwrap(chat.$get({ param: { id: a.id }, query: a.before === undefined ? {} : { before: String(a.before) } })),
   });
   register(ctx, {
+    name: "arise_chat_mark",
+    operation: "chat_mark",
+    shape: { id, pinned: z.boolean().optional(), done: z.boolean().optional() },
+    run: ({ id: chatId, ...json }) => unwrap(chat.$patch({ param: { id: chatId }, json })),
+  });
+  register(ctx, {
     name: "arise_chat_send",
     operation: "chat_send",
     shape: { id, text },
