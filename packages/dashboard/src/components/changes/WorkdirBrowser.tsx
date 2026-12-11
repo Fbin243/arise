@@ -5,6 +5,7 @@ import { errorText, field, hint, iconButton, num, tab, tabOff, tabOn, tabs } fro
 import { type ChangesView, type DiffHunk, type FileChange, workdirApi } from "../../workdir-api";
 import { Dropdown } from "../Dropdown";
 import { ActionLabel } from "../Icon";
+import { LoadingIndicator } from "../EmptyState";
 import { FilePane, DEFAULT_PANE, type PaneSettings } from "./FilePane";
 import { FileTree } from "./FileTree";
 import { RevertDialog, type RevertRequest } from "./RevertDialog";
@@ -133,7 +134,7 @@ function Explorer({ browser: b }: { browser: Browser }) {
 
 function ExplorerBody({ browser: b, rows }: { browser: Browser; rows: readonly TreeRow[] }) {
   if (b.changes.isError) return <div className="p-2"><p className={errorText}>{problemsOf(b.changes.error).join("\n")}</p>{b.range && <button type="button" className={iconButton} onClick={() => b.setRange("")}>Back to whole quest</button>}</div>;
-  if (!b.changes.data) return <p className={`${hint} p-2`}>Loading worktree…</p>;
+  if (!b.changes.data) return <div className={`${hint} p-2`}><LoadingIndicator label="Loading worktree…" /></div>;
   if (!b.changes.data.available) return <p className={`${hint} p-2`}>This quest has no worktree on disk.</p>;
   return <>
     {b.changes.data.vcs && b.changes.data.truncated && <p className={`${hint} p-2`}>List truncated.</p>}

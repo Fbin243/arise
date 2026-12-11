@@ -3,7 +3,7 @@ import type { TranscriptEntry } from "./api";
 import { ExpandableText } from "./components/ExpandableText";
 import { ExpandableMarkdown } from "./components/Markdown";
 import { CodeBlock, LogBlocks } from "./components/LogBlock";
-import { TypingIndicator } from "./components/TypingIndicator";
+import { RunningIndicator } from "./components/RunningIndicator";
 import { DeferredDetails } from "./components/DeferredDetails";
 import { toolBlocks } from "./log-format";
 import { formatDateTime, formatTime } from "./time";
@@ -67,7 +67,7 @@ function ToolSummary({ entry, index, running }: { entry: Extract<TranscriptEntry
       <span data-find-document={`${index}:name`} className={`shrink-0 ${style.title}`}>{entry.name}</span>
       <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 truncate text-muted">{entry.summary.trim() && entry.summary}</span>
       {job && <JobChip id={job} job={jobs.get(job)} />}
-      {running ? <TypingIndicator /> : <span className={`shrink-0 ${toolStatusTone[entry.status]}`}>{statusMark(entry.status)}</span>}
+      {running ? <RunningIndicator compact /> : <span className={`shrink-0 ${toolStatusTone[entry.status]}`}>{statusMark(entry.status)}</span>}
     </summary>
   );
 }
@@ -138,7 +138,11 @@ function EntryContent({ entry, ...props }: EntryProps) {
       return <Preview kind="prompt" entry={entry} {...props}><pre data-find-document={`${props.index}:text`} className={`${transcriptPre} text-prompt`}><ExpandableText text={entry.text} links /></pre><Truncated entry={entry} /></Preview>;
     }
     case "reasoning":
-      return <Preview kind="reasoning" entry={entry} {...props}><pre data-find-document={`${props.index}:text`} className={`${transcriptPre} italic text-muted`}><ExpandableText text={entry.text} links /></pre><Truncated entry={entry} /></Preview>;
+      return <div className={`${transcriptEntry} ${transcriptLine}`}>
+        <span className={transcriptRowStyle("reasoning", false).badge}>reasoning</span>
+        <span data-find-document={`${props.index}:text`} title={entry.text} className="min-w-0 flex-1 truncate italic text-muted">{firstLine(entry.text).replace(/^\*+|\*+$/g, "")}</span>
+        {entry.truncated && <span className="text-3xs text-warn">truncated</span>}
+      </div>;
   }
 }
 

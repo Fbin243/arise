@@ -1,4 +1,5 @@
 import { shortTitle } from "../title";
+import { RunningIndicator } from "../components/RunningIndicator";
 import { memo, useEffect, useMemo, useState } from "react";
 import { prOf, type Lane, type Quest } from "../api";
 import type { StepStatus } from "../api";
@@ -11,7 +12,7 @@ const progressTone: Record<StepTone, string> = {
   ok: "bg-ok",
   bad: "bg-bad",
   warn: "bg-warn",
-  accent: "animate-pulse bg-accent",
+  accent: "bg-accent",
   idle: "bg-line-2",
 };
 
@@ -57,7 +58,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
       onClick={() => onOpen(q.id)}
     >
       <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-2xs">
-        <span aria-hidden="true" className={running ? "size-1.5 animate-pulse bg-ok" : "size-1.5 bg-line-2"} />
+        {running || isNaming(q) ? <RunningIndicator compact decorative /> : <span aria-hidden="true" className="size-1.5 bg-line-2" />}
         <span className="min-w-0 max-w-full truncate font-mono text-muted" title={q.id}>{q.id.slice(0, 8)}</span>
         {running && <span className="sr-only">running</span>}
         {q.costUsd > 0 && <span className="min-w-0 max-w-full truncate font-mono text-fg" title={`$${q.costUsd.toFixed(2)}`}>${q.costUsd.toFixed(2)}</span>}
@@ -66,7 +67,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
       <div
         className={
           isNaming(q)
-            ? "mb-1 animate-pulse leading-snug font-medium wrap-anywhere text-muted"
+            ? "mb-1 leading-snug font-medium wrap-anywhere text-muted"
             : "mb-1 leading-snug font-medium wrap-anywhere"
         }
       >

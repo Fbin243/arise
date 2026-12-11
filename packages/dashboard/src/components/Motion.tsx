@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useSettleSpin, type PresenceState } from "../motion";
+import type { PresenceState } from "../motion";
 import { usePresenceState } from "./Presence";
 
 export function Collapse({ state, className = "", children }: { state?: PresenceState; className?: string; children: ReactNode }) {
@@ -19,9 +19,4 @@ export function Swap({ value, className = "" }: { value: string; className?: str
     setChanged(true);
   }
   return <span key={value} className={`${changed ? "motion-swap" : ""} ${className}`.trim()}>{value}</span>;
-}
-
-export function Spin({ active, children }: { active: boolean; children: ReactNode }) {
-  const { spinning, onIteration } = useSettleSpin(active);
-  return <span data-spinning={spinning} onAnimationIteration={onIteration} className="motion-spin inline-flex">{children}</span>;
 }

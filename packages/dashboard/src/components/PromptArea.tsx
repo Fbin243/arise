@@ -10,17 +10,18 @@ interface Props extends Pick<ComponentPropsWithRef<"textarea">,
   rows?: number;
   className?: string;
   enterSends?: boolean;
+  submitDisabled?: boolean;
 }
 
-function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, enterSends: boolean) {
-  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, enterSends: boolean, disabled: boolean) {
+  if (event.key !== "Enter" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.shiftKey || event.altKey) return;
   const shortcut = event.metaKey || event.ctrlKey;
-  if (!shortcut && (!enterSends || event.shiftKey || event.altKey)) return;
+  if (!shortcut && !enterSends) return;
   event.preventDefault();
-  event.currentTarget.form?.requestSubmit();
+  if (!disabled) event.currentTarget.form?.requestSubmit();
 }
 
-export function PromptArea({ value, onChange, label, placeholder, rows = 3, className = "", enterSends = false, onKeyDown, ...inputProps }: Props) {
+export function PromptArea({ value, onChange, label, placeholder, rows = 3, className = "", enterSends = true, submitDisabled = false, onKeyDown, ...inputProps }: Props) {
   return (
     <textarea
       {...inputProps}
@@ -31,7 +32,7 @@ export function PromptArea({ value, onChange, label, placeholder, rows = 3, clas
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         onKeyDown?.(event);
-        if (!event.defaultPrevented) submitOnShortcut(event, enterSends);
+        if (!event.defaultPrevented) submitOnShortcut(event, enterSends, submitDisabled || (enterSends && value.trim() === ""));
       }}
       placeholder={placeholder ?? label}
       aria-label={label}

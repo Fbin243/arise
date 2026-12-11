@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type RuntimeForm } from "./api";
 import { Markdown } from "./components/Markdown";
 import { ghostButton } from "./ui";
+import { LoadingIndicator } from "./components/EmptyState";
 
 type Answer = string | string[];
 
@@ -85,7 +86,7 @@ function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
       {unsupported && <p role="alert">This question requires a field type not yet supported here.</p>}
       {mutation.error && <p role="alert" className="text-bad">{mutation.error.message}</p>}
       <button type="submit" className={ghostButton} disabled={!complete || unsupported || submitted}>
-        {mutation.isPending ? "Sending…" : "Send answer"}
+        {mutation.isPending ? <LoadingIndicator label="Sending…" /> : "Send answer"}
       </button>
     </form>
   );

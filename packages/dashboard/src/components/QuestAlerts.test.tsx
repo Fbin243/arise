@@ -135,12 +135,12 @@ test("large history mounts only one page and retains access to the last notifica
   expect(container.textContent).toContain("Quest 9999");
 });
 
-function Prompt({ onSend }: { onSend: (text: string) => void }) {
+function Prompt({ onSend, submitDisabled = false }: { onSend: (text: string) => void; submitDisabled?: boolean }) {
   const [text, setText] = useState("");
-  return <form onSubmit={(event) => { event.preventDefault(); onSend(text); }}><PromptArea value={text} onChange={setText} label="Steer the agent" /></form>;
+  return <form onSubmit={(event) => { event.preventDefault(); onSend(text); }}><PromptArea value={text} onChange={setText} label="Steer the agent" submitDisabled={submitDisabled} /></form>;
 }
 
-test("prompt area is multi-line and sends with Ctrl or Cmd + Enter", async () => {
+test("prompt area sends with plain Enter and keeps Shift+Enter, IME and modified newlines safe", async () => {
   const sent: string[] = [];
   await render(<Prompt onSend={(text) => sent.push(text)} />);
   const area = container.querySelector("textarea");
@@ -149,8 +149,33 @@ test("prompt area is multi-line and sends with Ctrl or Cmd + Enter", async () =>
     Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(area, "first\nsecond");
     area.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  for (const init of [{ shiftKey: true }, { altKey: true }, { isComposing: true }, { keyCode: 229 }, { metaKey: true, shiftKey: true }]) {
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
+    await act(async () => { area.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(false);
+    expect(sent).toEqual([]);
+  }
+  await act(async () => { area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+  expect(sent).toEqual(["first\nsecond"]);
+});
+
+test("empty or blocked composers never submit on Enter and preserve an editable draft", async () => {
+  const sent: string[] = [];
+  await render(<Prompt onSend={(text) => sent.push(text)} />);
+  const empty = container.querySelector("textarea");
+  if (!empty) throw new Error("Missing textarea");
+  await act(async () => { empty.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+  expect(sent).toEqual([]);
+  await act(async () => cleanup());
+  await render(<Prompt submitDisabled onSend={(text) => sent.push(text)} />);
+  const area = container.querySelector("textarea");
+  if (!area) throw new Error("Missing blocked textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(area, "still drafting");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await act(async () => { area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
   expect(sent).toEqual([]);
-  await act(async () => { area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true })); });
-  expect(sent).toEqual(["first\nsecond"]);
+  expect(area.value).toBe("still drafting");
+  expect(area.disabled).toBe(false);
 });

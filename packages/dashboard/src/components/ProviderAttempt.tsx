@@ -34,7 +34,7 @@ export function ProviderAttempt({ connection }: { connection: ReturnType<typeof 
               onChange={(e) => setCode(e.target.value)} required />
           </label>
           <button type="submit" className={primaryButton} disabled={!code.trim() || complete.isPending}>
-            <ActionLabel icon={complete.isPending ? "loader" : "check"} label={complete.isPending ? "Submitting…" : "Complete sign-in"} showLabel />
+            <ActionLabel icon="check" busy={complete.isPending} label={complete.isPending ? "Submitting…" : "Complete sign-in"} showLabel />
           </button>
         </form>
       )}
@@ -48,7 +48,7 @@ export function ProviderAttempt({ connection }: { connection: ReturnType<typeof 
         ) : (
           <IconButton icon="refresh" label="Check status" onClick={() => void status.refetch()} />
         ))}
-        <IconButton icon={cancel.isPending ? "loader" : "close"} label={cancel.isPending ? "Cancelling…" : "Cancel sign-in"} onClick={() => cancel.mutate()} disabled={cancel.isPending} />
+        <IconButton icon="close" busy={cancel.isPending} label={cancel.isPending ? "Cancelling…" : "Cancel sign-in"} onClick={() => cancel.mutate()} disabled={cancel.isPending} />
       </div>
     </div>
   );

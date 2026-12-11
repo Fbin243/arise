@@ -189,21 +189,54 @@ header svg {
 }
 
 .steps .now::before {
-  content: "›";
-  color: var(--cyan-hi);
-  animation: warn 1s steps(2, jump-none) infinite;
+  content: none;
 }
 
 .steps .now span {
   min-width: 0;
-  animation: type 0.7s steps(24, end) backwards;
 }
 
-.steps .now span::after {
-  content: "_";
-  margin-left: 0.2rem;
+.sys-loader {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
   color: var(--cyan-hi);
-  animation: caret 1s steps(1, end) infinite;
+}
+
+.sys-loader [data-rune] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sys-loader [data-rune="outer"] {
+  animation: sys-spin 2.4s linear infinite;
+}
+
+.sys-loader [data-rune="inner"] {
+  animation: sys-spin-rev 1.6s linear infinite;
+}
+
+.sys-loader [data-rune="core"] {
+  animation: sys-core 1.2s ease-in-out infinite;
+}
+
+@keyframes sys-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sys-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes sys-core {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.55);
+  }
 }
 
 .ok .steps .now::before {
@@ -309,27 +342,6 @@ button:hover {
   }
 }
 
-@keyframes type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-
-@keyframes caret {
-  50% {
-    opacity: 0;
-  }
-}
-
-@keyframes warn {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 @media (max-width: 480px) {
   body {
     padding: 1rem;
@@ -353,6 +365,8 @@ button:hover {
 
 @media (prefers-reduced-motion: reduce) {
   *,
+  header svg,
+  .sys-loader [data-rune],
   *::before,
   *::after,
   html::before,

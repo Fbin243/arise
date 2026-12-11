@@ -75,7 +75,8 @@ test("step chat sends and applies to the selected step without offering a quest-
       Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(input, "why now?");
       input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click(t.host, "Send");
+    await act(async () => { input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await Bun.sleep(20); });
+    expect(t.host.querySelector('button[type="submit"]')).toBeNull();
     expect(t.host.textContent).toContain("Queued");
     expect(await t.calls.find((req) => req.method === "POST")?.json()).toEqual({ step: "build", text: "why now?" });
     await click(t.host, "Apply");
@@ -140,7 +141,14 @@ test("empty and terminal histories remain readable and provider read errors are 
   await empty.close();
   const terminal = await view(page, true);
   expect(terminal.host.textContent).toContain("Chat is closed");
-  expect(terminal.host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  expect(terminal.host.querySelector('button[type="submit"]')).toBeNull();
+  const input = terminal.host.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(input, "not allowed");
+    input?.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+  expect(terminal.calls.filter((req) => req.method === "POST")).toHaveLength(0);
   await terminal.close();
   const failed = await view(page, false, true);
   expect(failed.host.querySelector('[role="alert"]')?.textContent).toContain("offline");

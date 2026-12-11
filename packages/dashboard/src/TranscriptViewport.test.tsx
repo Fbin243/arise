@@ -67,6 +67,9 @@ test("small scrolls near the tail are not snapped back and the jump button overl
     expect(button?.classList.contains("absolute")).toBe(true);
     expect(viewport.contains(button ?? null)).toBe(false);
     expect(viewport.parentElement?.contains(button ?? null)).toBe(true);
+    expect(viewport.parentElement?.classList.contains("isolate")).toBe(true);
+    expect(viewport.classList.contains("isolate")).toBe(true);
+    expect(viewport.className).not.toContain("scrollbar-gutter");
   } finally {
     await act(async () => root.unmount());
     container.remove();

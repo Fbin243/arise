@@ -9,10 +9,10 @@ export function daemonEnvironment(): DaemonEnvironment {
 export async function readApiToken(vault?: SecretVault | null): Promise<string> {
   const override = process.env["ARISE_API_TOKEN"];
   if (override !== undefined && override !== "") return override;
-  const { localSecret } = await import("@arise/sdk/local-secret");
+  const { cachedLocalSecret } = await import("@arise/sdk/local-secret");
   const { homedir } = await import("node:os");
   const { join } = await import("node:path");
-  return await localSecret({ home: process.env["ARISE_HOME"] ?? join(homedir(), ".arise"), name: "api-token" }, vault);
+  return await cachedLocalSecret({ home: process.env["ARISE_HOME"] ?? join(homedir(), ".arise"), name: "api-token" }, vault);
 }
 
 export const authenticatedFetch: Fetcher = async (input, init) => {

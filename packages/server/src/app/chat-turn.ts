@@ -1,6 +1,7 @@
 import { type ChatRow, collectAgentRun, resolveBinding } from "@arise/core";
 import type { AgentRuntime } from "@arise/sdk/ports";
 import type { QuestService } from "./quest-service.js";
+import { observeChatRuntime } from "./chat-activity.js";
 
 export interface ChatTurnResult {
   text: string;
@@ -28,7 +29,7 @@ function promptOf(engine: QuestService, chat: ChatRow, text: string): string {
   return `${questContext(engine, chat.questId)}\n\n${text}`;
 }
 
-export function startChatTurn(engine: QuestService, chat: ChatRow, text: string): ChatTurn {
+export function startChatTurn(engine: QuestService, chat: ChatRow, text: string, onStep: (step: string) => void): ChatTurn {
   const registries = engine.config.baseRegistries;
   const bot = [...registries.agents.values()].find((b) => b.enabled && (b.id === chat.agent || b.value.aliases.includes(chat.agent)));
   if (bot === undefined) throw new Error(`unknown agent ${chat.agent}`);
@@ -36,7 +37,7 @@ export function startChatTurn(engine: QuestService, chat: ChatRow, text: string)
   if (model === undefined) throw new Error(`agent ${bot.id} needs a model: set model in config.yaml`);
   const runtime = engine.agentRuntimes().must(bot.value.runtime);
   const resume = chat.sessionId !== null && chat.runtime === runtime.id ? chat.sessionId : undefined;
-  const done = collectAgentRun(runtime, {
+  const done = collectAgentRun(observeChatRuntime(runtime, onStep), {
     runId: crypto.randomUUID(),
     questId: chat.id,
     directory: engine.home ?? process.cwd(),

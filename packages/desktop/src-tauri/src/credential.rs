@@ -1,11 +1,37 @@
 use crate::config::Config;
+use std::collections::HashMap;
 use std::fs;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
+
+#[derive(Default)]
+struct Credentials {
+    values: Mutex<HashMap<PathBuf, Result<String, String>>>,
+}
+
+impl Credentials {
+    fn load(
+        &self,
+        config: &Config,
+        read: impl FnOnce(&Config) -> Result<String, String>,
+    ) -> Result<String, String> {
+        let home = fs::canonicalize(&config.home).map_err(|_| "credential home unavailable")?;
+        let mut values = self
+            .values
+            .lock()
+            .map_err(|_| "credential cache unavailable")?;
+        values.entry(home).or_insert_with(|| read(config)).clone()
+    }
+}
 
 pub fn load(config: &Config) -> Result<String, String> {
     if let Some(token) = crate::login::pick_token(crate::config::api_token().as_deref(), None) {
         return Ok(token);
     }
-    stored(config)
+    static CREDENTIALS: OnceLock<Credentials> = OnceLock::new();
+    CREDENTIALS
+        .get_or_init(Credentials::default)
+        .load(config, stored)
 }
 
 #[cfg(target_os = "macos")]
@@ -86,6 +112,72 @@ fn stored(config: &Config) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn concurrent_reads_share_one_credential() -> Result<(), String> {
+        let root = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let config = Config {
+            home: root.path().to_path_buf(),
+            port: 7777,
+        };
+        let cache = Credentials::default();
+        let reads = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        cache.load(&config, |_| {
+                            reads.fetch_add(1, Ordering::SeqCst);
+                            Ok("stored".into())
+                        })
+                    })
+                })
+                .collect();
+            for handle in handles {
+                assert_eq!(handle.join().map_err(|_| "reader failed")??, "stored");
+            }
+            Ok::<(), String>(())
+        })?;
+        assert_eq!(reads.load(Ordering::SeqCst), 1);
+        let alias = Config {
+            home: root.path().join("."),
+            port: 7777,
+        };
+        assert_eq!(
+            cache.load(&alias, |_| Err("must not read again".into()))?,
+            "stored"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn denied_reads_are_not_retried_and_homes_remain_isolated() -> Result<(), String> {
+        let root = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let config = Config {
+            home: root.path().to_path_buf(),
+            port: 7777,
+        };
+        let cache = Credentials::default();
+        let reads = AtomicUsize::new(0);
+        for _ in 0..2 {
+            assert_eq!(
+                cache.load(&config, |_| {
+                    reads.fetch_add(1, Ordering::SeqCst);
+                    Err("denied".into())
+                }),
+                Err("denied".into())
+            );
+        }
+        assert_eq!(reads.load(Ordering::SeqCst), 1);
+        let other = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let other_config = Config {
+            home: other.path().to_path_buf(),
+            port: 7777,
+        };
+        assert_eq!(cache.load(&other_config, |_| Ok("other".into()))?, "other");
+        Ok(())
+    }
 
     #[test]
     fn missing_home_never_creates_a_credential() {

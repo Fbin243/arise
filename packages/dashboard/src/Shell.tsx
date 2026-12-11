@@ -25,6 +25,7 @@ import { useUpgradeActions } from "./use-upgrade-actions";
 import { WhichKey } from "./components/WhichKey";
 import { UsageStatus } from "./components/UsageStatus";
 import { QuestAlerts } from "./components/QuestAlerts";
+import { JanitorStatus } from "./components/settings/JanitorSection";
 import { Icon } from "./components/Icon";
 import { Presence } from "./components/Presence";
 import { IconButton } from "./components/IconButton";
@@ -43,8 +44,7 @@ function Mark() {
 function ModelsButton({ onOpen }: { onOpen: () => void }) {
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, staleTime: 30_000 });
   return (
-    <IconButton icon={providers.isPending ? "loader" : "users"} label="Models" shortcutAction="models" onClick={onOpen}
-      className={providers.isPending ? "[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none" : ""} />
+    <IconButton icon="users" busy={providers.isPending} label="Models" shortcutAction="models" onClick={onOpen} />
   );
 }
 
@@ -308,6 +308,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               onClick={(event) => setPalette({ returnFocus: event.currentTarget })}
             />
             <QuestAlerts />
+            <JanitorStatus />
             <ModelsButton onOpen={openModels} />
             <UsageStatus onOpen={openModels} />
             <GlobalStopButton stopped={stopped} />

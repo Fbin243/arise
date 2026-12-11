@@ -106,14 +106,8 @@
 
   --ease-sys: cubic-bezier(0.2, 0, 0, 1);
 
-  --animate-pulse: pulse 1.6s steps(2, jump-none) infinite;
   --animate-blink: blink 1.2s infinite both;
 
-  @keyframes pulse {
-    50% {
-      opacity: 0.35;
-    }
-  }
   @keyframes blink {
     0%,
     80%,
@@ -158,6 +152,16 @@
     bottom: -1px;
     border-width: 0 2px 2px 0;
   }
+}
+
+.chat-log-turn summary {
+  min-width: max-content;
+}
+
+.chat-log-turn summary .truncate {
+  flex-shrink: 0;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 @utility markdown-arise {
@@ -369,7 +373,6 @@ nav[aria-label="Main"] a:focus {
   }
   :root {
     color-scheme: dark;
-    scrollbar-color: var(--color-line-2) var(--color-bg);
   }
   body {
     background: var(--color-bg);
@@ -398,11 +401,17 @@ nav[aria-label="Main"] a:focus {
   :is(button, [role="button"], summary, [role="tab"], label:has(> input[type="radio"])):not(:disabled) {
     cursor: pointer;
   }
-  :is(button, [role="button"], summary, [role="tab"], label:has(> input[type="radio"])):not(:disabled):hover {
+  :is(button, [role="button"], [role="tab"], label:has(> input[type="radio"])):not(:disabled):hover {
     filter: brightness(1.18);
   }
-  :is(button, [role="button"], summary, [role="tab"], label:has(> input[type="radio"])):not(:disabled):active {
+  :is(button, [role="button"], [role="tab"], label:has(> input[type="radio"])):not(:disabled):active {
     filter: brightness(0.88);
+  }
+  summary:hover {
+    background-color: color-mix(in srgb, var(--color-panel-2) 70%, transparent);
+  }
+  summary:active {
+    background-color: color-mix(in srgb, var(--color-panel-2) 90%, transparent);
   }
   [data-nav-item]:focus-visible,
   [data-nav-item]:has(:focus-visible) {
@@ -585,12 +594,6 @@ nav[aria-label="Main"] a:focus {
   }
 }
 
-@keyframes sys-sweep {
-  to {
-    transform: translateX(100%);
-  }
-}
-
 @keyframes sys-scan {
   from {
     transform: translateY(-100%);
@@ -687,6 +690,11 @@ nav[aria-label="Main"] a:focus {
   overflow: visible;
 }
 
+.sys-loader[data-size="compact"] {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
 .sys-loader [data-rune] {
   transform-box: fill-box;
   transform-origin: center;
@@ -747,15 +755,26 @@ nav[aria-label="Main"] a:focus {
     linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 5%, var(--color-panel)), var(--color-panel));
 }
 
-.sys-skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.scroll-indicator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-dim);
+  opacity: 0;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-accent) 22%, transparent) 50%, transparent 70%);
-  transform: translateX(-100%);
-  animation: sys-sweep 1.8s var(--ease-sys) infinite;
-  animation-delay: inherit;
+  transition: opacity 180ms ease-out;
+}
+
+.scroll-indicator[data-visible] {
+  opacity: 0.55;
+}
+
+.scroll-indicator[data-overflow="none"] {
+  display: none;
 }
 
 .sys-alert {
@@ -792,6 +811,17 @@ nav[aria-label="Main"] a:focus {
   pointer-events: none;
   overflow: hidden;
   background: repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--color-bad) 7%, transparent) 3px 4px);
+}
+
+.arise-chat-launcher {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  filter: none;
+}
+
+.arise-chat-launcher:hover,
+.arise-chat-launcher:active {
+  background-color: var(--color-accent-hi);
 }
 
 .sys-scan::after {

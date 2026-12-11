@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { localSecret, type SecretVault } from "@arise/sdk/local-secret";
+import { cachedLocalSecret, type SecretVault } from "@arise/sdk/local-secret";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type AppEnv, createEnv, parseEnv } from "../app/env.js";
@@ -41,7 +41,7 @@ export async function ensureApiToken(
     throw new Error(
       "ARISE_HOST is not loopback: set ARISE_API_TOKEN in the environment; a generated token file is not used on exposed binds",
     );
-  const token = await localSecret({ home, name: "api-token", create: () => randomBytes(32).toString("hex") }, options.vault);
+  const token = await cachedLocalSecret({ home, name: "api-token", create: () => randomBytes(32).toString("hex") }, options.vault);
   env.set("ARISE_API_TOKEN", token);
   return token;
 }

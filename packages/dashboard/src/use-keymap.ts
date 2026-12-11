@@ -72,6 +72,9 @@ function run(id: ActionId, handlers: KeymapHandlers): void {
     return;
   }
   switch (id) {
+    case "go.chat":
+      document.dispatchEvent(new Event("arise:open-chat"));
+      return;
     case "focusPrompt":
       handlers.onNewQuest();
       return;

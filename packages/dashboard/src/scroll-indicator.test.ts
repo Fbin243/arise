@@ -74,6 +74,36 @@ test("any scrolled element shows one shared indicator that fades after scrolling
   expect(document.querySelectorAll("[data-scroll-indicator]")).toHaveLength(0);
 });
 
+test("a nested indicator stays in its stacking layer and clips to its overflow ancestor", async () => {
+  const stop = installScrollIndicator(document);
+  const parent = document.createElement("div");
+  parent.style.overflowX = "hidden";
+  parent.style.overflowY = "hidden";
+  parent.style.isolation = "isolate";
+  overflowing(parent, { height: 100, scrollHeight: 100, width: 300, scrollWidth: 300 });
+  parent.getBoundingClientRect = () => new window.DOMRect(0, 0, 300, 100);
+  const node = document.createElement("div");
+  overflowing(node, { height: 200, scrollHeight: 1000, width: 300, scrollWidth: 300 });
+  node.getBoundingClientRect = () => new window.DOMRect(0, -10, 300, 200);
+  parent.append(node);
+  document.body.append(parent);
+  try {
+    node.dispatchEvent(new Event("scroll"));
+    await frame();
+    const bar = parent.querySelector<HTMLElement>("[data-scroll-indicator='y']");
+    expect(bar?.parentElement).toBe(parent);
+    expect(bar?.style.height).toBe("30px");
+    expect(bar?.style.transform).toBe("translate(295px, 0px)");
+    node.scrollTop = 800;
+    node.dispatchEvent(new Event("scroll"));
+    await frame();
+    expect(bar?.dataset["overflow"]).toBe("none");
+  } finally {
+    stop();
+    parent.remove();
+  }
+});
+
 test("indicators inside an open dialog render in the dialog layer", async () => {
   const stop = installScrollIndicator(document);
   const dialog = document.createElement("dialog");

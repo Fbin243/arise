@@ -30,7 +30,7 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
-test("reasoning renders between live rows, supports expansion and is not colored by neighboring errors", async () => {
+test("reasoning stays one short line without disclosure and is not colored by neighboring errors", async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
   const thought = `${"a\n".repeat(50)}error considered${"\nb".repeat(50)}`;
@@ -49,13 +49,14 @@ test("reasoning renders between live rows, supports expansion and is not colored
     expect(badge?.textContent).toBe("reasoning");
     expect(badge?.classList.contains("text-muted")).toBe(true);
     expect(row?.querySelector("pre")).toBeNull();
-    await act(async () => row?.querySelector("summary")?.click());
+    expect(row?.querySelector("summary")).toBeNull();
+    expect(row?.querySelector("button")).toBeNull();
     const body = row?.querySelector("[data-find-document='1:text']");
     expect(body?.classList.contains("text-bad")).toBe(false);
     expect(body?.textContent).not.toContain("error considered");
     expect(row?.textContent).toContain("truncated");
-    await act(async () => row?.querySelector<HTMLButtonElement>("button[aria-label='Show full value']")?.click());
-    expect(body?.textContent).toBe(thought);
+    expect(body?.textContent).toBe("a");
+    expect(body?.getAttribute("title")).toBe(thought);
   } finally {
     await act(async () => root.unmount());
   }
@@ -97,7 +98,7 @@ test("a standalone error colors both its label and displayed text", async () => 
   }
 });
 
-test("the live tool keeps the running dots on its summary line and never toggles itself", async () => {
+test("the live tool keeps the shared running rune on its summary line and never toggles itself", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -110,14 +111,14 @@ test("the live tool keeps the running dots on its summary line and never toggles
     expect(details?.getAttribute("aria-busy")).toBe("true");
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(1);
     expect(container.querySelector("[data-log-running] .sys-loader [data-rune='outer']") !== null).toBe(true);
-    expect(details?.querySelector(".sys-loader")).toBeNull();
+    expect(details?.querySelectorAll("summary .sys-loader")).toHaveLength(1);
     expect(details?.parentElement?.classList.contains("grid-cols-[4.75rem_minmax(0,1fr)]")).toBe(true);
     const summary = details?.querySelector("summary");
     await act(async () => summary?.click());
     expect(details?.open).toBe(true);
     const status = summary?.querySelector("span[role='status'][aria-label='Running']");
-    expect(status?.children).toHaveLength(3);
-    expect(status?.querySelectorAll(":scope > span[aria-hidden='true']")).toHaveLength(3);
+    expect(status?.querySelectorAll("svg [data-rune]")).toHaveLength(3);
+    expect(status?.querySelector(".typing-indicator")).toBeNull();
     expect(container.textContent).not.toContain("$");
     for (const snapshot of [
       { ...tool, summary: "" },
@@ -150,12 +151,12 @@ test("the live tool keeps the running dots on its summary line and never toggles
   }
 });
 
-test("empty live session bodies show running dots while historical sessions keep static labels", async () => {
+test("empty live session bodies show the shared rune while historical sessions keep static labels", async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
   try {
     await act(async () => root.render(<TranscriptSessionView session={session} active />));
-    expect(container.querySelector("details > div > span[role='status'][aria-label='Running']")?.children).toHaveLength(3);
+    expect(container.querySelectorAll("details > div > span[role='status'][aria-label='Running'] [data-rune]")).toHaveLength(3);
     expect(container.querySelector("summary [data-log-running] .sys-loader")).not.toBeNull();
     expect(container.textContent).not.toContain("Processing ...");
     const entries: TranscriptEntry[] = [

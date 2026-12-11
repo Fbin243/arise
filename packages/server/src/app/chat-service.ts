@@ -2,6 +2,7 @@ import type { ChatMessageRow, ChatRow } from "@arise/core";
 import type { AgentRuntime } from "@arise/sdk/ports";
 import { startChatTurn } from "./chat-turn.js";
 import type { QuestService } from "./quest-service.js";
+import type { ChatActivity } from "./chat-activity.js";
 
 export const DEFAULT_CHAT_AGENT = "arise";
 const TITLE_CHARS = 80;
@@ -23,6 +24,7 @@ export interface ChatView {
   createdAt: number;
   updatedAt: number;
   closedAt: number | null;
+  activity?: ChatActivity | null;
 }
 
 export interface NewChatInput {
@@ -34,6 +36,7 @@ export interface NewChatInput {
 }
 
 interface Live {
+  activity?: ChatActivity;
   queue: string[];
   running: boolean;
   interrupted: boolean;
@@ -166,6 +169,7 @@ export class ChatService {
       createdAt: chat.createdAt,
       updatedAt: chat.updatedAt,
       closedAt: chat.closedAt,
+      activity: live?.activity === undefined ? null : { ...live.activity },
     };
   }
 
@@ -197,8 +201,11 @@ export class ChatService {
     live.interrupted = false;
     const chat = this.engine.store.chats.get(id);
     if (chat === undefined) return;
+    live.activity = { step: "Starting", startedAt: Date.now(), finishedAt: null };
     try {
-      const turn = startChatTurn(this.engine, chat, text);
+      const turn = startChatTurn(this.engine, chat, text, (step) => {
+        if (live.activity) live.activity.step = step;
+      });
       live.current = { runtime: turn.runtime, chat: id };
       const res = await turn.done;
       const reply = res.text.trim() === "" && live.interrupted ? INTERRUPTED : res.text;
@@ -209,6 +216,8 @@ export class ChatService {
         id,
         live.interrupted ? { role: "system", text: INTERRUPTED } : { role: "error", text: message(error) },
       );
+    } finally {
+      if (live.activity) live.activity.finishedAt = Date.now();
     }
   }
 

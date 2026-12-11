@@ -99,7 +99,7 @@ export function NewQuest() {
           onChange={setPlanMode}
         />
         <button type="submit" className={`${primaryButton} ml-auto max-sm:w-full`} disabled={start.isPending}>
-          <ActionLabel icon={start.isPending ? "loader" : "plus"} label={start.isPending ? "Issuing…" : "Issue quest"} showLabel />
+          <ActionLabel icon="plus" busy={start.isPending} label={start.isPending ? "Issuing…" : "Issue quest"} showLabel />
         </button>
       </div>
       <div role="status" className={start.isSuccess ? "text-sm text-ok" : "sr-only"}>

@@ -7,7 +7,7 @@ import {
   SkipForward, Square, Terminal, Trash2, Unplug, Upload, Users, Webhook, Wrench, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import type { ActionId } from "../keymap";
-import { Spin } from "./Motion";
+import { RunningIndicator } from "./RunningIndicator";
 
 const icons = {
   activity: Activity, back: ArrowLeft, forward: ArrowRight, external: ArrowUpRight, blocks: Blocks,
@@ -32,7 +32,7 @@ export function Icon({ name, className = "" }: { name: IconName; className?: str
 }
 
 export function ActionLabel({ icon, label, showLabel = false, busy, shortcutAction }: { icon: IconName; label: string; showLabel?: boolean; busy?: boolean; shortcutAction?: ActionId }) {
-  return <span title={label} data-shortcut-action={shortcutAction} data-icon-action={showLabel ? undefined : ""} className="inline-flex items-center justify-center gap-2 align-middle">
-    {busy === undefined ? <Icon name={icon} /> : <Spin active={busy}><Icon name={icon} /></Spin>}<span className={showLabel ? "" : "sr-only"}>{label}</span>
+  return <span title={label} aria-busy={busy || undefined} data-shortcut-action={shortcutAction} data-icon-action={showLabel ? undefined : ""} className="inline-flex items-center justify-center gap-2 align-middle">
+    {busy ? <RunningIndicator compact decorative /> : <Icon name={icon} />}<span className={showLabel ? "" : "sr-only"}>{label}</span>
   </span>;
 }

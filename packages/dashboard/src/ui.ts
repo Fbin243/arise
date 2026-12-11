@@ -70,7 +70,7 @@ export const cardEdge: Record<Lane, string> = {
 
 export const stepTone: Record<"done" | "current" | "todo", string> = {
   done: "bg-accent",
-  current: "animate-pulse bg-accent",
+  current: "bg-accent",
   todo: "bg-line-2",
 };
 

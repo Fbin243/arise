@@ -4,16 +4,35 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop and local API clients reuse a process-local Keychain credential lookup, including concurrent requests and denied reads, instead of repeatedly prompting during polling.
+- Transcript sticky headings and Jump to latest stay below Notifications. Native scrollbar tracks no longer overlap nested panes; a shared thin indicator appears while scrolling without reserving a gutter.
+- Timeline log groups no longer automatically collapse or lose mounted rows while scrolling. Scroll indicators stay within their pane's stacking context and visible bounds instead of covering other UI.
+- Chat log rows scroll horizontally instead of clipping long tool names. Log-label borders no longer pass through a hover brightness filter.
+- The Arise chat bubble keeps its solid background and hit area on hover and while open, without scaling or brightness filters.
+
 ### Changed
 
 - Pending runtime questions appear below quest approvals, outside the execution timeline, and mark the quest as waiting for input while live updates continue.
+- Loading and running states share the agent's rotating rune across the dashboard and desktop startup, replacing spinners, pulsing markers and skeleton shimmer. Message replies keep their three-dot typing animation; both respect reduced motion.
+- The Arise conversation sidebar supports pointer and keyboard resizing, single-line titles, a bottom New chat button and an internal collapse rail. Visible running sessions show a reduced-motion-aware activity indicator, the runtime's current tool or phase and elapsed turn time.
+- Process Janitor moves from Preferences into a compact header status button; bounded, read-only ownership details open on demand.
+- The configurable `g h` shortcut opens the global Arise chat bubble and focuses its preserved draft instead of navigating to the legacy Chat page.
+- Timeline log headings no longer have a dropdown. Secondary information uses one font size and wraps only when needed; full dates and session IDs remain available in tooltips.
+- Clicking a timeline row opens its logs or step input/output directly, without a separate Input/Output dropdown. Only the latest row opens by default; manually selected rows stay open during refreshes, and search can reveal collapsed details.
+- The floating quest chat can be resized by dragging its upper-left corner or using arrow keys, maximized and restored. Its window buttons share one aligned header.
+- Arise conversation history lives in a collapsible chat sidebar with bounded batches and short opening-request labels. Collapsing it preserves the selected conversation and draft.
+- Reasoning renders as one short line without a dropdown or duplicated expanded text; the supplied text remains available in its tooltip and search index.
+- One Arise-only chat bubble is available on every dashboard page, replacing the sidebar Chat entry and the quest's direct-agent chat mode. Conversations and drafts survive navigation; new chats created from a quest keep its context, and existing Arise conversations remain accessible in the bubble.
+
 - Quest board cards show the human-input reason once, without a duplicate Doctor error or a Stuck badge. Doctor findings remain available in Quest Details.
 - Dashboard notifications use a bell icon with an unread-count badge, hidden at zero and capped at `99+`.
 - Agents get an animal avatar: the dashboard picks a random animal (100 hand-drawn silhouettes) and color when an agent is created and stores it as `avatar: { animal, color }` in the agent config; agents without one get a stable avatar derived from their id. Avatars show in the agents list, the chat header and agent chat bubbles, which are now borderless. The agent rank badges and rank filter are removed.
 - Quest Timeline and Logs share one chronological view: agent avatars open the existing log reader, system steps use diamond markers, and repeated runs and conversation turns remain separate with session IDs.
 - Quest Timeline groups agent logs per session and step run instead of per prompt: background job results, follow-up prompts and resumes of the same step stay in one node, and a new node starts only when the session moves to another step or the step runs again after another step.
 - Quest Timeline stays responsive while scrolling during live updates: new logs render at low priority, unchanged nodes are reused instead of rerendered, and scrolling across nodes no longer rerenders every log node. A merged node shows Running again when its session resumes inside the running step.
-- Step chat sends on Enter (Shift+Enter adds a line), and its buttons read Send and Apply.
+- All chat composers and quest steering send on Enter, with Shift+Enter for a new line and no Send button or send icon. IME composition, empty drafts and pending submissions do not send; pipeline action buttons remain explicit.
 - Quest Details fills the viewport below the page header with no outer frame: the navigation, quest content, file preview and file explorer are separate full-height panes that scroll independently, and the quest title and Back button stay pinned at the top of the quest pane.
 
 ### Added

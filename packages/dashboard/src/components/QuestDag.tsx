@@ -6,13 +6,14 @@ import { questGraph, STEP_TONE, type StepTone, stepSummary } from "../progress";
 import { useDagLayout } from "../use-dag-layout";
 import { GraphView } from "./GraphView";
 import { GraphLegend } from "./GraphLegend";
+import { RunningIndicator } from "./RunningIndicator";
 import { edgeKindsOf } from "../graph-style";
 
 const toneBorder: Record<StepTone, string> = {
   ok: "border-ok/60 before:bg-ok",
   bad: "border-bad/70 before:bg-bad",
   warn: "border-warn/60 before:bg-warn",
-  accent: "animate-pulse border-accent before:bg-accent",
+  accent: "border-accent before:bg-accent",
   idle: "border-line-2 before:bg-line-2",
 };
 
@@ -49,7 +50,10 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
           onClick={() => onSelect(n.id)}
           className={`relative flex size-full cursor-pointer flex-col justify-center gap-0.5 overflow-hidden border py-1 pr-2 pl-3.5 text-left before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:content-[''] ${toneBorder[tone]} ${on ? "bg-panel-2 outline outline-1 outline-offset-1 outline-fg/40" : "bg-panel hover:bg-panel-2"}`}
         >
-          <span className="truncate font-display text-md leading-tight font-semibold">{n.id}</span>
+          <span className="flex min-w-0 items-center gap-1 font-display text-md leading-tight font-semibold">
+            {tone === "accent" && <RunningIndicator compact decorative />}
+            <span className="truncate">{n.id}</span>
+          </span>
           <span className="truncate font-mono text-2xs text-muted">
             {n.kind}
             {n.bot ? ` · ${n.bot}` : ""}

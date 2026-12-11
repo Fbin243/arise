@@ -6,6 +6,7 @@ import { useFindDocuments } from "../page-find-index";
 import type { TextMatch } from "../page-find";
 import { textFormat } from "../log-format";
 import { CodeBlock } from "./LogBlock";
+import { LoadingIndicator } from "./EmptyState";
 
 interface Props {
   questId: string;
@@ -51,7 +52,7 @@ export const StepOutput = memo(function StepOutput({ questId, stepId, reference 
       <button type="button" className={ghostButton} aria-expanded={expanded} onClick={() => { setActivated(true); setExpanded(!expanded); }}>
         {expanded ? "Collapse output" : "Show full output"}
       </button>
-      {expanded && output.isPending && <p role="status">Loading full output…</p>}
+      {expanded && output.isPending && <LoadingIndicator label="Loading full output…" />}
       {expanded && output.isError && <div role="alert">{output.error.message}<button type="button" className={ghostButton} onClick={() => { void output.refetch(); }}>Retry output</button></div>}
       {expanded && block !== undefined && (
         <>

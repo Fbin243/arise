@@ -14,7 +14,7 @@ interface ActionDef {
 
 const defs = [
   { id: "go.quests", label: "Go to Quests", group: "Navigate", keys: ["g q"], tab: "quests" },
-  { id: "go.chat", label: "Go to Chat", group: "Navigate", keys: ["g h"], tab: "chat" },
+  { id: "go.chat", label: "Open Arise chat", group: "Interface", keys: ["g h"], tab: null },
   { id: "go.pipelines", label: "Go to Pipelines", group: "Navigate", keys: ["g p"], tab: "pipelines" },
   { id: "go.agents", label: "Go to Agents", group: "Navigate", keys: ["g b"], tab: "agents" },
   { id: "go.skills", label: "Go to Skills", group: "Navigate", keys: ["g s"], tab: "skills" },

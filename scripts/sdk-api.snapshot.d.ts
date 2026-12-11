@@ -471,6 +471,11 @@ export interface SecretVault {
         value: string;
     }): Promise<void>;
 }
+export declare function cachedLocalSecret(location: {
+    home: string;
+    name: string;
+    create?: () => string;
+}, vault?: SecretVault | null): Promise<string>;
 export declare function localSecret(location: {
     home: string;
     name: string;

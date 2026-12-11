@@ -70,7 +70,8 @@ test("a quest step notice refreshes the board, detail badge and pipeline graph t
     await act(async () => scheduler.request(changeMatcher('[{"entity":"quest_steps","entity_id":"q","questId":null}]')));
 
     const node = await waitFor(container, `${graph} button[aria-label="execute: running"]`);
-    expect(node?.classList.contains("animate-pulse")).toBe(true);
+    expect(node?.querySelectorAll(".sys-loader [data-rune]")).toHaveLength(3);
+    expect(node?.classList.contains("animate-pulse")).toBe(false);
     for (const scope of [board, detail]) {
       const badge = container.querySelector(`${scope} span[class~="border-accent/50"].text-accent.uppercase`);
       expect(badge?.textContent).toBe("running");

@@ -111,7 +111,7 @@ async function submit(container: HTMLElement, text: string) {
     area.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => {
-    area.closest("form")?.requestSubmit();
+    area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
   await settle();
 }
@@ -130,6 +130,7 @@ test("lists chat sessions and shows the selected thread", async () => {
 
 test("plain text continues the selected session", async () => {
   const { container, calls } = await render();
+  expect(container.querySelector('button[type="submit"]')).toBeNull();
   await submit(container, "deploy it");
   expect(posts(calls)).toEqual([["/api/chats/c1/messages", { text: "deploy it" }]]);
 });

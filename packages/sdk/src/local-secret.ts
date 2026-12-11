@@ -7,9 +7,32 @@ export interface SecretVault {
   set(key: { service: string; name: string; value: string }): Promise<void>;
 }
 
+const defaultVault = secretVault(process.platform, typeof Bun === "undefined" ? undefined : Bun.secrets);
+const credentials = new WeakMap<SecretVault, Map<string, Promise<string>>>();
+
+export function cachedLocalSecret(
+  location: { home: string; name: string; create?: () => string },
+  vault: SecretVault | null = defaultVault,
+): Promise<string> {
+  if (vault === null) return localSecret(location, null);
+  if (location.create !== undefined) mkdirSync(location.home, { recursive: true, mode: 0o700 });
+  const key = `${realpathSync(location.home)}:${location.name}`;
+  let values = credentials.get(vault);
+  if (values === undefined) {
+    values = new Map();
+    credentials.set(vault, values);
+  }
+  let value = values.get(key);
+  if (value === undefined) {
+    value = localSecret(location, vault);
+    values.set(key, value);
+  }
+  return value;
+}
+
 export async function localSecret(
   location: { home: string; name: string; create?: () => string },
-  vault: SecretVault | null = secretVault(process.platform, typeof Bun === "undefined" ? undefined : Bun.secrets),
+  vault: SecretVault | null = defaultVault,
 ): Promise<string> {
   const file = join(location.home, "state", location.name);
   if (vault === null) return fileSecret(file, location);

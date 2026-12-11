@@ -45,7 +45,41 @@ export function thumbPlacement(node: Element, box: Box, axis: ScrollAxis): { x: 
 }
 
 function layerFor(doc: Document, node: Element): Element {
-  return node.closest("dialog[open], [popover]") ?? doc.body;
+  for (let layer: Element | null = node; layer !== null && layer !== doc.body; layer = layer.parentElement) {
+    const style = doc.defaultView?.getComputedStyle(layer);
+    if (layer.matches("dialog[open], [popover]") || style?.isolation === "isolate" || (style?.position !== "static" && style?.zIndex !== "auto" && style?.zIndex !== "")) return layer;
+  }
+  return doc.body;
+}
+
+function visibleBox(doc: Document, node: Element): Box {
+  const bounds = viewportBox(doc, doc.documentElement);
+  let right = bounds.width;
+  let bottom = bounds.height;
+  for (let parent = node.parentElement; parent !== null; parent = parent.parentElement) {
+    const style = doc.defaultView?.getComputedStyle(parent);
+    const box = viewportBox(doc, parent);
+    if (style && /^(auto|scroll|hidden|clip)$/.test(style.overflowX)) {
+      bounds.left = Math.max(bounds.left, box.left);
+      right = Math.min(right, box.left + box.width);
+    }
+    if (style && /^(auto|scroll|hidden|clip)$/.test(style.overflowY)) {
+      bounds.top = Math.max(bounds.top, box.top);
+      bottom = Math.min(bottom, box.top + box.height);
+    }
+  }
+  return { ...bounds, width: Math.max(0, right - bounds.left), height: Math.max(0, bottom - bounds.top) };
+}
+
+function clippedThumb(spot: { x: number; y: number; length: number } | null, bounds: Box, axis: ScrollAxis) {
+  if (spot === null) return null;
+  const vertical = axis === "y";
+  const x = Math.max(spot.x, bounds.left);
+  const y = Math.max(spot.y, bounds.top);
+  const right = Math.min(spot.x + (vertical ? SIZE : spot.length), bounds.left + bounds.width);
+  const bottom = Math.min(spot.y + (vertical ? spot.length : SIZE), bounds.top + bounds.height);
+  if (right <= x || bottom <= y) return null;
+  return { x, y, length: vertical ? bottom - y : right - x };
 }
 
 function scrolledElement(doc: Document, target: EventTarget | null): Element | null {
@@ -88,7 +122,8 @@ export function installScrollIndicator(doc: Document): () => void {
     if (current === null || !current.isConnected) return;
     const box = viewportBox(doc, current);
     const layer = layerFor(doc, current);
-    for (const axis of ["y", "x"] as const) placeThumb(bars[axis], layer, thumbPlacement(current, box, axis), axis);
+    const bounds = visibleBox(doc, current);
+    for (const axis of ["y", "x"] as const) placeThumb(bars[axis], layer, clippedThumb(thumbPlacement(current, box, axis), bounds, axis), axis);
   };
   const hideAll = () => {
     for (const bar of Object.values(bars)) delete bar.dataset["visible"];

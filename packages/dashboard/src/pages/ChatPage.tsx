@@ -10,7 +10,7 @@ import { PromptArea } from "../components/PromptArea";
 import { timeAgo } from "../lanes";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
-import { hint, primaryButton, reason, surface } from "../ui";
+import { hint, reason, surface } from "../ui";
 
 const DEFAULT_AGENT = "arise";
 const HELP = CHAT_COMMANDS.map((command) => `${command.usage}  ${command.summary}`).join("\n");
@@ -119,13 +119,12 @@ function Composer({ run, agent, options, setAgent }: {
 }) {
   const [text, setText] = useState("");
   const mutation = useMutation({ mutationFn: run, onSuccess: () => setText("") });
-  return <form className="grid gap-2 border-t border-line p-3" onSubmit={(event) => { event.preventDefault(); if (text.trim()) mutation.mutate(text); }}>
+  return <form className="grid gap-2 border-t border-line p-3" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !mutation.isPending) mutation.mutate(text); }}>
     {mutation.error && <p role="alert" className={reason}>{mutation.error.message}</p>}
-    <PromptArea label="Message or command" placeholder="Message, or /help for commands" value={text} onChange={setText} rows={2} className="min-h-12" />
+    <PromptArea label="Message or command" placeholder="Message, or /help for commands" value={text} onChange={setText} rows={2} className="min-h-12" submitDisabled={mutation.isPending} />
     <div className="flex flex-wrap items-center gap-2">
       <Dropdown label="Agent for new sessions" value={agent} options={options} onChange={setAgent} className="w-48" />
-      <span className={`${hint} flex-1`}>Ctrl or Cmd + Enter to send.</span>
-      <button type="submit" className={primaryButton} disabled={mutation.isPending || !text.trim()}>Send</button>
+      <span className={`${hint} flex-1`}>Enter to send · Shift + Enter for a new line.</span>
     </div>
   </form>;
 }

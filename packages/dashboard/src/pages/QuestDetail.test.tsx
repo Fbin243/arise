@@ -292,24 +292,29 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
     await act(async () => root.render(<QueryClientProvider client={client}><Detail id="q" onClose={() => undefined} /></QueryClientProvider>));
     const guidance = host.querySelector<HTMLTextAreaElement>('[aria-label="Guidance for the agent"]');
     const steer = host.querySelector<HTMLInputElement>('[aria-label="Steer the agent"]');
-    const send = steer?.closest("form")?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
-    if (!guidance || !steer || !send) throw new Error("Missing quest forms or Send button");
-    expect([send.type, send.title, send.classList.contains("icon-action")]).toEqual(["submit", "Send", true]);
+    if (!guidance || !steer) throw new Error("Missing quest forms");
+    expect(steer.closest("form")?.querySelector("button")).toBeNull();
     const calls = turns.mock.calls.length;
+    const logRows = [...host.querySelectorAll("[data-transcript-entry]")];
+    expect(logRows).toHaveLength(25);
     for (const character of "keep draft") await edit(guidance, guidance.value + character);
     await edit(steer, "independent draft");
     await act(async () => client.setQueryData(["quest", "q"], { ...guidanceQuest, title: "Updated quest" }));
     expect(guidance.value).toBe("keep draft");
     expect(steer.value).toBe("independent draft");
     expect(turns.mock.calls.length).toBe(calls);
-    expect(host.querySelectorAll("time")).toHaveLength(0);
+    expect([...host.querySelectorAll("[data-transcript-entry]")]).toEqual(logRows);
     await submit(guidance);
     expect(guidance.value).toBe("keep draft");
     expect(host.textContent).toContain("Please retry");
     fail = false;
     await submit(guidance);
     expect([guidance.value, steer.value]).toEqual(["", "independent draft"]);
-    await clickDecision(send);
+    await act(async () => {
+      const event = new Event("keydown", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "key", { value: "Enter" });
+      steer.dispatchEvent(event);
+    });
     expect(steer.value).toBe("");
     expect(messages).toEqual([{ text: "keep draft" }, { text: "keep draft" }, { text: "independent draft" }]);
   } finally {
