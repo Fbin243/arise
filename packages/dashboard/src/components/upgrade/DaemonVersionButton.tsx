@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { button, field, hint } from "../../ui";
+import { button, hint } from "../../ui";
 import { desktopBridge } from "../../desktop-updater";
 import { desktopOwned, type UpgradeActions } from "../../use-upgrade-actions";
 import { useVersion } from "../../use-version";
 import { upgradeApi, type UpgradeChannel, type UpgradeVersions } from "../../upgrade-api";
 import { authFailure } from "../../upgrade-model";
+import { Dropdown } from "../Dropdown";
 import { ExternalLink } from "../ExternalLink";
 import { DesktopUpgradeControls } from "./DesktopUpgradeControls";
 import { UpgradeReview } from "./UpgradeReview";
@@ -98,6 +99,11 @@ function catalogText(catalog: UpgradeVersions | undefined) {
   return "Choose an exact release to review before installing.";
 }
 
+function releaseOption(entry: VersionEntry) {
+  const reason = entry.reason ? ` · ${entry.reason.message}` : "";
+  return { value: entry.version, label: `${entry.version} · ${entry.channel} · ${entry.relation}${reason}`, disabled: !entry.available };
+}
+
 function ReleasePicker({ versions, disabled, actions }: { versions: VersionEntry[]; disabled: boolean; actions: UpgradeActions }) {
   const latest = versions.find((entry) => entry.relation === "newer" && entry.available);
   const inspect = (entry: VersionEntry) => actions.inspect(entry.version, entry.channel);
@@ -105,20 +111,14 @@ function ReleasePicker({ versions, disabled, actions }: { versions: VersionEntry
     <div className="grid gap-2">
       {latest && <button className={`${button} justify-self-start`} type="button" disabled={disabled}
         onClick={() => actions.inspect(latest.version, latest.channel, true)}>Upgrade</button>}
-      <label className="grid gap-1">
+      <div className="grid gap-1">
         Select a release
-        <select className={field} value="" disabled={disabled || versions.length === 0} onChange={(event) => {
-          const entry = versions.find((candidate) => candidate.version === event.target.value);
-          if (entry?.available) inspect(entry);
-        }}>
-          <option value="">Choose a version…</option>
-          {versions.map((entry) => (
-            <option key={entry.version} value={entry.version} disabled={!entry.available}>
-              {entry.version} · {entry.channel} · {entry.relation}{entry.reason && ` · ${entry.reason.message}`}
-            </option>
-          ))}
-        </select>
-      </label>
+        <Dropdown label="Select a release" className="w-full" value="" placeholder="Choose a version…"
+          disabled={disabled || versions.length === 0} options={versions.map(releaseOption)} onChange={(version) => {
+            const entry = versions.find((candidate) => candidate.version === version);
+            if (entry?.available) inspect(entry);
+          }} />
+      </div>
       {latest && <ExternalLink href={latest.notesUrl}>Release notes: {latest.version}</ExternalLink>}
     </div>
   );

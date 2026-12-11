@@ -25,6 +25,7 @@ import { useUpgradeActions } from "./use-upgrade-actions";
 import { WhichKey } from "./components/WhichKey";
 import { UsageStatus } from "./components/UsageStatus";
 import { QuestAlerts } from "./components/QuestAlerts";
+import { JanitorStatus } from "./components/settings/JanitorSection";
 import { Icon } from "./components/Icon";
 import { Presence } from "./components/Presence";
 import { IconButton } from "./components/IconButton";
@@ -43,8 +44,7 @@ function Mark() {
 function ModelsButton({ onOpen }: { onOpen: () => void }) {
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, staleTime: 30_000 });
   return (
-    <IconButton icon={providers.isPending ? "loader" : "users"} label="Models" shortcutAction="models" onClick={onOpen}
-      className={providers.isPending ? "[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none" : ""} />
+    <IconButton icon="users" busy={providers.isPending} label="Models" shortcutAction="models" onClick={onOpen} />
   );
 }
 
@@ -74,7 +74,7 @@ function Sidebar({ route }: { route: Route }) {
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);
         }}
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
+        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5"
       >
         {NAV.map((group) => (
           <div key={group.label} className="flex flex-col max-md:flex-row max-md:items-center max-md:gap-0.5">
@@ -308,6 +308,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               onClick={(event) => setPalette({ returnFocus: event.currentTarget })}
             />
             <QuestAlerts />
+            <JanitorStatus />
             <ModelsButton onOpen={openModels} />
             <UsageStatus onOpen={openModels} />
             <GlobalStopButton stopped={stopped} />

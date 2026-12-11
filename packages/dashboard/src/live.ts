@@ -8,7 +8,14 @@ export const FALLBACK_MS = 45_000;
 
 function questBatch(client: QueryClient, clock: typeof liveClock) {
   const pending = new Set<Query>();
+  const trailing = new Set<Query>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const refresh = (query: Query) => client.invalidateQueries({ queryKey: query.queryKey, exact: true }, { cancelRefetch: false });
+  const refreshAfterFetch = async (query: Query) => {
+    trailing.add(query);
+    await refresh(query);
+    if (trailing.delete(query)) await refresh(query);
+  };
   const request = (matches: (key: QueryKey) => boolean) => {
     for (const query of client.getQueryCache().getAll()) {
       if (questKey(query.queryKey) && matches(query.queryKey)) pending.add(query);
@@ -17,7 +24,9 @@ function questBatch(client: QueryClient, clock: typeof liveClock) {
     timer = clock.later(() => {
       timer = undefined;
       for (const query of pending) {
-        void client.invalidateQueries({ queryKey: query.queryKey, exact: true }, { cancelRefetch: false });
+        if (trailing.has(query)) continue;
+        if (query.state.fetchStatus === "fetching") void refreshAfterFetch(query);
+        else void refresh(query);
       }
       pending.clear();
     }, 50);
@@ -25,6 +34,7 @@ function questBatch(client: QueryClient, clock: typeof liveClock) {
   const stop = () => {
     if (timer !== undefined) clock.cancel(timer);
     pending.clear();
+    trailing.clear();
   };
   return { request, stop };
 }

@@ -50,7 +50,8 @@ describe("start", () => {
     expect(t.screens.at(-1)).toContain('data-action="retry"');
     t.act("retry");
     expect(t.calls).toContain("retry");
-    expect(t.screens.at(-1)).toContain('<li class="now"><span>Looking for a running daemon…</span></li>');
+    expect(t.screens.at(-1)).toContain('<li class="now"><svg class="sys-loader"');
+    expect(t.screens.at(-1)).toContain("<span>Looking for a running daemon…</span></li>");
     expect(t.screens.at(-1)).not.toContain("data-action");
   });
 

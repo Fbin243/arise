@@ -110,7 +110,7 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
         ))}
       </div>
       <div className="flex items-center gap-3">
-        <IconButton icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Running…" : "Run"} disabled={run.isPending} onClick={() => run.mutate()} />
+        <IconButton icon="play" busy={run.isPending} label={run.isPending ? "Running…" : "Run"} disabled={run.isPending} onClick={() => run.mutate()} />
         {run.data && <Verdict ok={run.data.ok} label={exit} />}
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
@@ -127,7 +127,7 @@ export function McpTestPanel({ entry }: { entry: EntryDetail }) {
   return (
     <Panel title="Connection">
       <div className="flex items-center gap-3">
-        <IconButton icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Connecting…" : "Test connection"} disabled={run.isPending} onClick={() => run.mutate()} />
+        <IconButton icon="play" busy={run.isPending} label={run.isPending ? "Connecting…" : "Test connection"} disabled={run.isPending} onClick={() => run.mutate()} />
         {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? `${String(run.data.tools.length)} tools` : "failed"} />}
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}

@@ -4,7 +4,8 @@ import { act, useState, type ReactNode } from "react";
 import { motionReduced } from "../motion";
 import { Presence, usePresenceState } from "./Presence";
 import { Reveal } from "./Reveal";
-import { Collapse, Spin, Swap } from "./Motion";
+import { Collapse, Swap } from "./Motion";
+import { IconButton } from "./IconButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Drawer } from "./Drawer";
 import { createPortal } from "react-dom";
@@ -116,26 +117,25 @@ test("slow loading delays fallback 150ms and reveals once, preserving content an
   expect(view.container.querySelector("input") === input).toBe(true);
 });
 
-test("status swaps keep their container, collapse inherits exit state and refresh completes a turn", async () => {
-  const view = await mount(<Presence show><Collapse><Swap value="Online" /><Spin active><svg /></Spin></Collapse></Presence>);
+test("status swaps keep their container, collapse inherits exit state and refresh uses the shared rune", async () => {
+  const view = await mount(<Presence show><Collapse><Swap value="Online" /><IconButton icon="refresh" busy label="Refresh" /></Collapse></Presence>);
   expect(view.container.querySelector(".motion-swap")).toBeNull();
-  await view.render(<Presence show><Collapse><Swap value="Halted" /><Spin active={false}><svg /></Spin></Collapse></Presence>);
+  expect(view.container.querySelectorAll(".sys-loader [data-rune]")).toHaveLength(3);
+  await view.render(<Presence show><Collapse><Swap value="Halted" /><IconButton icon="refresh" busy={false} label="Refresh" /></Collapse></Presence>);
   expect(view.container.querySelector(".motion-swap")?.textContent).toBe("Halted");
-  const spin = view.container.querySelector(".motion-spin");
-  expect(spin?.getAttribute("data-spinning")).toBe("true");
-  await act(async () => { spin?.dispatchEvent(new Event("animationiteration", { bubbles: true })); });
-  expect(spin?.getAttribute("data-spinning")).toBe("false");
+  expect(view.container.querySelector(".sys-loader")).toBeNull();
   await view.render(<Presence show={false}>{null}</Presence>);
   expect(view.container.querySelector(".motion-collapse")?.getAttribute("data-state")).toBe("closed");
 });
 
-test("refresh fallback stops without animation events and an active refresh can restart", async () => {
-  const view = await mount(<Spin active><svg /></Spin>);
-  await view.render(<Spin active={false}><svg /></Spin>);
-  await wait(880);
-  expect(view.container.firstElementChild?.getAttribute("data-spinning")).toBe("false");
-  await view.render(<Spin active><svg /></Spin>);
-  expect(view.container.firstElementChild?.getAttribute("data-spinning")).toBe("true");
+test("busy refresh stops without animation events and restarts on the next request", async () => {
+  const view = await mount(<IconButton icon="refresh" busy label="Refresh" />);
+  await view.render(<IconButton icon="refresh" busy={false} label="Refresh" />);
+  expect(view.container.querySelector(".sys-loader")).toBeNull();
+  expect(view.container.firstElementChild?.hasAttribute("aria-busy")).toBe(false);
+  await view.render(<IconButton icon="refresh" busy label="Refresh" />);
+  expect(view.container.querySelectorAll(".sys-loader [data-rune]")).toHaveLength(3);
+  expect(view.container.firstElementChild?.getAttribute("aria-busy")).toBe("true");
 });
 
 function Dialogs() {

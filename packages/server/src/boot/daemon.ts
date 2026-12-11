@@ -182,6 +182,7 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
       ...(cfg.workspace === undefined ? {} : { workspace: cfg.workspace }),
       env,
       runtimes: () => createRuntimeRegistry(runtime),
+      pendingForms: runtime.pendingForms.forQuest,
       modules: moduleHost,
       channels: [createLogChannel((line) => log.info(line), infra.locale)],
       namer: async (prompt) => {
@@ -284,14 +285,29 @@ async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boo
   const service = await initializeOwned(infra, boot);
   await prepare(service, infra, boot !== undefined);
   const cdc = new ChangeBroadcaster(service.store);
+  const offForms = infra.runtime.pendingForms.subscribe((id) => cdc.publishRuntimeForms(id));
   let ready = false;
   const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, { cdc, ready: () => ready });
   try {
-    const daemon = await serveOwned({ infra, lock, boot, service, cdc, stopRegistryReload: () => registryReload?.stop() }, vars);
+    const daemon = await serveOwned(
+      {
+        infra,
+        lock,
+        boot,
+        service,
+        cdc,
+        stopRegistryReload: () => {
+          registryReload?.stop();
+          offForms();
+        },
+      },
+      vars,
+    );
     ready = true;
     return daemon;
   } catch (error) {
     registryReload?.stop();
+    offForms();
     cdc.stop();
     throw error;
   }

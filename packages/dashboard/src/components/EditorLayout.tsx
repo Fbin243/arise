@@ -84,11 +84,11 @@ function EditorHeader({ heading, secondary, save, validation, submits }: Omit<Pr
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <button type={submits ? "submit" : "button"} className="icon-action text-ok" disabled={save.disabled || save.pending}
             onClick={save.onClick} aria-keyshortcuts={save.shortcuts}>
-            <ActionLabel icon={save.pending ? "loader" : "saveAll"} label="Save" busy={save.pending} />
+            <ActionLabel icon="saveAll" label="Save" busy={save.pending} />
           </button>
           <button type="button" className="icon-action text-accent" disabled={pending || save.pending} onClick={() => void run()}
             aria-describedby={feedback}>
-            <ActionLabel icon={pending ? "loader" : "check"} label="Validate" busy={pending} />
+            <ActionLabel icon="check" label="Validate" busy={pending} />
           </button>
         </div>
       </div>

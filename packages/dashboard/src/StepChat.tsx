@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Data, unwrap } from "@arise/client";
-import { http } from "./api";
+import { api, http } from "./api";
 import { PromptArea } from "./components/PromptArea";
 import { Dropdown } from "./components/Dropdown";
 import { ChatBubble, type BubbleSide, thread } from "./components/ChatBubble";
@@ -9,7 +9,7 @@ import { AgentAvatar } from "./components/AgentAvatar";
 import type { StoredAvatar } from "./agent-avatar";
 import { useAgentAvatar } from "./use-agent-avatar";
 import { Markdown } from "./components/Markdown";
-import { button, ghostButton, hint, primaryButton, reason } from "./ui";
+import { button, ghostButton, hint, reason } from "./ui";
 
 type ChatPage = Data<ReturnType<typeof http>["api"]["quests"][":id"]["chat"]["$get"]>;
 type ChatItem = ChatPage["items"][number];
@@ -52,13 +52,13 @@ function ChatComposer({ id, step, canApply, disabled }: { id: string; step: stri
       await client.invalidateQueries({ queryKey: ["step-chat", id] });
     },
   });
-  const error = mutation.error;
-  return <form onSubmit={(event) => { event.preventDefault(); if (text.trim()) mutation.mutate(false); }} className="space-y-2 p-3 pt-1">
+  const interrupt = useMutation({ mutationFn: () => api.interrupt(id) });
+  const error = mutation.error ?? interrupt.error;
+  return <form onSubmit={(event) => { event.preventDefault(); if (text.trim() && !disabled && !mutation.isPending) mutation.mutate(false); }} className="space-y-2 p-3 pt-1">
     {mutation.isSuccess && <p role="status" className={hint}>Queued. The pipeline will not advance because of this message.</p>}
     {error && <p role="alert" className={reason}>{error.message}</p>}
-    <PromptArea label="Message this step's agent" value={text} onChange={setText} rows={2} className="min-h-12" enterSends />
+    <PromptArea label="Message this step's agent" value={text} onChange={setText} rows={2} className="min-h-12" submitDisabled={disabled || mutation.isPending} />
     <div className="flex flex-wrap items-center gap-2">
-      <button type="submit" className={primaryButton} disabled={disabled || mutation.isPending || !text.trim()}>Send</button>
       {canApply && <button type="button" className={button} disabled={disabled || mutation.isPending} onClick={() => mutation.mutate(true)}>Apply</button>}
     </div>
   </form>;

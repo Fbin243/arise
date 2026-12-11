@@ -59,6 +59,14 @@ describe("chords", () => {
 });
 
 describe("default keymap", () => {
+  it("opens the Arise bubble with g h rather than navigating to legacy Chat", () => {
+    const map = defaultKeymap();
+    const prefix = press(IDLE, "g", map, 0);
+    expect(press(prefix.state, "h", map, 1).action).toBe("go.chat");
+    expect(ACTIONS.find((action) => action.id === "go.chat")).toMatchObject({ tab: null, label: "Open Arise chat" });
+    const custom = effectiveKeymap({ "go.chat": ["ctrl+shift+c"] });
+    expect(press(IDLE, "ctrl+shift+c", custom, 0).action).toBe("go.chat");
+  });
   it("is valid and conflict free", () => {
     const keymap = defaultKeymap();
     for (const action of ACTIONS) {

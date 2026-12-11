@@ -130,7 +130,7 @@ export function ChatThread({ id, showNewCommand = false, followWhilePinned = fal
     <ol aria-label="Conversation messages" className={thread}>
       {items.map((item, index) => item.kind === "message"
         ? <Message key={item.key} message={item.message} agent={agent} avatar={avatar} />
-        : <li key={item.key} data-chat-turn="" className="min-w-0 list-none overflow-hidden rounded-md border border-line/60">
+        : <li key={item.key} data-chat-turn="" className="chat-log-turn min-w-0 list-none overflow-x-auto rounded-md border border-line/60">
           <TranscriptSessionView session={item.turn.session} turn={{ ...item.turn, order: index }} active={working && item.turn.id === last} isTail={item.turn.id === last} />
         </li>)}
     </ol>

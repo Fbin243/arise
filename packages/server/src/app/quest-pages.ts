@@ -1,4 +1,5 @@
 import { type Activity, type Store, deriveDisplay, parseHint, parsePause } from "@arise/core";
+import { type PendingFormsOf, runtimeFormDisplay } from "./runtime-form-view.js";
 
 type PageInput = Parameters<Store["quests"]["page"]>[0];
 type SummaryRow = ReturnType<Store["quests"]["page"]>["items"][number];
@@ -31,7 +32,13 @@ function summary(store: Store, row: SummaryRow) {
   };
 }
 
-export function questSummaries(store: Store, input: PageInput) {
+export function questSummaries(store: Store, input: PageInput, pendingForms?: PendingFormsOf) {
   const page = store.quests.page(input);
-  return { ...page, items: page.items.map((row) => summary(store, row)) };
+  return {
+    ...page,
+    items: page.items.map((row) => {
+      const view = summary(store, row);
+      return { ...view, ...runtimeFormDisplay(view, pendingForms?.(row.id) ?? []) };
+    }),
+  };
 }

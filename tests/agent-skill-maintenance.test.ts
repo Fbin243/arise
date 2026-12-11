@@ -33,7 +33,8 @@ function namedTools(text: string): Set<string> {
 
 test("shipped skills use product contracts instead of development milestones or editorial version pins", async () => {
   const files = await documents();
-  expect(files).toHaveLength(21);
+  expect(files).toHaveLength(22);
+  expect(files.map((file) => file.path)).toContain("arise-pipelines/references/agent-permissions.md");
   for (const { path, text } of files) {
     expect(text, path).not.toMatch(developmentAuthority);
     expect(path).not.toMatch(/-v\d+\.md$/);
@@ -45,6 +46,18 @@ test("shipped skills use product contracts instead of development milestones or 
   const protocol = files.find((file) => file.path.endsWith("/protocol.md"))?.text ?? "";
   expect(protocol).toContain("protocol: 2");
   expect(protocol).toContain("ARISE_PROTOCOL=2");
+});
+
+test("pipeline permission guidance describes current deny-default and opt-in contracts", async () => {
+  const reference = await readFile(join(bundle, "arise-pipelines/references/agent-permissions.md"), "utf8");
+  expect(reference).toContain("Compatibility: API 1, config 1, protocol 2");
+  expect(reference).toContain("deny everything first");
+  expect(reference).toContain("runtimeOptions.opencode.tools.webfetch");
+  expect(reference).toContain("runtimeOptions.opencode.tools.question: true");
+  expect(reference).toContain("not an OS sandbox");
+  expect(reference).not.toContain("Until the deny-by-default baseline lands");
+  const skill = await readFile(join(bundle, "arise-pipelines/SKILL.md"), "utf8");
+  expect(skill).toContain("(references/agent-permissions.md)");
 });
 
 test("the existing extended checker validates current skill links, command trees, flags and MCP names", async () => {

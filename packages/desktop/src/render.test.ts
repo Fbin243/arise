@@ -15,7 +15,8 @@ describe("renderView", () => {
     expect(html).toContain("<header>");
     expect(html).not.toContain('class="word"');
     expect(html).not.toContain(">Arise<");
-    expect(html).toContain('<li class="now"><span>wait</span></li>');
+    expect(html).toContain('<li class="now"><svg class="sys-loader"');
+    expect(html).toContain("<span>wait</span></li>");
     expect(html).not.toContain("<button");
     expect(html).not.toContain("<h1>");
     expect(html).toContain('role="status"');
@@ -25,7 +26,8 @@ describe("renderView", () => {
     const html = renderView({ title: "T", message: "three", tone: "busy", actions: [] }, ["one", "two", "three"]);
     expect(html).toContain('<li class="done"><span>one</span></li>');
     expect(html).toContain('<li class="done"><span>two</span></li>');
-    expect(html).toContain('<li class="now"><span>three</span></li>');
+    expect(html).toContain('<li class="now"><svg class="sys-loader"');
+    expect(html).toContain("<span>three</span></li>");
     expect(html.indexOf("one")).toBeLessThan(html.indexOf("three"));
   });
 
@@ -69,6 +71,23 @@ describe("renderView", () => {
     const html = renderView({ title: "Ready", message: "Opening", tone: "ok", actions: [] }, ["Starting", "Opening"]);
     expect(html).toContain('class="ok"');
     expect(html).toContain('<li class="now"><span>Opening</span></li>');
+    expect(html).not.toContain("data-rune");
+  });
+
+  it("uses exactly the dashboard rune for busy steps and never for errors or completed steps", async () => {
+    const source = await Bun.file(new URL("../../dashboard/src/components/RunningIndicator.tsx", import.meta.url)).text();
+    const html = renderView({ title: "Starting", message: "Waiting", tone: "busy", actions: [] }, ["Started", "Waiting"]);
+    const points = [...source.matchAll(/\bpoints="([^"]+)"/g)].flatMap((match) => (match[1] ? [match[1]] : []));
+    expect(points).toHaveLength(3);
+    for (const value of points) expect(html).toContain(`points="${value}"`);
+    expect(html.match(/class="sys-loader"/g)).toHaveLength(1);
+    expect(renderView({ title: "Failed", message: "Stopped", tone: "error", actions: [] })).not.toContain("data-rune");
+    const text = await css();
+    for (const animation of ["sys-spin 2.4s linear infinite", "sys-spin-rev 1.6s linear infinite", "sys-core 1.2s ease-in-out infinite"]) {
+      expect(text).toContain(animation);
+    }
+    expect(text).not.toContain("animation: caret");
+    expect(text).not.toContain("animation: warn");
   });
 
   it("renders the same geometric A and frame as the dashboard without loading a font", async () => {
@@ -126,10 +145,12 @@ describe("stylesheet", () => {
   it("softens every effect for reduced motion", async () => {
     const text = await css();
     const reduced = text.slice(text.indexOf("@media (prefers-reduced-motion: reduce)"));
-    for (const frame of ["aurora", "breathe", "rise", "type", "caret", "warn"]) {
+    for (const frame of ["aurora", "breathe", "rise", "sys-spin", "sys-spin-rev", "sys-core"]) {
       expect(text).toContain(`@keyframes ${frame}`);
     }
     expect(reduced).toContain("animation: none");
+    expect(reduced).toContain(".sys-loader [data-rune]");
+    expect(reduced).toContain("header svg");
     expect(reduced).toContain("html::before");
     expect(reduced).toContain("display: none");
   });

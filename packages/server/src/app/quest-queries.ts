@@ -3,6 +3,7 @@ import type { ConfigRuntime } from "./config-runtime.js";
 import type { Kernel } from "./kernel.js";
 import { questDetail, questView } from "./quest-view.js";
 import { questSteps } from "./quest-steps.js";
+import { isTerminalDisplay, runtimeFormDisplay } from "./runtime-form-view.js";
 
 export class QuestQueries {
   constructor(
@@ -28,6 +29,11 @@ export class QuestQueries {
   }
 
   view(q: QuestRow) {
+    const view = this.baseView(q);
+    return { ...view, ...runtimeFormDisplay(view, this.pendingForms(q.id)) };
+  }
+
+  private baseView(q: QuestRow) {
     return questView(
       this.k.store,
       (row) => this.stepFacts(row),
@@ -36,16 +42,21 @@ export class QuestQueries {
     );
   }
 
+  pendingForms = (questId: string) => this.k.options.pendingForms?.(questId) ?? [];
+
   list() {
     return this.k.store.quests.all().map((q) => this.view(q));
   }
 
   detail(questId: string) {
-    return questDetail(
+    const detail = questDetail(
       this.k.store,
-      (q) => this.view(q),
+      (q) => this.baseView(q),
       (id) => this.steps(id),
       questId,
     );
+    if (detail === null) return null;
+    const forms = isTerminalDisplay(detail) ? [] : this.pendingForms(questId);
+    return { ...detail, ...runtimeFormDisplay(detail, forms), ...(forms.length === 0 ? {} : { runtimeForms: forms }) };
   }
 }

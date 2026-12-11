@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { QuestService } from "../app/quest-service.js";
 import { questSummaries } from "../app/quest-pages.js";
+import type { PendingFormsOf } from "../app/runtime-form-view.js";
 import { valid } from "./validate.js";
 
 const query = z.object({
@@ -11,11 +12,11 @@ const query = z.object({
   repo: z.string().min(1).max(512).optional(),
 });
 
-export function questPageRoutes(engine: Pick<QuestService, "store">) {
+export function questPageRoutes(engine: Pick<QuestService, "store">, pendingForms?: PendingFormsOf) {
   return new Hono()
     .get("/quest-summaries", valid("query", query), (c) => {
       const input = c.req.valid("query");
-      return c.json(questSummaries(engine.store, { ...input, limit: input.limit ?? 100 }));
+      return c.json(questSummaries(engine.store, { ...input, limit: input.limit ?? 100 }, pendingForms));
     })
     .get("/quest-identities/:prefix", valid("param", z.object({ prefix: z.string().min(1).max(512) })), (c) => {
       const matches = engine.store.quests.identities(c.req.valid("param").prefix);

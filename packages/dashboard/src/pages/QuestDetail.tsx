@@ -1,4 +1,5 @@
 import { IconButton } from "../components/IconButton";
+import { LoadingIndicator } from "../components/EmptyState";
 import { memo, useMemo, useState } from "react";
 import { focusedStep, stepEvents } from "../step-focus";
 import { Presence } from "../components/Presence";
@@ -28,7 +29,7 @@ import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
 import { PromptArea } from "../components/PromptArea";
 import { WorkdirBrowser } from "../components/changes/WorkdirBrowser";
-import { QuestChat } from "../components/QuestChat";
+import { RuntimeQuestions } from "../RuntimeQuestions";
 import {
   actions,
   ghostButton,
@@ -38,6 +39,7 @@ import {
   primaryButton,
   reason,
   statusLabel,
+  isQuestLive,
 } from "../ui";
 
 function PauseButton({ pending, onPause }: { pending: boolean; onPause: () => void }) {
@@ -64,7 +66,7 @@ function flagsOf(data: QuestDetail): Flags {
   const pr = prOf(data);
   const planState = data.plan?.state;
   const awaitingApproval = data.status === "awaiting_approval";
-  const blocked = data.lane === "needs_you" && planState !== "asking" && planState !== "approval" && !awaitingApproval;
+  const blocked = data.lane === "needs_you" && !data.waitingOnRuntime && planState !== "asking" && planState !== "approval" && !awaitingApproval;
   const paused = data.pause !== null && data.pause !== undefined;
   return {
     pr,
@@ -199,7 +201,7 @@ function GuidanceForm({ id }: { id: string }) {
         if (value.trim()) resume.mutate(value);
       }}
     >
-      <PromptArea value={value} onChange={onChange} label="Guidance for the agent" />
+      <PromptArea value={value} onChange={onChange} label="Guidance for the agent" enterSends={false} />
       <button type="submit" className={primaryButton} disabled={resume.isPending}>
         <ActionLabel icon="play" label="Resume" showLabel />
       </button>
@@ -224,11 +226,10 @@ function SteerForm({ id }: { id: string }) {
       className="my-3 flex items-end gap-2"
       onSubmit={(ev) => {
         ev.preventDefault();
-        if (value.trim()) steer.mutate(value);
+        if (value.trim() && !steer.isPending) steer.mutate(value);
       }}
     >
-      <PromptArea value={value} onChange={onChange} label="Steer the agent" rows={2} className="flex-1" />
-      <IconButton icon="send" label="Send" tone="primary" type="submit" disabled={steer.isPending} />
+      <PromptArea value={value} onChange={onChange} label="Steer the agent" rows={2} className="flex-1" submitDisabled={steer.isPending} />
     </form>
   );
 }
@@ -277,15 +278,15 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       <DecisionPanel id={data.id} decision={decision} toolbar={(lock) => (
         <ActionBar quest={data} flags={flags} lock={lock} hasDecision={decision !== null} />
       )} />
+      <RuntimeQuestions questId={data.id} forms={data.runtimeForms} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
-      <QuestChat key={`chat-${data.id}`} quest={data} />
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
         <div className="border border-line bg-bg px-4 py-3">
           <Markdown text={data.prompt} />
         </div>
       </Collapsible>
-      <QuestTimeline key={`timeline-${data.id}`} questId={data.id} live={data.activity === "active"} steps={data.steps} focus={focus} />
+      <QuestTimeline key={`timeline-${data.id}`} questId={data.id} live={isQuestLive(data)} steps={data.steps} focus={focus} />
       <SteerForm id={data.id} />
       {focus === null && <FactsPanel questId={data.id} facts={data.facts} />}
       <Collapsible title={focus === null ? "Events" : `Events · ${focus.id}`}>
@@ -302,10 +303,10 @@ export function Detail({ id, onClose, initialPath }: { id: string; onClose: () =
   return (
     <section aria-label="Quest detail" className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <Reveal className="flex min-h-0 flex-1 flex-col [&>div]:flex [&>div]:min-h-0 [&>div]:flex-1 [&>div]:flex-col [&>div]:gap-0" loading={!data && !error} fallback={<div className="p-3">{back}<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p></div>}>
+        <Reveal className="flex min-h-0 flex-1 flex-col [&>div]:flex [&>div]:min-h-0 [&>div]:flex-1 [&>div]:flex-col [&>div]:gap-0" loading={!data && !error} fallback={<div className="p-3">{back}<div className="pt-5"><LoadingIndicator label="Loading quest…" /></div></div>}>
         {error && <div className="p-3">{back}<p role="alert" className={reason}>{error.message}</p></div>}
         {data && ((data.worktree !== null || data.branch !== null) ?
-          <WorkdirBrowser key={data.id} questId={data.id} live={data.activity === "active"} initialPath={initialPath} header={head}>
+          <WorkdirBrowser key={data.id} questId={data.id} live={isQuestLive(data)} initialPath={initialPath} header={head}>
             <DetailBody data={data} />
           </WorkdirBrowser> :
           <div role="region" aria-label="Quest content" tabIndex={0} className="relative min-h-0 flex-1 overflow-auto">
@@ -322,7 +323,7 @@ function QuestHeader({ data }: { data: QuestDetail }) {
   return (
     <header className="flex min-w-0 items-start justify-between gap-3 px-3 pt-2 pb-3">
       <div className="min-w-0">
-        <span className={pill(data.status)}><Swap value={statusLabel(data.status)} /></span>
+        <span className={pill(data.status)}><Swap value={statusLabel(data.status, data.waitingOnRuntime)} /></span>
         <h2 className={`${panelTitle} line-clamp-2 wrap-anywhere`} title={data.title}>
           {shortTitle(data.title)}
         </h2>

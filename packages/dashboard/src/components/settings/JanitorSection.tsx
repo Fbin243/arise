@@ -2,23 +2,30 @@ import { useQuery } from "@tanstack/react-query";
 import { unwrap } from "@arise/client";
 import { http } from "../../api";
 import { Section } from "./controls";
+import { useRef, useState } from "react";
+import { IconButton } from "../IconButton";
+import { useDismissLayer } from "../../use-dismiss-layer";
+import { LoadingIndicator } from "../EmptyState";
 
-export function JanitorSection() {
-  const query = useQuery({
+function useJanitor() {
+  return useQuery({
     queryKey: ["janitor"],
     queryFn: () => unwrap(http().api.janitor.$get()),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
+}
+
+function JanitorReport({ query }: { query: ReturnType<typeof useJanitor> }) {
   const last = query.data?.last;
   return (
     <Section title="Process janitor">
        <p className="text-sm text-text-muted">Process groups and registered filesystem resources. Sessions are not reconciled.</p>
-      {query.isPending && <p role="status">Loading ownership status…</p>}
+      {query.isPending && <LoadingIndicator label="Loading ownership status…" />}
       {query.error && <p role="alert">Ownership status unavailable: {query.error.message}</p>}
       {query.data && (
         <div className="space-y-2 text-sm">
-          <p role="status">{query.data.running ? "Reconciliation running" : "Reconciliation idle"}</p>
+          {query.data.running ? <LoadingIndicator label="Reconciliation running" /> : <p role="status">Reconciliation idle</p>}
           {last ? (
             <>
               <p>
@@ -60,4 +67,28 @@ export function JanitorSection() {
       )}
     </Section>
   );
+}
+
+export function JanitorStatus() {
+  const query = useJanitor();
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLDivElement>(null);
+  useDismissLayer(open, panel, () => setOpen(false), { trigger });
+  const state = janitorState(query);
+  const color = query.error ? "text-bad" : "";
+  return <div ref={trigger} className="relative">
+    <IconButton icon="wrench" label={`Process janitor: ${state}`} aria-expanded={open} onClick={() => setOpen(!open)}
+      busy={query.isPending || query.data?.running === true} className={color} />
+    {open && <div ref={panel} aria-label="Process janitor details" className="absolute right-0 top-full z-40 mt-2 max-h-[70dvh] w-[min(36rem,calc(100vw-2rem))] overflow-auto border border-line bg-bg-2 p-3 text-fg">
+      <div className="mb-2 flex justify-end"><IconButton icon="close" label="Close process janitor" onClick={() => setOpen(false)} /></div>
+      <JanitorReport query={query} />
+    </div>}
+  </div>;
+}
+
+function janitorState(query: ReturnType<typeof useJanitor>): string {
+  if (query.error) return "unavailable";
+  if (query.isPending) return "loading";
+  return query.data?.running ? "running" : "idle";
 }

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { api, problemsOf, type GuardrailItem } from "../api";
 import { Badge } from "../components/Badge";
 import { CodeEditor } from "../components/CodeEditor";
+import { Dropdown } from "../components/Dropdown";
 import { EditorLayout } from "../components/EditorLayout";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
@@ -25,6 +26,7 @@ import { useDebouncedValue } from "../use-debounced-value";
 import { button, dangerButton, field, ghostButton, hint, surface } from "../ui";
 
 const POINTS = ["beforeAgent", "afterAgent", "beforeStep", "afterStep"];
+const POINT_OPTIONS = POINTS.map((name) => ({ value: name, label: name }));
 
 function TestGuardrail({ id, on }: { id: string; on: string[] }) {
   const { scope } = useScope();
@@ -40,11 +42,7 @@ function TestGuardrail({ id, on }: { id: string; on: string[] }) {
   return (
     <Panel title="Test (runs a trusted script)">
       <div className="flex flex-wrap items-center gap-2">
-        <select className={field} aria-label="Point" value={point} onChange={(e) => setPoint(e.target.value)}>
-          {POINTS.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
+        <Dropdown label="Point" value={point} options={POINT_OPTIONS} onChange={setPoint} />
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
           <ActionLabel icon="play" label="Run test" showLabel />
         </button>

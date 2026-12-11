@@ -74,12 +74,6 @@
   }
 }
 
-@keyframes motion-rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes motion-bar-grow {
   from {
     transform: scaleX(0);
@@ -171,12 +165,6 @@
 
 @utility motion-swap {
   animation: motion-fade-in 0.2s var(--motion-ease) backwards;
-}
-
-@utility motion-spin {
-  &[data-spinning="true"] svg {
-    animation: motion-rotate 0.8s linear infinite;
-  }
 }
 
 @utility motion-bar {

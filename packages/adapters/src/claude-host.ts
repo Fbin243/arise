@@ -45,6 +45,7 @@ export function claudeHost(base: Host, options: Options): Host {
   const listModels = claudeModels(base, workers, options.warn, options.root);
   return {
     ...base,
+    formsEndpoint: routed.endpoint,
     session: sessions,
     sessions,
     message: routed.message,

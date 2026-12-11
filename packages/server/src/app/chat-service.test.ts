@@ -5,7 +5,9 @@ test("a chat runs its first message and resumes the same agent session for follo
   const t = setup({ replies: { worker: ["hello", "again"] } });
   const chat = t.engine.chats.create({ agent: "worker", text: "hi there" });
   expect(chat).toMatchObject({ title: "hi there", status: "working", origin: "user" });
+  expect(chat.activity).toMatchObject({ step: "Starting", finishedAt: null });
   await t.engine.chats.idle();
+  expect(chat.activity?.finishedAt).toBeNull();
   t.engine.chats.send(chat.id, "more");
   await t.engine.chats.idle();
   const messages = t.engine.chats.messages(chat.id);
@@ -17,6 +19,10 @@ test("a chat runs its first message and resumes the same agent session for follo
   ]);
   const view = t.engine.chats.view(chat.id);
   expect(view).toMatchObject({ status: "idle", sessionId: `s-${chat.id}`, preview: "again" });
+  expect(view.activity?.finishedAt).toBeNumber();
+  expect(view.activity?.startedAt).toBeNumber();
+  expect(view.activity?.finishedAt ?? 0).toBeGreaterThanOrEqual(view.activity?.startedAt ?? 0);
+  expect(t.engine.chats.list().find((item) => item.id === chat.id)?.activity).toEqual(view.activity);
   expect(view.costUsd).toBeCloseTo(0.2);
   expect(t.fake.prompts.map((p) => p.prompt)).toEqual(["hi there", "more"]);
 });
@@ -29,6 +35,7 @@ test("a chat defaults to the arise agent and reports an unknown agent as an erro
   await t.engine.chats.idle();
   expect(t.engine.chats.messages(chat.id).at(-1)).toMatchObject({ role: "error", text: "unknown agent arise" });
   expect(t.engine.chats.create({}).title).toBe("Chat with arise");
+  expect(t.engine.chats.create({}).activity).toBeNull();
 });
 
 test("a failing agent run is kept as an error message", async () => {
@@ -36,6 +43,7 @@ test("a failing agent run is kept as an error message", async () => {
   const chat = t.engine.chats.create({ agent: "worker", text: "go" });
   await t.engine.chats.idle();
   expect(t.engine.chats.messages(chat.id).at(-1)?.role).toBe("error");
+  expect(t.engine.chats.view(chat.id).activity?.finishedAt).toBeNumber();
 });
 
 test("a quest chat opens with the quest context and lists under that quest", async () => {

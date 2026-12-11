@@ -26,7 +26,7 @@ import { sessionCost, type PriceMessage } from "./pricing.js";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createRuntimeForms } from "./forms.js";
+import { createRuntimeForms, PendingForms, watchRuntimeForms } from "./forms.js";
 import { readResult } from "./read-result.js";
 import { responsePrompt } from "./result.js";
 import {
@@ -55,6 +55,7 @@ export type Completer = (model: string, prompt: string) => Promise<string>;
 
 export interface OpenCodeRuntime extends AgentRuntime, RuntimePort, TranscriptPagesPort, TranscriptPort {
   readonly forms: ReturnType<typeof createRuntimeForms>;
+  readonly pendingForms: PendingForms;
   complete: Completer;
   close(): Promise<void>;
   readonly host: Host;
@@ -124,6 +125,7 @@ async function waitPatiently(host: Host, sessionID: string): Promise<void> {
 
 class OpenCodeSessions implements OpenCodeRuntime {
   readonly forms: ReturnType<typeof createRuntimeForms>;
+  readonly pendingForms: PendingForms;
   readonly id = "opencode";
   readonly capabilities = FULL_RUNTIME_CAPS;
   private readonly lastCost = new Map<string, number>();
@@ -136,6 +138,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly transcripts: ReturnType<typeof createOpenCodeTranscript>;
   private readonly transcriptPages: TranscriptPagesPort;
   private readonly stopGuard: () => void;
+  private readonly stopForms: (() => void) | undefined;
   private readonly gate = new ReloadGate();
   private readonly warn: (message: string) => void;
   private readonly checkAncestors: (directory: string) => void;
@@ -147,12 +150,14 @@ class OpenCodeSessions implements OpenCodeRuntime {
     readonly host: Host,
     opts: OpenCodeRuntimeOptions,
   ) {
-    this.forms = createRuntimeForms(host);
+    this.warn = opts.warn ?? (() => undefined);
+    this.forms = createRuntimeForms(host, (sessionId, formId) => this.pendingForms.settle(sessionId, formId));
+    this.pendingForms = new PendingForms(this.forms.list, this.warn);
+    if ((host.formsEndpoint ?? host.endpoint) !== undefined) this.stopForms = watchRuntimeForms(host, this.pendingForms, this.warn);
     this.priceMessage = opts.priceMessage ?? (async () => undefined);
     this.completionDirectory = join(opts.home ?? join(homedir(), ".arise"), "runtime", "opencode", "completions");
     this.transcripts = createOpenCodeTranscript(host);
     this.transcriptPages = createOpenCodeTranscriptPages(host.endpoint);
-    this.warn = opts.warn ?? (() => undefined);
     this.onActivity = opts.onActivity;
     this.checkAncestors = ancestorWarner(this.warn);
     this.stopGuard = watchPermissions(host, opts.warn ?? (() => undefined));
@@ -288,6 +293,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     this.owners.set(sessionID, req.owner);
     this.touched.set(sessionID, Date.now());
     this.buffers.set(sessionID, { push: (item) => stream.emit(item) });
+    const endForms = this.stopForms === undefined ? undefined : this.pendingForms.track(a.questId, sessionID);
     try {
       a.onSession?.(sessionID);
       const promptId = await this.converse(a, req.owner, { sessionID, fingerprint });
@@ -302,6 +308,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
       });
       stream.emit({ type: "done", runId: req.runId });
     } finally {
+      endForms?.();
       this.buffers.delete(sessionID);
       this.sessions.delete(req.runId);
     }
@@ -420,11 +427,16 @@ class OpenCodeSessions implements OpenCodeRuntime {
   }
 
   async abort(sessionId: string): Promise<void> {
-    await this.host.sessions.interrupt({ sessionID: this.sessions.get(sessionId) ?? sessionId });
+    const sessionID = this.sessions.get(sessionId) ?? sessionId;
+    const endForms = this.pendingForms.endCurrent(sessionID);
+    await this.host.sessions.interrupt({ sessionID });
+    endForms();
   }
 
   async close(): Promise<void> {
     this.stopGuard();
+    this.stopForms?.();
+    this.pendingForms.close();
     await this.host.close();
   }
 

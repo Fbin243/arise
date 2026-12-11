@@ -4,6 +4,7 @@ import { api, type QuestStep } from "../api";
 import { logsNote } from "../step-focus";
 import { TranscriptPanel } from "../TranscriptPanel";
 import type { TranscriptTurn } from "../transcript";
+import { formatTimelineCost } from "../timeline-cost";
 import { ExecutionTimeline } from "./ExecutionTimeline";
 
 const LIVE_REFRESH_MS = 3000;
@@ -14,7 +15,7 @@ export function QuestTimeline({ questId, live, steps, focus = null }: { questId:
     queryFn: () => api.timeline(questId),
     refetchInterval: live ? LIVE_REFRESH_MS : false,
   });
-  const timeline = useMemo(() => ({ transitions: data?.transitions ?? [], steps }), [data?.transitions, steps]);
+  const timeline = useMemo(() => ({ transitions: data?.transitions ?? [], costs: data?.costs ?? [], steps }), [data?.transitions, data?.costs, steps]);
   const activeAgents = useMemo(() => steps.flatMap((step) =>
     step.kind === "agent" && step.status === "running" && step.bot !== null && (focus === null || focus.id === step.id)
       ? [{ agent: step.bot, startedAt: step.enteredAt }] : []), [steps, focus]);
@@ -26,7 +27,7 @@ export function QuestTimeline({ questId, live, steps, focus = null }: { questId:
   return (
     <>
       {error && <p role="alert" className="text-xs text-bad">{error.message}</p>}
-      <TranscriptPanel questId={questId} running={live} activeAgents={activeAgents} sessionIds={focus?.sessionIds ?? null} renderTurns={renderTurns} summary={<span className="font-mono text-xs text-dim">${total.toFixed(3)}</span>} />
+      <TranscriptPanel questId={questId} running={live} activeAgents={activeAgents} sessionIds={focus?.sessionIds ?? null} renderTurns={renderTurns} summary={<span className="text-xs text-dim">{formatTimelineCost(total)}</span>} />
     </>
   );
 }

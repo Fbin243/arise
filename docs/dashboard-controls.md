@@ -1,0 +1,11 @@
+# Dashboard controls
+
+Scroll areas hide native scrollbars. The `ScrollIndicator` mounted by `App` installs one document-level listener and shares two 3px indicators across horizontal and vertical scrolling. Indicators appear during scrolling and fade after 900ms, including inside dialogs and popovers. Scrolling still uses the browser's normal wheel, touch and keyboard behavior.
+
+Quest transcript controls stay inside their scroll pane and below the application notifications. Transcript headers show the start time with session and turn context; entry timestamps remain available in the log. Prose and plain output use the header's font, while code keeps monospace formatting.
+
+Timeline rows show recorded cost across all runs of each started step. Recorded zero appears as `$0.000`, missing data reads `Cost not recorded`, and positive amounts below `$0.001` appear as `<$0.001`. Recorded totals remain visible even when no timeline transitions are available. Steps that have not started do not add a pending-step summary.
+
+Use `Dropdown` for single-choice and multiple-choice fields. It supports grouped options, disabled options and controls, placeholders and keyboard navigation, with search for larger option lists. Multiple-choice callers pass `chosen` and toggle the value reported by `onChange`.
+
+Use `SuggestedInput` when users can enter free text or pick a suggestion. It keeps the input's constraints and uses a compact `Dropdown` for suggestions rather than a native datalist.

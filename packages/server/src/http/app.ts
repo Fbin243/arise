@@ -162,7 +162,7 @@ export function createApi(d: HttpDeps) {
       }),
     )
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
-    .route("/", questPageRoutes(d.engine))
+    .route("/", questPageRoutes(d.engine, d.engine.queries.pendingForms))
     .route(
       "/",
       transcriptPageRoutes({

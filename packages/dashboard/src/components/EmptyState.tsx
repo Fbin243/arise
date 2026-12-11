@@ -1,6 +1,7 @@
 import { IconButton } from "./IconButton";
 import type { ReactNode } from "react";
 import { MessageDetails } from "./MessageDetails";
+import { RunningIndicator } from "./RunningIndicator";
 
 export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
@@ -24,22 +25,10 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-function RuneRing() {
-  return (
-    <span className="sys-loader" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-        <polygon data-rune="outer" points="12,1.5 21.1,6.75 21.1,17.25 12,22.5 2.9,17.25 2.9,6.75" strokeDasharray="9 5" />
-        <polygon data-rune="inner" points="12,5.5 17.63,8.75 17.63,15.25 12,18.5 6.37,15.25 6.37,8.75" strokeDasharray="4 3" strokeWidth="1" />
-        <polygon data-rune="core" points="12,9.5 14.5,12 12,14.5 9.5,12" fill="currentColor" stroke="none" />
-      </svg>
-    </span>
-  );
-}
-
 export function LoadingIndicator({ label }: { label: string }) {
   return (
     <span role="status" aria-live="polite" className="inline-flex items-center gap-2 font-mono text-xs tracking-wide text-muted">
-      <RuneRing />
+      <RunningIndicator decorative />
       {label}
     </span>
   );
@@ -50,8 +39,8 @@ export function Skeleton({ rows = 4, label = "Loading…" }: { rows?: number; la
   return (
     <div className="flex flex-col gap-2" aria-busy="true">
       <LoadingIndicator label={label} />
-      {ids.map((id, i) => (
-        <div key={id} className="sys-skeleton h-11" style={{ animationDelay: `${String(i * 160)}ms` }} />
+      {ids.map((id) => (
+        <div key={id} className="sys-skeleton h-11" />
       ))}
     </div>
   );

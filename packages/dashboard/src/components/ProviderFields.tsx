@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { type Answer, type LoginField, fieldVisible, numericBound, safeWebUrl } from "../provider-form";
 import { field, fieldLabel } from "../ui";
+import { Dropdown } from "./Dropdown";
+import { SuggestedInput } from "./SuggestedInput";
 import { ExternalLink } from "./ExternalLink";
 
 interface Props {
@@ -12,23 +14,15 @@ interface Props {
 function StringField({ input, answer, onChange }: Props) {
   const value = answer[input.key];
   const options = input.options ?? [];
-  const listId = `provider-options-${input.key}`;
   if (options.length > 0 && !input.custom) return (
-    <select className={field} value={typeof value === "string" ? value : ""} required={input.required}
-      onChange={(e) => onChange(e.target.value)}>
-      <option value="">Select an option</option>
-      {options.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
-    </select>
+    <Dropdown label={input.title ?? input.key} className="w-full" value={typeof value === "string" ? value : ""}
+      required={input.required} placeholder="Select an option" options={options} onChange={onChange} />
   );
   return (
-    <>
-      <input className={field} type={stringInputType(input.format)} autoComplete="off"
-        value={typeof value === "string" ? value : ""} required={input.required} placeholder={input.placeholder}
-        minLength={input.minLength} maxLength={input.maxLength} pattern={input.pattern}
-        list={options.length > 0 ? listId : undefined} onChange={(e) => onChange(e.target.value)} />
-      {options.length > 0 && <datalist id={listId}>{options.map((entry) =>
-        <option key={entry.value} value={entry.value}>{entry.label}</option>)}</datalist>}
-    </>
+    <SuggestedInput label={input.title ?? input.key} options={options} onChange={onChange}
+      input={{ className: field, type: stringInputType(input.format), autoComplete: "off",
+        value: typeof value === "string" ? value : "", required: input.required, placeholder: input.placeholder,
+        minLength: input.minLength, maxLength: input.maxLength, pattern: input.pattern }} />
   );
 }
 
@@ -42,10 +36,9 @@ function MultiField({ input, answer, onChange }: Props) {
       onChange(e.target.value.split(",").map((item) => item.trim()).filter(Boolean));
     }} />;
   return (
-    <select multiple className={field} value={selected} required={input.required}
-      onChange={(e) => onChange(Array.from(e.target.selectedOptions, (option) => option.value))}>
-      {(input.options ?? []).map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
-    </select>
+    <Dropdown label={input.title ?? input.key} className="w-full" value="" chosen={selected}
+      required={input.required} placeholder="Select options" options={input.options ?? []}
+      onChange={(next) => onChange(selected.includes(next) ? selected.filter((item) => item !== next) : [...selected, next])} />
   );
 }
 

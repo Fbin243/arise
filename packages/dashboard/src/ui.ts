@@ -70,7 +70,7 @@ export const cardEdge: Record<Lane, string> = {
 
 export const stepTone: Record<"done" | "current" | "todo", string> = {
   done: "bg-accent",
-  current: "animate-pulse bg-accent",
+  current: "bg-accent",
   todo: "bg-line-2",
 };
 
@@ -88,7 +88,12 @@ const statusLabels: Record<string, string> = {
   awaiting_plan: "awaiting plan",
 };
 
-export function statusLabel(status: string): string {
+export function isQuestLive(quest: { activity: string; waitingOnRuntime?: boolean | undefined }): boolean {
+  return quest.activity === "active" || quest.waitingOnRuntime === true;
+}
+
+export function statusLabel(status: string, waitingOnRuntime?: boolean): string {
+  if (waitingOnRuntime) return "Waiting for you";
   return statusLabels[status] ?? status.replace(/_/g, " ");
 }
 
@@ -99,7 +104,7 @@ export function pill(status: string): string {
 
 export const errorText = "min-w-0 max-h-64 overflow-y-auto overscroll-contain text-md whitespace-pre-wrap wrap-anywhere text-bad";
 
-export const transcriptBox = "bg-bg font-mono text-xs";
+export const transcriptBox = "bg-bg font-sans text-sm [&_.markdown-arise]:text-[length:inherit] [&_[data-log-format=text]]:font-sans [&_[data-log-format=text]]:text-[length:inherit] [&_[data-log-format=text]>code]:font-[inherit]";
 export const transcriptEntry = "min-w-0";
 export const transcriptPre = "my-0.5 font-[inherit] wrap-anywhere whitespace-pre-wrap";
 export const transcriptSummary = "cursor-pointer";

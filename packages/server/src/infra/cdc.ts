@@ -45,6 +45,11 @@ export class ChangeBroadcaster {
     if (changes.length > 0) this.listeners.forEach((fn) => fn(changes));
   }
 
+  publishRuntimeForms(questId: string): void {
+    const change: Change = { entity: "runtime_forms", entity_id: questId, questId, seq: --this.diskSequence, op: "update", ts: Date.now() };
+    this.listeners.forEach((fn) => fn([change]));
+  }
+
   tick(): void {
     const logged = this.store.changes.since(this.watermark).map((row): Change => {
       const questId = this.questOf(row.entity, row.entity_id);

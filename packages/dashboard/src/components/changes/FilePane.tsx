@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { problemsOf } from "../../api";
-import { errorText, field, hint, iconButton, meta, tab, tabOff, tabOn, tabs } from "../../ui";
+import { errorText, hint, iconButton, meta, tab, tabOff, tabOn, tabs } from "../../ui";
 import type { ContentRev, DiffHunk, FileChange, FileContent } from "../../workdir-api";
+import { Dropdown } from "../Dropdown";
 import { ActionLabel } from "../Icon";
+import { LoadingIndicator } from "../EmptyState";
 import { DIFF_ROW_HEIGHT, DiffView, type DiffMode, VirtualRows } from "./DiffView";
 import { CodeText, useCodeTokens } from "../syntax-highlight";
 import { languageFor } from "./highlight";
@@ -49,15 +51,15 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
   );
 }
 
+const CONTEXT_LINES = [0, 3, 10, 25, 50].map((lines) => ({ value: String(lines), label: `${String(lines)} lines` }));
+
 const REVS: readonly [ContentRev, string][] = [["work", "Working"], ["head", "Saved"], ["base", "Base"]];
 
 function DiffControls({ settings, onSettings }: { settings: PaneSettings; onSettings: Props["onSettings"] }) {
   return (
     <>
       <Segmented label="Diff layout" value={settings.mode} options={[["unified", "Unified"], ["split", "Split"]]} onChange={(mode) => onSettings({ ...settings, mode })} />
-      <select aria-label="Context lines" className={`${field} w-auto`} value={settings.context} onChange={(event) => onSettings({ ...settings, context: Number(event.currentTarget.value) })}>
-        {[0, 3, 10, 25, 50].map((lines) => <option key={lines} value={lines}>{lines} lines</option>)}
-      </select>
+      <Dropdown label="Context lines" className="w-auto" value={String(settings.context)} options={CONTEXT_LINES} onChange={(next) => onSettings({ ...settings, context: Number(next) })} />
       <label className="flex items-center gap-1.5 text-xs text-muted">
         <input type="checkbox" checked={settings.ignoreWhitespace} onChange={(event) => onSettings({ ...settings, ignoreWhitespace: event.currentTarget.checked })} />
         Hide whitespace
@@ -100,7 +102,7 @@ function DiffBody({ questId, path, change, live, settings, onRevertHunk, range }
   const options = { from: change?.from ?? null, context: settings.context, ignoreWhitespace: settings.ignoreWhitespace, range };
   const diff = useWorkdirDiff(questId, path, options, live);
   if (diff.isError) return <p className={`${errorText} p-3`}>{problemsOf(diff.error).join("\n")}</p>;
-  if (!diff.data) return <p className={`${hint} p-3`}>Loading diff…</p>;
+  if (!diff.data) return <div className={`${hint} p-3`}><LoadingIndicator label="Loading diff…" /></div>;
   const revertHunk = onRevertHunk && !settings.ignoreWhitespace ? (hunk: DiffHunk) => onRevertHunk(hunk, settings.context) : undefined;
   return <><DiffView patch={diff.data} mode={settings.mode} onRevertHunk={revertHunk} onComment={setComment} className="h-full" />
     {comment && <LineComment id={questId} path={path} selection={comment} range={range} onClose={() => setComment(null)} />}</>;
@@ -109,7 +111,7 @@ function DiffBody({ questId, path, change, live, settings, onRevertHunk, range }
 function FileBody({ questId, path, rev, range }: { questId: string; path: string; rev: ContentRev; range?: string | undefined }) {
   const file = useWorkdirFile(questId, path, rev, range);
   if (file.isError) return <p className={`${errorText} p-3`}>{problemsOf(file.error).join("\n")}</p>;
-  if (!file.data) return <p className={`${hint} p-3`}>Loading file…</p>;
+  if (!file.data) return <div className={`${hint} p-3`}><LoadingIndicator label="Loading file…" /></div>;
   return <ContentView content={file.data} />;
 }
 

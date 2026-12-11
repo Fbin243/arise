@@ -33,6 +33,7 @@ export function claudeRouting(
   sessions: Host["sessions"];
   message: Host["message"];
   permission: Host["permission"];
+  endpoint: NonNullable<Host["endpoint"]>;
 } {
   const routedFetch: typeof fetch = Object.assign(
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -53,6 +54,12 @@ export function claudeRouting(
     },
     { preconnect: fetch.preconnect },
   );
-  const client = OpenCode.make({ baseUrl: "http://arise-native.invalid", fetch: routedFetch });
-  return { sessions: client.session, message: client.message, permission: client.permission };
+  const url = "http://arise-native.invalid";
+  const client = OpenCode.make({ baseUrl: url, fetch: routedFetch });
+  return {
+    sessions: client.session,
+    message: client.message,
+    permission: client.permission,
+    endpoint: { url, headers: {}, request: routedFetch },
+  };
 }

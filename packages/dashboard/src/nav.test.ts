@@ -6,6 +6,10 @@ test("the settings tab is labelled Preferences", () => {
   expect(items.find((item) => item.tab === "settings")?.label).toBe("Preferences");
 });
 
+test("chat lives in the global bubble rather than the sidebar", () => {
+  expect(NAV.flatMap((group) => group.items).some((item) => item.tab === "chat")).toBe(false);
+});
+
 test("Triggers sits in Work and the go shortcut targets it", async () => {
   const { ACTIONS } = await import("./keymap");
   const work = NAV.find((group) => group.label === "Work");

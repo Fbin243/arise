@@ -43,7 +43,7 @@ export function RestartButton() {
   };
   return (
     <>
-      <IconButton icon={state === "restarting" ? "loader" : "reset"} label={state === "restarting" ? "Restarting…" : "Restart"}
+      <IconButton icon="reset" busy={state === "restarting"} label={state === "restarting" ? "Restarting…" : "Restart"}
         disabled={state === "restarting"} onClick={() => setAsking(true)} />
       {state === "failed" && (
         <span role="alert" className="text-xs text-bad">

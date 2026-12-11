@@ -72,3 +72,9 @@ test("cost notices use the explicit owner or reconcile without mistaking a cost 
   expect(keys.filter(changeMatcher('[{"entity":"costs","entity_id":"row","questId":"one"}]'))).toEqual(keys.slice(0, 3));
   expect(keys.filter(changeMatcher('[{"entity":"costs","entity_id":"row","questId":null}]'))).toEqual(keys.slice(0, 5));
 });
+
+test("runtime form notices refresh the board and owning detail without reading history", () => {
+  const matches = changeMatcher('[{"entity":"runtime_forms","entity_id":"one","questId":"one"}]');
+  const keys = [["quests"], ["quest", "one"], ["quest", "two"], ["transcript", "one"], ["timeline", "one"]];
+  expect(keys.filter(matches)).toEqual(keys.slice(0, 2));
+});

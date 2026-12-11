@@ -81,6 +81,7 @@ test("client reads the same home-scoped Keychain credential and propagates acces
     set: () => Promise.reject(new Error("must not write")),
   };
   expect(await readApiToken(vault)).toBe("stored-token");
+  expect(await readApiToken(vault)).toBe("stored-token");
   expect(keys).toHaveLength(1);
   expect(keys[0]).toMatchObject({ service: "arise.local" });
   await expect(readApiToken({ ...vault, get: () => Promise.reject(new Error("denied")) })).rejects.toThrow("denied");

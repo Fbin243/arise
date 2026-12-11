@@ -1,17 +1,18 @@
 import { shortTitle } from "../title";
+import { RunningIndicator } from "../components/RunningIndicator";
 import { memo, useEffect, useMemo, useState } from "react";
 import { prOf, type Lane, type Quest } from "../api";
 import type { StepStatus } from "../api";
 import type { FindRow } from "../paging-find";
 import { progressStates, type StepTone } from "../progress";
 import { LANES, STAGES, groupByLane, isNaming, stageIndex, stageState, timeAgo } from "../lanes";
-import { cardEdge, chip, ghostButton, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
+import { cardEdge, chip, ghostButton, isQuestLive, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
 
 const progressTone: Record<StepTone, string> = {
   ok: "bg-ok",
   bad: "bg-bad",
   warn: "bg-warn",
-  accent: "animate-pulse bg-accent",
+  accent: "bg-accent",
   idle: "bg-line-2",
 };
 
@@ -45,7 +46,7 @@ function Age({ updatedAt }: { updatedAt: number }) {
 const Card = memo(function Card({ q, onOpen, active, find }: {
   q: Quest; onOpen: (id: string) => void; active: boolean; find?: FindRow | undefined;
 }) {
-  const running = q.activity === "active";
+  const running = isQuestLive(q);
   const pr = prOf(q);
   const edge = active ? "border-accent border-l-accent bg-accent/6" : `border-line ${cardEdge[q.lane]} bg-panel hover:border-line-2`;
   return (
@@ -57,7 +58,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
       onClick={() => onOpen(q.id)}
     >
       <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-2xs">
-        <span aria-hidden="true" className={running ? "size-1.5 animate-pulse bg-ok" : "size-1.5 bg-line-2"} />
+        {running || isNaming(q) ? <RunningIndicator compact decorative /> : <span aria-hidden="true" className="size-1.5 bg-line-2" />}
         <span className="min-w-0 max-w-full truncate font-mono text-muted" title={q.id}>{q.id.slice(0, 8)}</span>
         {running && <span className="sr-only">running</span>}
         {q.costUsd > 0 && <span className="min-w-0 max-w-full truncate font-mono text-fg" title={`$${q.costUsd.toFixed(2)}`}>${q.costUsd.toFixed(2)}</span>}
@@ -66,7 +67,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
       <div
         className={
           isNaming(q)
-            ? "mb-1 animate-pulse leading-snug font-medium wrap-anywhere text-muted"
+            ? "mb-1 leading-snug font-medium wrap-anywhere text-muted"
             : "mb-1 leading-snug font-medium wrap-anywhere"
         }
       >
@@ -79,7 +80,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
       )}
       <Stepper stage={q.stage} progress={q.progress} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className={`min-w-0 max-w-full wrap-anywhere ${pill(q.status)}`}>{statusLabel(q.status)}</span>
+        <span className={`min-w-0 max-w-full wrap-anywhere ${pill(q.status)}`}>{statusLabel(q.status, q.waitingOnRuntime)}</span>
         {pr && <span className={`min-w-0 max-w-full wrap-anywhere ${chip}`}>PR #{pr.number}</span>}
       </div>
       {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}

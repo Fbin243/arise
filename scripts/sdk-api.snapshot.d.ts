@@ -471,6 +471,11 @@ export interface SecretVault {
         value: string;
     }): Promise<void>;
 }
+export declare function cachedLocalSecret(location: {
+    home: string;
+    name: string;
+    create?: () => string;
+}, vault?: SecretVault | null): Promise<string>;
 export declare function localSecret(location: {
     home: string;
     name: string;
@@ -661,6 +666,8 @@ export interface RuntimeForm {
         description?: string | undefined;
         type: string;
         custom?: boolean | undefined;
+        minItems?: number | undefined;
+        maxItems?: number | undefined;
         options?: {
             value: string;
             label: string;

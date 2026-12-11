@@ -17,7 +17,6 @@ export const NAV: NavGroup[] = [
     label: "Work",
     items: [
       { tab: "quests", label: "Quests", icon: "list" },
-      { tab: "chat", label: "Chat", icon: "terminal" },
       { tab: "pipelines", label: "Pipelines", icon: "branch" },
       { tab: "triggers", label: "Triggers", icon: "activity" },
       { tab: "cron", label: "Cron", icon: "calendar" },

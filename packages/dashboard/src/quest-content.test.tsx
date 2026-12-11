@@ -13,6 +13,7 @@ import { EventsTable } from "./components/EventsTable";
 import { ExpandableText } from "./components/ExpandableText";
 import { ExpandableMarkdown } from "./components/Markdown";
 import { iconTarget } from "./tooltip";
+import { PageFindSources, type FindSource } from "./page-find-index";
 
 const window = new Window({ url: "http://quest.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -204,31 +205,39 @@ test("timeline splits a reused session only when another step ran, keeping job r
     expect(container.querySelectorAll("[data-log-session]")).toHaveLength(2);
     expect(container.querySelectorAll("[data-transcript-turn]")).toHaveLength(3);
     expect(container.querySelectorAll("svg[data-animal='owl'][data-palette='ember']")).toHaveLength(2);
-    expect(container.querySelector("summary svg")?.getAttribute("aria-label")).toBe("builder avatar (owl)");
+    expect(container.querySelector("[data-transcript-anchor='summary'] svg")?.getAttribute("aria-label")).toBe("builder avatar (owl)");
     expect(container.querySelector("[data-transcript-turn]")?.classList.contains("before:left-7")).toBe(true);
     expect(container.querySelector("[data-timeline-marker]")?.classList.contains("size-8")).toBe(true);
     expect(container.querySelector("[data-transcript-turn]")?.classList.contains("pb-1")).toBe(true);
-    for (const heading of container.querySelectorAll("summary")) {
+    for (const heading of container.querySelectorAll("[data-transcript-anchor='summary']")) {
       expect(heading.parentElement?.classList.contains("border-l-2")).toBe(false);
-      expect(heading.textContent).toContain("Toggle logs");
+      expect(heading.tagName).toBe("DIV");
+      expect(heading.classList.contains("sticky")).toBe(false);
+      expect(heading.textContent).not.toContain("Toggle logs");
     }
     expect(container.textContent).toContain("last log");
-    expect(container.textContent).toContain("session reused-session · part 1");
-    expect(container.textContent).toContain("session reused-session · part 2 · 3 prompts · 1 job result");
+    expect(container.querySelectorAll("[title='session reused-session']")).toHaveLength(2);
+    expect(container.textContent).toContain("part 1");
+    expect(container.textContent).toContain("part 2 · 3 prompts · 1 job result");
+    const headings = [...container.querySelectorAll<HTMLButtonElement>("[data-timeline-toggle]")];
+    expect(headings.map((node) => node.getAttribute("aria-expanded"))).toEqual(["false", "false", "true"]);
+    expect(container.textContent).toContain("Resume attempt");
     expect(container.textContent).not.toContain("history 9999");
-    await act(async () => container.querySelector("summary")?.click());
+    await act(async () => headings[0]?.click());
+    expect(headings.map((node) => node.getAttribute("aria-expanded"))).toEqual(["true", "false", "false"]);
+    expect(container.textContent).not.toContain("Resume attempt");
     expect(container.textContent).toContain("history 9999");
     expect(container.textContent).not.toContain("history 0");
     expect(container.textContent).toContain("Show more logs");
     expect(container.querySelectorAll("[data-transcript-anchor]").length).toBeLessThan(100);
-    expect(container.querySelectorAll("details[open]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-transcript-turn] > details")).toHaveLength(0);
   } finally {
     await act(async () => root.unmount());
     client.clear();
   }
 });
 
-test("non-agent steps show their input and output on their latest run only", async () => {
+test("timeline row clicks reveal input and output without a separate dropdown, defaulting to the latest row", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   const container = document.createElement("div");
   const root = createRoot(container);
@@ -241,7 +250,7 @@ test("non-agent steps show their input and output on their latest run only", asy
     transitions: [
       timelineMove(1, "check", "running", 1000), timelineMove(2, "check", "failed", 1100),
       timelineMove(3, "check", "running", 1200), timelineMove(4, "check", "succeeded", 1300),
-      timelineMove(5, "gate", "running", 1400), timelineMove(6, "quiet", "running", 1500),
+      timelineMove(5, "quiet", "running", 1400), timelineMove(6, "gate", "running", 1500),
     ],
   };
   try {
@@ -249,13 +258,81 @@ test("non-agent steps show their input and output on their latest run only", asy
     expect(container.querySelectorAll("[data-step-io='check']")).toHaveLength(1);
     const check = container.querySelector("[data-step-io='check']");
     expect(check?.closest("[data-transcript-turn]")?.textContent).toContain("run 2");
-    expect(check?.querySelector("summary")?.textContent).toBe("Input and output");
+    expect(check?.querySelector("summary")).toBeNull();
+    expect(check?.textContent).toBe("");
+    const headings = [...container.querySelectorAll<HTMLButtonElement>("[data-timeline-toggle]")];
+    expect(headings.map((node) => node.getAttribute("aria-expanded"))).toEqual(["false", "false", "false", "true"]);
+    expect(container.querySelector("[data-step-io='gate'] summary")).toBeNull();
+    expect(container.querySelector("[data-step-io='gate']")?.textContent).toContain("Ship it?");
+    await act(async () => headings[1]?.click());
+    expect(headings.map((node) => node.getAttribute("aria-expanded"))).toEqual(["false", "true", "false", "false"]);
     expect(check?.textContent).toContain("make test");
     expect(check?.textContent).toContain("tests passed");
     expect(check?.textContent).toContain("\"count\": 3");
-    expect(container.querySelector("[data-step-io='gate'] summary")?.textContent).toBe("Input");
-    expect(container.querySelector("[data-step-io='gate']")?.textContent).toContain("Ship it?");
+    expect(container.querySelector("[data-step-io='gate']")?.textContent).toBe("");
+    await act(async () => headings[1]?.click());
+    expect(check?.textContent).toBe("");
+    expect(headings.every((node) => node.getAttribute("aria-expanded") === "false")).toBe(true);
     expect(container.querySelector("[data-step-io='quiet']")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+  }
+});
+
+test("search opens collapsed timeline logs and step values without losing the user's choice on refresh", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const sources = new Set<FindSource>();
+  const turns = transcriptTurns([{ sessionId: "s", agent: "builder", title: "", created: 1000, cost: 0, entries: [{ kind: "text", ts: 1000, text: "Hidden historical log", truncated: false }] }]);
+  const timeline = {
+    steps: [timelineStep("build", "agent", "builder", ["s"]), { ...timelineStep("check", "script", null, []), detail: "Hidden step output" }],
+    transitions: [timelineMove(1, "build", "running", 999), timelineMove(2, "build", "succeeded", 1500), timelineMove(3, "check", "running", 2000)],
+  };
+  const render = () => root.render(<QueryClientProvider client={client}><PageFindSources.Provider value={sources}><ExecutionTimeline questId="q" turns={turns} timeline={{ ...timeline }} activeAgents={undefined} /></PageFindSources.Provider></QueryClientProvider>);
+  const find = (query: string) => [...sources].flatMap((source) => [...source.matches(query)].flat());
+  try {
+    await act(async () => render());
+    expect(container.textContent).not.toContain("Hidden historical log");
+    const matches = find("Hidden historical log");
+    expect(matches).toHaveLength(1);
+    await act(async () => matches[0]?.reveal?.());
+    expect(container.textContent).toContain("Hidden historical log");
+    expect(container.textContent).not.toContain("Hidden step output");
+    await act(async () => render());
+    expect(container.textContent).toContain("Hidden historical log");
+    const output = find("Hidden step output");
+    expect(output).toHaveLength(1);
+    await act(async () => output[0]?.reveal?.());
+    expect(container.textContent).toContain("Hidden step output");
+    expect(container.textContent).not.toContain("Hidden historical log");
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+  }
+});
+
+test("timeline follows new latest rows until manually selected and resets selection for another quest", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const steps = ["first", "second", "third"].map((id) => ({ ...timelineStep(id, "script", null, []), detail: `${id} result` }));
+  const transitions = steps.map((step, index) => timelineMove(index + 1, step.id, "succeeded", index + 1000));
+  const render = (questId: string, length: number) => root.render(<QueryClientProvider client={client}><ExecutionTimeline questId={questId} turns={[]} timeline={{ steps, transitions: transitions.slice(0, length) }} activeAgents={undefined} /></QueryClientProvider>);
+  try {
+    await act(async () => render("q", 1));
+    expect(container.textContent).toContain("first result");
+    await act(async () => render("q", 2));
+    expect(container.textContent).not.toContain("first result");
+    expect(container.textContent).toContain("second result");
+    await act(async () => container.querySelector<HTMLButtonElement>("[data-timeline-toggle]")?.click());
+    await act(async () => render("q", 3));
+    expect(container.textContent).toContain("first result");
+    expect(container.textContent).not.toContain("third result");
+    await act(async () => render("other", 3));
+    expect(container.textContent).not.toContain("first result");
+    expect(container.textContent).toContain("third result");
   } finally {
     await act(async () => root.unmount());
     client.clear();
@@ -294,12 +371,12 @@ test("unified logs keep tool input and output collapsed until explicitly expande
     const name = container.querySelector("summary[title]");
     expect(name?.className).toContain("whitespace-nowrap");
     expect([...container.querySelectorAll("summary")].some((element) => element.textContent?.startsWith("Earlier logs"))).toBe(false);
-    const reasoning = container.querySelector<HTMLDetailsElement>("[data-transcript-anchor='2:reasoning:0'] details");
+    const reasoning = container.querySelector("[data-transcript-anchor='2:reasoning:0']");
     expect(reasoning?.querySelector("span")?.textContent).toBe("reasoning");
-    expect(reasoning?.open).toBe(false);
+    expect(reasoning?.querySelector("details")).toBeNull();
     expect(reasoning?.querySelector("pre")).toBeNull();
-    await act(async () => reasoning?.querySelector("summary")?.click());
-    expect(reasoning?.querySelector("pre")?.textContent).toBe("Considered alternatives");
+    expect(reasoning?.querySelector("summary")).toBeNull();
+    expect(reasoning?.querySelector("[data-find-document='1:text']")?.textContent).toBe("Considered alternatives");
     const tool = container.querySelector<HTMLDetailsElement>("[data-transcript-entry='4'] details");
     if (!tool) throw new Error("Missing tool details");
     expect(tool.open).toBe(false);

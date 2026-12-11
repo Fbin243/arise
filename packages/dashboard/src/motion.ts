@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 export const EXIT_MS = 160;
 export const TIP_EXIT_MS = 100;
 export const COLLAPSE_EXIT_MS = 200;
-export const SPIN_MS = 800;
 
 export type PresenceState = "open" | "closed";
 
@@ -28,15 +27,4 @@ export function usePresence(show: boolean, ms: number = EXIT_MS): { mounted: boo
     return () => window.clearTimeout(timer);
   }, [show, ms]);
   return { mounted: show || (lingering && !motionReduced()), state: show ? "open" : "closed" };
-}
-
-export function useSettleSpin(active: boolean): { spinning: boolean; onIteration: () => void } {
-  const [spinning, setSpinning] = useState(active);
-  if (active && !spinning) setSpinning(true);
-  useEffect(() => {
-    if (active || !spinning) return;
-    const timer = window.setTimeout(() => setSpinning(false), SPIN_MS + 60);
-    return () => window.clearTimeout(timer);
-  }, [active, spinning]);
-  return { spinning: active || spinning, onIteration: () => setSpinning(active) };
 }

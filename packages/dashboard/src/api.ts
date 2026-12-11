@@ -141,8 +141,6 @@ export const api = {
   version: () => unwrap(http().api.version.$get()),
   activity: (id: string) => unwrap(http().api.quests[":id"].activity.$get({ param: { id }, query: {} })),
   transcript: (id: string) => unwrap(http().api.quests[":id"].transcript.$get({ param: { id } })),
-  forms: (id: string, session: string) =>
-    unwrap(http().api.quests[":id"].sessions[":session"].forms.$get({ param: { id, session } })),
   replyForm: (id: string, session: string, form: string, answer: Record<string, unknown>) =>
     unwrap(
       http().api.quests[":id"].sessions[":session"].forms[":form"].reply.$post({

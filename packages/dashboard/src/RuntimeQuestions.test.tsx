@@ -38,28 +38,22 @@ afterAll(() => {
   window.happyDOM.abort();
 });
 
-test("pending questions keep their draft through refresh and active-session changes", async () => {
+test("pending questions keep their draft through quest refreshes", async () => {
   const form = { id: "question", sessionID: "session", title: "A question", fields: [{ key: "decision", title: "Decision", type: "string" }] };
   let forms = [form];
   let reply: unknown;
-  let reads = 0;
   setHttpClient(createApiClient("http://questions.test", async (input, init) => {
     const request = new Request(input, init);
-    if (request.method === "POST") {
-      reply = await request.json();
-      forms = [];
-      return Response.json({ ok: true });
-    }
-    reads++;
-    return Response.json({ forms });
+    reply = await request.json();
+    return Response.json({ ok: true });
   }));
-  const render = async (active: boolean) => {
+  const render = async () => {
     await act(async () => {
-      root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" sessionId="session" active={active} /></QueryClientProvider>);
+      root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" forms={forms} /></QueryClientProvider>);
     });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   };
-  await render(false);
+  await render();
   const input = host.querySelector("input");
   if (!input) throw new Error("Missing question input");
   await act(async () => {
@@ -68,25 +62,24 @@ test("pending questions keep their draft through refresh and active-session chan
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   forms = [{ ...form, title: "Updated question" }];
-  await act(async () => { await client.invalidateQueries({ queryKey: ["runtime-forms", "quest", "session"] }); });
-  await render(true);
+  await render();
   expect(host.querySelector("input")?.value).toBe("keep my answer");
   expect(host.textContent).toContain("Updated question");
-  expect(reads).toBe(2);
   await act(async () => {
     host.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
   expect(reply).toEqual({ answer: { decision: "keep my answer" } });
+  forms = [];
+  await render();
   expect(host.querySelector("form")).toBeNull();
 });
 
 test("renders question text and descriptions as markdown with code and JSON blocks", async () => {
   const description = 'Apply this config?\n\n```json\n{"retries": 3}\n```\n\n```ts\nconst a = 1;\n```';
   const form = { id: "q2", sessionID: "session", title: "Review **config**", fields: [{ key: "decision", title: "Decision", description, type: "string" }] };
-  setHttpClient(createApiClient("http://questions.test", async () => Response.json({ forms: [form] })));
   await act(async () => {
-    root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" sessionId="session" /></QueryClientProvider>);
+    root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" forms={[form]} /></QueryClientProvider>);
   });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
   expect(host.querySelector("strong")?.textContent).toBe("config");
@@ -111,7 +104,7 @@ test("answers by visible options without nested frames or a dropdown", async () 
     return Response.json({ forms: [form] });
   }));
   await act(async () => {
-    root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" sessionId="session" /></QueryClientProvider>);
+    root.render(<QueryClientProvider client={client}><RuntimeQuestions questId="quest" forms={[form]} /></QueryClientProvider>);
   });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
   expect(host.querySelector("form")?.className).not.toContain("rounded border");

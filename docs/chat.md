@@ -1,7 +1,30 @@
 # Chat
 
-The dashboard **Chat** page (`#/chat`, shortcut `g h`) manages long-lived
-conversations with one agent. A chat belongs to no pipeline and no quest run: it
+The dashboard's floating **Arise** bubble is available on every authenticated
+page. It only chats with the `arise` agent; there is no Chat sidebar entry or
+direct-agent mode in quest chat. The same conversation and unsent draft remain
+open when navigating. Use the conversation picker to reopen an Arise chat,
+or **New chat** to start another. Starting a chat from a quest attaches that
+quest's context; navigating later does not change an existing chat's context.
+The bubble supports resizing, maximizing and horizontal scrolling of long logs.
+Its conversation sidebar resizes from its right edge (or with arrow keys on
+the separator), retains its width when collapsed and shows titles on one line.
+The collapse toggle stays in the sidebar; New chat is at the bottom.
+Running chats display their current runtime tool or phase and elapsed turn time.
+These are chat-turn phases, not pipeline steps: linking a quest does not make
+the chat part of that quest's pipeline. Completed durations stop ticking;
+live clocks stop when the bubble is hidden. Activity is transient and may be
+absent for sessions from before daemon startup.
+Every chat composer sends with **Enter** and adds a line with **Shift+Enter**;
+there is no Send button and no Cmd/Ctrl modifier is required. Empty drafts,
+IME composition and pending submissions do not send another message.
+
+Press **g**, then **h** outside a text field to open the Arise bubble and focus
+its composer. Repeating the shortcut focuses the existing chat without closing
+it or clearing its draft. Customize **Open Arise chat** in Preferences → Keymap.
+
+The legacy **Chat** page (`#/chat`) remains available for existing
+links and agent-session management. A chat belongs to no pipeline and no quest run: it
 is stored in the `chats` and `chat_messages` tables, runs the agent directly on
 its runtime and resumes the same agent session for every later message.
 
@@ -14,14 +37,16 @@ A chat is `working` while a turn runs, `idle` when it waits for the next
 message and `closed` after `/stop`. Messages sent while a turn runs are queued in
 order. A new message reopens a closed chat. When the daemon restarts, unanswered
 messages of open chats are run again. Each turn's cost is recorded on the
-message and summed on the chat.
+message and summed on the chat. Manual chats do not enforce the quest cost
+budget. Runtime or provider account quotas still apply and cannot be removed
+by changing an Arise chat setting.
 
 A chat may be linked to a quest (`arise chats new --quest <id>`); its first turn
 then tells the agent which quest it is about.
 
 ## Commands
 
-Type a command in the composer instead of a message. Start a message with `//`
+On the legacy Chat page, type a command in the composer instead of a message. Start a message with `//`
 to send a literal leading `/`.
 
 | Command          | Effect                                                             |
@@ -40,14 +65,15 @@ The same operations are available from the CLI (`arise chats ...`), MCP
 (`arise_chat_*`) and HTTP (see [API](api.md#agent-chats)), so agents can talk to
 each other through `arise chats send`.
 
-## Arise chat in Quest Details
+## Global Arise chat commands
 
-Open the quest chat bubble and select **Arise**. Type `/` or choose **/ Commands**
+Open the Arise bubble on any page. Type `/` or choose **/ Commands**
 to see the three commands available in this composer: `/help`, `/interrupt`
 (ends the current turn and keeps the session open) and `/stop` (closes the session).
 Use the arrow keys to highlight a command, Enter or Tab to fill it in, and
-**Run** or Ctrl/Cmd+Enter to execute it. Start with `//` to send a literal slash.
-Use the standalone **Chat** page for commands such as `/new`, `/agent` and `/delete`.
+Enter again to execute it; Ctrl/Cmd+Enter also executes directly.
+Start with `//` to send a literal slash. Use **New chat** in the sidebar to
+start another conversation, or the legacy `#/chat` page for `/agent` and `/delete`.
 
 The conversation follows new messages and growing replies while you are at the
 bottom. Scroll up to read older messages without losing your place. Scroll back

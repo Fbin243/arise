@@ -4,7 +4,7 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../../api";
-import { JanitorSection } from "./JanitorSection";
+import { JanitorStatus } from "./JanitorSection";
 
 const window = new Window({ url: "http://janitor.test" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -49,13 +49,16 @@ async function render(body: unknown, status = 200) {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <JanitorSection />
+        <JanitorStatus />
       </QueryClientProvider>,
     ),
   );
   await act(async () => {
     await Bun.sleep(40);
   });
+  expect(container.querySelector('[aria-label="Process janitor details"]')).toBeNull();
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label^="Process janitor:"]');
+  await act(async () => button?.click());
   return { container, calls };
 }
 

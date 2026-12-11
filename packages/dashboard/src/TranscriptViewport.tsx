@@ -195,8 +195,8 @@ export function TranscriptViewport({ open, live, children }: { open: boolean; li
   const navigation = useMemo(() => ({ following, tailRevealRevision, isReading, subscribeReading, readingEntry, pause, revealOlder }), [following, tailRevealRevision, isReading, subscribeReading, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
-      <div className="relative border border-line">
-        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(65vh,44rem)] min-h-24 overflow-y-auto overscroll-y-contain [overflow-anchor:none] [scrollbar-gutter:stable]" onScroll={onScroll}>
+      <div className="relative isolate border border-line">
+        <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="isolate max-h-[min(65vh,44rem)] min-h-24 overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
           <div ref={body}>{children}</div>
         </div>
         {!following && (

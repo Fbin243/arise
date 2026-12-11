@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { localSecret, type SecretVault } from "@arise/sdk/local-secret";
+import { cachedLocalSecret, type SecretVault } from "@arise/sdk/local-secret";
 import { join } from "node:path";
 import { z } from "zod";
 import { spawnManaged } from "@arise/sdk/managed-process";
@@ -28,7 +28,7 @@ const ReadinessSchema = z.object({
 export async function workerToken(plan: Plan, vars: Vars, vault?: SecretVault | null): Promise<string> {
   const override = vars["ARISE_API_TOKEN"];
   if (override !== undefined && override !== "") return override;
-  return await localSecret({ home: plan.home, name: "api-token" }, vault);
+  return await cachedLocalSecret({ home: plan.home, name: "api-token" }, vault);
 }
 
 function signal(pid: number, name: "SIGTERM" | "SIGKILL"): void {

@@ -7,6 +7,7 @@ import { setHttpClient } from "../api";
 import type { Quest } from "../api";
 import { QuestsPage } from "../pages/QuestsPage";
 import { Dropdown } from "./Dropdown";
+import { SuggestedInput } from "./SuggestedInput";
 import { CommandPalette } from "./CommandPalette";
 import { FilterBar } from "./FilterBar";
 import { RegistryList } from "./RegistryList";
@@ -103,6 +104,48 @@ async function type(input: HTMLInputElement, text: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+test("dropdown shows a placeholder, skips disabled options and stays open while toggling several values", async () => {
+  const picked: string[] = [];
+  const options = [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta", disabled: true }, { value: "c", label: "Gamma" }];
+  const container = await render(<>
+    <Dropdown label="Single" value="" placeholder="Pick one" options={options} onChange={(value) => picked.push(value)} />
+    <Dropdown label="Multi" value="" chosen={["a", "c"]} options={options} onChange={(value) => picked.push(value)} />
+    <Dropdown label="Off" value="" disabled options={options} onChange={(value) => picked.push(value)} />
+  </>);
+  const single = required<HTMLButtonElement>(container, '[aria-label="Single"]');
+  const multi = required<HTMLButtonElement>(container, '[aria-label="Multi"]');
+  expect(single.textContent).toBe("Pick one");
+  expect(multi.textContent).toBe("Alpha, Gamma");
+  expect(required<HTMLButtonElement>(container, '[aria-label="Off"]').disabled).toBe(true);
+  await act(async () => single.click());
+  const beta = required<HTMLElement>(container, '[role=option][aria-disabled="true"]');
+  await act(async () => beta.click());
+  expect(picked).toEqual([]);
+  expect(single.getAttribute("aria-expanded")).toBe("true");
+  await key(single, "Escape");
+  await act(async () => multi.click());
+  const list = required<HTMLElement>(container, "[role=listbox][aria-multiselectable=true]");
+  expect([...list.querySelectorAll("[aria-selected=true]")].map((item) => item.textContent)).toEqual(["✓Alpha", "✓Gamma"]);
+  await act(async () => required<HTMLElement>(list, "[role=option]").click());
+  expect(picked).toEqual(["a"]);
+  expect(multi.getAttribute("aria-expanded")).toBe("true");
+});
+
+test("suggestions use the shared dropdown without restricting custom text", async () => {
+  const values: string[] = [];
+  const container = await render(<SuggestedInput label="Region"
+    input={{ value: "", required: true }} options={[{ value: "eu", label: "Europe" }]}
+    onChange={(value) => values.push(value)} />);
+  expect(container.querySelector("datalist, select")).toBeNull();
+  const input = required<HTMLInputElement>(container, "input");
+  expect(input.required).toBe(true);
+  await type(input, "custom");
+  expect(values).toEqual(["custom"]);
+  await act(async () => required<HTMLButtonElement>(container, '[aria-label="Region suggestions"]').click());
+  await act(async () => required<HTMLElement>(container, "[role=option]").click());
+  expect(values).toEqual(["custom", "eu"]);
+});
 
 test("searchable dropdown Enter exits edit mode, hjkl navigates filtered results and never hijacks input", async () => {
   const picked: string[] = [];

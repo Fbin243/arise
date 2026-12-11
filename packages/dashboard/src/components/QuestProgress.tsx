@@ -2,7 +2,7 @@ import type { QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
 import { currentStep, pauseNote } from "../progress";
 import { Stepper } from "../pages/QuestBoard";
-import { ghostButton, reason } from "../ui";
+import { ghostButton, isQuestLive, reason } from "../ui";
 import { Collapsible } from "./Collapsible";
 import { QuestDag } from "./QuestDag";
 import { StepPanel } from "./StepPanel";
@@ -29,7 +29,7 @@ export function QuestProgress({ data, now, picked, onPick }: Props) {
           <button type="button" className={ghostButton} onClick={() => onPick(null)}>Show all</button>
         </p>
       )}
-      {focus && <StepPanel questId={data.id} step={focus} now={now} running={data.activity === "active"} finished={finished} />}
+      {focus && <StepPanel questId={data.id} step={focus} now={now} running={isQuestLive(data)} finished={finished} />}
     </Collapsible>
   );
 }

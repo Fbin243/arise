@@ -23,6 +23,10 @@ interface Props {
   canSend: boolean;
   controlling: boolean;
   notice: QuestChatNotice | null;
+  draft?: { value: string; onChange: (value: string) => void };
+  label?: string;
+  enterSends?: boolean;
+  compact?: boolean;
 }
 
 function CommandList({ id, matches, index, select }: {
@@ -77,8 +81,12 @@ function useCommandMenu(text: string, setText: (text: string) => void) {
   return { area, open, matches, index, id, show, select, keyDown };
 }
 
-export function QuestChatComposer({ send, control, canSend, controlling, notice }: Props) {
-  const [text, setText] = useState("");
+export function QuestChatComposer({ send, control, canSend, controlling, notice, draft: controlledDraft, label = "Message arise", enterSends = false, compact = false }: Props) {
+  const [localText, setLocalText] = useState("");
+  const text = controlledDraft?.value ?? localText;
+  const setText = controlledDraft?.onChange ?? setLocalText;
+  const latestText = useRef(text);
+  latestText.current = text;
   const [local, setLocal] = useState<QuestChatNotice | null>(null);
   const draft = useRef("");
   const menu = useCommandMenu(text, (usage) => {
@@ -95,7 +103,11 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice 
     setLocal(null);
     switch (command.kind) {
       case "message":
-        send(command.text, () => setText((previous) => previous === text ? "" : previous));
+        send(command.text, () => {
+          if (latestText.current !== text) return;
+          if (controlledDraft) controlledDraft.onChange("");
+          else setLocalText((previous) => previous === text ? "" : previous);
+        });
         draft.current = "";
         return;
       case "help":
@@ -126,12 +138,12 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice 
     <PromptArea ref={menu.area} value={text} onChange={(value) => { setText(value); setLocal(null); menu.show("filter"); }}
       onKeyDown={menu.keyDown} aria-autocomplete="list" aria-controls={menu.open ? menu.id : undefined}
       aria-activedescendant={menu.open && menu.matches[menu.index] ? `${menu.id}-${menu.index}` : undefined}
-      aria-describedby={hintId} label="Message arise" placeholder="Why is this quest stuck?" rows={2} />
+      aria-describedby={hintId} label={label} placeholder="Ask Arise…" rows={2} enterSends={enterSends} submitDisabled={disabled} />
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={button} aria-expanded={menu.open} aria-controls={menu.open ? menu.id : undefined}
         onClick={() => { menu.show(menu.open ? "closed" : "all"); menu.area.current?.focus({ preventScroll: true }); }}>/ Commands</button>
-      <span id={hintId} className={`${hint} flex-1`}>Type / for Arise chat commands. Ctrl or Cmd + Enter to submit.</span>
-      <button type="submit" className={primaryButton} disabled={disabled}>{command.kind === "message" ? "Send" : "Run"}</button>
+      <span id={hintId} className={`${hint} flex-1`}>Type / for Arise chat commands. {enterSends ? "Enter sends; Shift + Enter adds a line." : "Ctrl or Cmd + Enter to submit."}</span>
+      {!compact && <button type="submit" className={primaryButton} disabled={disabled}>{command.kind === "message" ? "Send" : "Run"}</button>}
     </div>
   </form>;
 }

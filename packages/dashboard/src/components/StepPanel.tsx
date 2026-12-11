@@ -117,6 +117,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
           }}
         >
           <PromptArea
+            enterSends={false}
             className="flex-1"
             value={text}
             onChange={setText}
