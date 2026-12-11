@@ -24,6 +24,15 @@ export function chatThread<M extends ThreadMessage, T extends ThreadTurn>(messag
   return items.sort((a, b) => a.at - b.at || rank(a.kind) - rank(b.kind));
 }
 
+export function currentTurn<M extends ThreadMessage, T extends ThreadTurn>(items: readonly ChatThreadItem<M, T>[]): string | undefined {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index];
+    if (item?.kind === "turn") return item.turn.id;
+    if (item?.message.role === "user") return undefined;
+  }
+  return undefined;
+}
+
 function rank(kind: "message" | "turn"): number {
   return kind === "message" ? 0 : 1;
 }

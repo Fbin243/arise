@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, us
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type ChatMessage } from "../api";
 import { CHAT_PAGE, type ChatHistory, cursorOf, emptyHistory, withLatest, withOlder } from "../chat-history";
-import { chatThread, sideOf } from "../chat-thread";
+import { chatThread, currentTurn, sideOf } from "../chat-thread";
 import { transcriptTurns } from "../transcript";
 import { chatTranscriptReader } from "../transcript-query";
 import { TranscriptSessionView } from "../TranscriptPanel";
@@ -201,6 +201,7 @@ export function ChatThread({ id, showNewCommand = false, followWhilePinned = fal
   const turns = useMemo(() => transcriptTurns(transcript.data?.sessions ?? []), [transcript.data]);
   const items = useMemo(() => chatThread(past.history.messages, turns), [past.history.messages, turns]);
   const last = turns.at(-1)?.id;
+  const current = useMemo(() => currentTurn(items), [items]);
   const error = chat.error ?? transcript.error;
   const older = { first: items[0]?.key, load: past.load };
   const children = <>
@@ -210,7 +211,7 @@ export function ChatThread({ id, showNewCommand = false, followWhilePinned = fal
       {items.map((item, index) => item.kind === "message"
         ? <Message key={item.key} message={item.message} agent={agent} avatar={avatar} />
         : <li key={item.key} data-chat-turn="" className="min-w-0 list-none overflow-hidden rounded-md border border-line/60">
-          <TranscriptSessionView session={item.turn.session} turn={{ ...item.turn, order: index }} active={working && item.turn.id === last} isTail={item.turn.id === last} />
+          <TranscriptSessionView session={item.turn.session} turn={{ ...item.turn, order: index }} active={working && item.turn.id === current} isTail={item.turn.id === last} />
         </li>)}
     </ol>
     {working && <div className="flex items-center gap-2 px-2"><TypingIndicator /><span className={hint}>{agent} is working…</span></div>}

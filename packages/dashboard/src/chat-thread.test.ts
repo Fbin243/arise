@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chatThread, sideOf } from "./chat-thread";
+import { chatThread, currentTurn, sideOf } from "./chat-thread";
 
 const message = (id: number, role: string, createdAt: number) => ({ id, role, createdAt });
 const turn = (id: string, started: number) => ({ id, started });
@@ -23,4 +23,11 @@ test("shows every turn when there are no messages yet", () => {
 
 test("maps message roles to bubble sides", () => {
   expect(["user", "agent", "error", "system"].map(sideOf)).toEqual(["user", "agent", "error", "system"]);
+});
+
+test("treats the last turn as current only when no user message follows it", () => {
+  expect(currentTurn(chatThread([message(1, "user", 10), message(2, "agent", 30)], [turn("s:0", 12)]))).toBe("s:0");
+  expect(currentTurn(chatThread([message(1, "user", 10), message(2, "agent", 30), message(3, "user", 40)], [turn("s:0", 12)]))).toBeUndefined();
+  expect(currentTurn(chatThread([message(1, "user", 10), message(3, "user", 40)], [turn("s:0", 12), turn("s:1", 41)]))).toBe("s:1");
+  expect(currentTurn(chatThread([message(1, "user", 10)], []))).toBeUndefined();
 });
