@@ -1,5 +1,5 @@
 import { type ChatRow, collectAgentRun, resolveBinding } from "@arise/core";
-import type { AgentRuntime } from "@arise/sdk/ports";
+import type { AgentFile, AgentRuntime } from "@arise/sdk/ports";
 import type { QuestService } from "./quest-service.js";
 import { observeChatRuntime } from "./chat-activity.js";
 
@@ -29,7 +29,12 @@ function promptOf(engine: QuestService, chat: ChatRow, text: string): string {
   return `${questContext(engine, chat.questId)}\n\n${text}`;
 }
 
-export function startChatTurn(engine: QuestService, chat: ChatRow, text: string, onStep: (step: string) => void): ChatTurn {
+export interface ChatTurnMessage {
+  text: string;
+  files: AgentFile[];
+}
+
+export function startChatTurn(engine: QuestService, chat: ChatRow, message: ChatTurnMessage, onStep: (step: string) => void): ChatTurn {
   const registries = engine.config.baseRegistries;
   const bot = [...registries.agents.values()].find((b) => b.enabled && (b.id === chat.agent || b.value.aliases.includes(chat.agent)));
   if (bot === undefined) throw new Error(`unknown agent ${chat.agent}`);
@@ -43,7 +48,8 @@ export function startChatTurn(engine: QuestService, chat: ChatRow, text: string,
     directory: engine.home ?? process.cwd(),
     agent: bot.id,
     model,
-    prompt: promptOf(engine, chat, text),
+    prompt: promptOf(engine, chat, message.text),
+    ...(message.files.length === 0 ? {} : { files: message.files }),
     runtimeOptions: bot.value.runtimeOptions,
     binding: resolveBinding(registries, bot.value, { skills: [], tools: [], mcps: [] }),
     onSession: (sessionId) => engine.store.chats.bindSession(chat.id, sessionId, runtime.id),

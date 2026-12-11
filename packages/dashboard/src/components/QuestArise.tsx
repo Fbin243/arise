@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ChatSession, type QuestDetail } from "../api";
+import { encodeFiles } from "../chat-files";
 import { ChatThread } from "./ChatThread";
 import { QuestChatComposer, type QuestChatNotice } from "./QuestChatComposer";
 import { hint, reason } from "../ui";
@@ -42,8 +43,10 @@ function useQuestConversation(quest: string, active: boolean) {
   };
   const onError = (error: Error) => setNotice({ text: error.message, error: true });
   const send = useMutation({
-    mutationFn: (message: string) =>
-      current === undefined ? api.createChat(AGENT, message, quest) : api.sendChat(current.id, message),
+    mutationFn: async ({ message, files }: { message: string; files: File[] }) => {
+      const uploads = await encodeFiles(files);
+      return current === undefined ? api.createChat(AGENT, message, quest, uploads) : api.sendChat(current.id, message, uploads);
+    },
     onMutate: () => setNotice(null),
     onError,
     onSuccess: (chat) => {
@@ -82,7 +85,7 @@ export function QuestArise({ quest, active }: { quest: QuestDetail; active: bool
         ? <p className={`${hint} overflow-y-auto`}>Ask arise about this quest. It reads the quest with the CLI and its tools, and can fix it.</p>
         : active && <ChatThread key={current.id} id={current.id} followWhilePinned />}
     </div>
-    <QuestChatComposer send={(text, accepted) => send.mutate(text, { onSuccess: accepted })} control={control}
+    <QuestChatComposer send={(message, accepted, files) => send.mutate({ message, files }, { onSuccess: accepted })} control={control}
       canSend={chats.data !== undefined && !send.isPending && !controlling} controlling={controlling} notice={notice} />
   </div>;
 }

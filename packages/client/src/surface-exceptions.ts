@@ -2,6 +2,12 @@ export const surfaceTransportExceptions = [
   {
     listener: "daemon",
     method: "GET",
+    path: "/api/chats/:id/files/:file",
+    reason: "Browser binary attachment preview and download; chat_get exposes file metadata and agent prompts include local file paths",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
     path: "/api/janitor/events",
     reason: "Dashboard janitor report stream; automation reads janitor_status or observes arise.janitor.completed events",
   },

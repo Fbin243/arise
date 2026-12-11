@@ -64,17 +64,28 @@ pipeline. See [Chat](chat.md).
 
 - `GET /api/chats?quest=<id>` lists chats, most recently updated first, optionally
   only those linked to a quest.
-- `POST /api/chats` takes `{agent?, text?, title?, quest?}` and returns HTTP 201
+- `POST /api/chats` takes `{agent?, text?, title?, quest?, files?}` and returns HTTP 201
   with the chat. `agent` defaults to `arise`; `quest` links the chat to a quest.
 - `GET /api/chats/:id?before=<message id>&limit=<1-100>` returns `{chat, messages}`:
   the newest `limit` messages (default 100) older than `before`, oldest first. A
   page shorter than `limit` is the start of the history. A chat has `status`
   `working`, `idle` or `closed`, `queued`, `costUsd` and `preview`.
+  Each message has `files`: `{id, name, mime, size}` for every attached file.
 - `PATCH /api/chats/:id` takes `{pinned?, done?}` booleans and returns the
   chat with `pinnedAt` and `doneAt` set to the mark time or `null`. Chats also
   report `project`, the repository name of their linked quest, or `null`.
-- `POST /api/chats/:id/messages` takes `{text}` and queues a turn; a closed chat
-  reopens and a done chat is no longer done.
+- `POST /api/chats/:id/messages` takes `{text?, files?}` and queues a turn; a
+  closed chat reopens and a done chat is no longer done.
+  A message needs nonblank text, at least one file, or both.
+- `files` is a list of `{name, mime?, data}` with base64 `data`: at most 8 files,
+  10 MB each and 20 MB per message. Invalid data or too many files return 400;
+  oversized files or request bodies return 413. Files are saved under
+  `$ARISE_HOME/chat-files/<chat>/` and removed with the chat. The prompt lists
+  each file's path; the OpenCode runtime also sends PNG, JPEG, GIF, WebP and PDF
+  files to the model inline.
+- `GET /api/chats/:id/files/:file` returns an attached file. PNG, JPEG, GIF and
+  WebP images are served inline with their type; every other file is a download
+  (`application/octet-stream`).
 - `POST /api/chats/:id/interrupt` aborts the running turn and keeps the chat.
 - `POST /api/chats/:id/stop` drops queued turns, aborts the running one and
   closes the chat.

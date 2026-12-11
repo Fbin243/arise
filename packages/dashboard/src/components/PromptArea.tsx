@@ -14,6 +14,7 @@ interface Props extends Pick<ComponentPropsWithRef<"textarea">,
   enterSends?: boolean;
   submitDisabled?: boolean;
   flush?: boolean;
+  allowEmpty?: boolean;
 }
 
 function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, enterSends: boolean, disabled: boolean) {
@@ -24,7 +25,7 @@ function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, enterSends:
   if (!disabled) event.currentTarget.form?.requestSubmit();
 }
 
-export function PromptArea({ value, onChange, label, placeholder, rows = 3, className = "", enterSends = true, submitDisabled = false, flush = false, onKeyDown, ...inputProps }: Props) {
+export function PromptArea({ value, onChange, label, placeholder, rows = 3, className = "", enterSends = true, submitDisabled = false, flush = false, allowEmpty = false, onKeyDown, ...inputProps }: Props) {
   return (
     <textarea
       {...inputProps}
@@ -35,7 +36,7 @@ export function PromptArea({ value, onChange, label, placeholder, rows = 3, clas
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         onKeyDown?.(event);
-        if (!event.defaultPrevented) submitOnShortcut(event, enterSends, submitDisabled || (enterSends && value.trim() === ""));
+        if (!event.defaultPrevented) submitOnShortcut(event, enterSends, submitDisabled || (enterSends && !allowEmpty && value.trim() === ""));
       }}
       placeholder={placeholder ?? label}
       aria-label={label}

@@ -9,6 +9,7 @@ import { TranscriptSessionView } from "../TranscriptPanel";
 import type { StoredAvatar } from "../agent-avatar";
 import { useAgentAvatar } from "../use-agent-avatar";
 import { ChatBubble, thread } from "./ChatBubble";
+import { MessageFiles } from "./MessageFiles";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 import { RunningIndicator } from "./RunningIndicator";
@@ -36,7 +37,8 @@ function authorOf(message: ChatMessage, agent: string): string {
 
 function Message({ message, agent, avatar }: { message: ChatMessage; agent: string; avatar: StoredAvatar | null }) {
   return <ChatBubble side={sideOf(message.role)} author={authorOf(message, agent)} agent={agent} avatar={avatar}>
-    {message.role === "agent" ? <Markdown text={message.text} /> : <p className="m-0 whitespace-pre-wrap">{message.text}</p>}
+    {message.role === "agent" ? <Markdown text={message.text} /> : message.text !== "" && <p className="m-0 whitespace-pre-wrap">{message.text}</p>}
+    <MessageFiles chatId={message.chatId} files={message.files} />
   </ChatBubble>;
 }
 

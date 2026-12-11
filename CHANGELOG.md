@@ -42,6 +42,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Arise chats accept attached files and images: pick them with the paperclip button, drop them on the composer or paste an image. Pending files show as removable chips with thumbnails, limited to 8 files, 10 MB each and 20 MB per message. Files are saved under `$ARISE_HOME/chat-files/`, listed with their paths in the agent prompt, sent inline as images and PDFs to OpenCode models, and shown on the message in the thread. `/api/chats` takes a `files` list and `GET /api/chats/:id/files/:file` serves them.
 - Quest Timeline shows the input and output of every non-agent step (script, approval, wait, call and others) on its latest run, collapsed under the step: the rendered `with` options, the result detail, recorded outputs and the full output file.
 - Agent chats: long-lived conversations with one agent outside any pipeline, stored in the new `chats` and `chat_messages` tables and managed from the dashboard Chat page, `arise chats`, `/api/chats` and the `arise_chat_*` MCP tools. The Chat page shows each turn's full transcript (reasoning, tool, skill and MCP calls), and chat commands `/new`, `/stop`, `/interrupt`, `/delete`, `/agent` and `/help` manage chats; see `docs/chat.md` for an arise admin agent setup.
 - Live agent activity keeps the full reasoning text instead of cutting it to 160 characters.

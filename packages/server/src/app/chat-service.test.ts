@@ -129,3 +129,52 @@ test("a chat reports its quest project and keeps pins while a new message brings
   expect(t.engine.chats.view(chat.id)).toMatchObject({ pinnedAt: expect.any(Number), doneAt: null });
   expect(t.engine.chats.mark("missing", { pinned: true })).toBeUndefined();
 });
+
+test("attached files are stored, listed in the prompt and handed to the runtime", async () => {
+  const t = setup({ replies: { worker: ["seen", "again"] } });
+  const seen: { prompt: string; files: unknown }[] = [];
+  const run = t.fake.agent.runAgent;
+  t.fake.agent.runAgent = (a) => {
+    seen.push({ prompt: a.prompt, files: a.files });
+    return run(a);
+  };
+  const png = Buffer.from([137, 80, 78, 71]).toString("base64");
+  const chat = t.engine.chats.create({ agent: "worker", files: [{ name: "shot.png", mime: "image/png", data: png }] });
+  expect(chat).toMatchObject({ title: "shot.png", preview: "shot.png" });
+  await t.engine.chats.idle();
+  const [message] = t.engine.chats.messages(chat.id);
+  const file = message?.files[0];
+  if (file === undefined) throw new Error("no file");
+  expect(file).toMatchObject({ name: "shot.png", mime: "image/png", size: 4 });
+  const path = t.engine.chats.files.pathOf(chat.id, file);
+  expect(path.startsWith(t.home)).toBe(true);
+  expect(seen[0]?.files).toEqual([{ name: "shot.png", mime: "image/png", path }]);
+  expect(seen[0]?.prompt).toContain(`- shot.png (image/png, 4 B): ${path}`);
+  t.engine.chats.send(chat.id, "plain");
+  await t.engine.chats.idle();
+  expect(seen[1]).toEqual({ prompt: "plain", files: undefined });
+  expect(await t.engine.chats.remove(chat.id)).toBe(true);
+  expect(await Bun.file(path).exists()).toBe(false);
+});
+
+test("a new chat with invalid files is not kept", () => {
+  const t = setup();
+  expect(() => t.engine.chats.create({ agent: "worker", text: "hi", files: [{ name: "x", data: "%%" }] })).toThrow("not valid base64");
+  expect(t.engine.chats.list()).toEqual([]);
+});
+
+test("resume replays the files of an unanswered message", async () => {
+  const t = setup();
+  const files: unknown[] = [];
+  const run = t.fake.agent.runAgent;
+  t.fake.agent.runAgent = (a) => {
+    files.push(a.files);
+    return run(a);
+  };
+  const row = t.engine.store.chats.create({ id: "c1", agent: "worker", title: "t" });
+  const file = { id: crypto.randomUUID(), name: "a.txt", mime: "text/plain", size: 1 };
+  t.engine.store.chats.addMessage(row.id, { role: "user", text: "", files: [file] });
+  expect(t.engine.chats.resume()).toBe(1);
+  await t.engine.chats.idle();
+  expect(files).toEqual([[{ name: "a.txt", mime: "text/plain", path: t.engine.chats.files.pathOf("c1", file) }]]);
+});

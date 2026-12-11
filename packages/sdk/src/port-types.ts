@@ -31,12 +31,19 @@ export interface AgentBinding {
   mcps: BoundMcp[];
 }
 
+export interface AgentFile {
+  name: string;
+  mime: string;
+  path: string;
+}
+
 export interface AgentRunArgs {
   questId: string;
   directory: string;
   agent: string;
   model: string;
   prompt: string;
+  files?: AgentFile[];
   sessionId?: string;
   step?: string;
   binding: AgentBinding;

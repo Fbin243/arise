@@ -2,6 +2,7 @@ import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from "
 import { CHAT_COMMANDS, type ChatCommand, parseChatCommand } from "../chat-commands";
 import { hint, primaryButton, reason } from "../ui";
 import { PromptArea } from "./PromptArea";
+import { AttachButton, AttachmentChips, DropOverlay, useChatAttachments } from "./ChatAttachments";
 
 type SessionCommand = Extract<ChatCommand, { kind: "interrupt" | "stop" }>["kind"];
 export type QuestChatNotice = { text: string; error?: boolean };
@@ -18,7 +19,7 @@ const commands = CHAT_COMMANDS.flatMap(({ usage }) =>
 const help = commands.map(({ usage, summary }) => `${usage} — ${summary}`).join("\n");
 
 interface Props {
-  send: (text: string, accepted: () => void) => void;
+  send: (text: string, accepted: () => void, files: File[]) => void;
   control: (command: SessionCommand) => void;
   canSend: boolean;
   controlling: boolean;
@@ -121,21 +122,26 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice,
   const menu = useCommandMenu(text, setText);
   const area = useAreaHeight();
   const hintId = useId();
+  const attachments = useChatAttachments();
   const command = parseChatCommand(text);
   const isControl = command.kind === "interrupt" || command.kind === "stop";
-  const disabled = !text.trim() || (isControl && controlling) || (command.kind === "message" && !canSend);
+  const empty = !text.trim() && attachments.files.length === 0;
+  const disabled = empty || (isControl && controlling) || (command.kind === "message" && !canSend);
   const submit = () => {
     if (disabled) return;
     menu.show("closed");
     setLocal(null);
     switch (command.kind) {
-      case "message":
+      case "message": {
+        const files = attachments.files.map((item) => item.file);
         send(command.text, () => {
+          attachments.clear(files);
           if (latestText.current !== text) return;
           if (controlledDraft) controlledDraft.onChange("");
           else setLocalText((previous) => previous === text ? "" : previous);
-        });
+        }, files);
         return;
+      }
       case "help":
         setLocal({ text: help });
         break;
@@ -155,7 +161,7 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice,
     setText("");
   };
   const feedback = local ?? notice;
-  return <form className="relative flex flex-col border-t border-line"
+  return <form className="relative flex flex-col border-t border-line" {...attachments.drop} onPaste={attachments.paste}
     onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) menu.show("closed"); }}
     onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <div role="separator" aria-label="Resize message box" aria-orientation="horizontal" aria-valuemin={40} aria-valuenow={area.height} tabIndex={0}
@@ -165,12 +171,18 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice,
       {feedback && <p role={feedback.error ? "alert" : "status"} className={`${reason} whitespace-pre-line ${feedback.error ? "text-bad" : ""}`}>{feedback.text}</p>}
       {menu.open && <CommandList id={menu.id} matches={menu.matches} index={menu.index} select={menu.select} />}
     </div>}
+    <DropOverlay visible={attachments.dragging} />
+    {attachments.error && <p role="alert" className={`${reason} text-bad`}>{attachments.error}</p>}
+    <AttachmentChips files={attachments.files} remove={attachments.remove} />
     <span id={hintId} className="sr-only">Type / for Arise chat commands. {enterSends ? "Enter sends; Shift + Enter adds a line." : "Ctrl or Cmd + Enter to submit."}</span>
+    <div className="relative">
     <PromptArea ref={menu.area} value={text} onChange={(value) => { setText(value); setLocal(null); menu.show("filter"); }}
       onKeyDown={menu.keyDown} aria-autocomplete="list" aria-controls={menu.open ? menu.id : undefined}
       aria-activedescendant={menu.open && menu.matches[menu.index] ? `${menu.id}-${menu.index}` : undefined}
       aria-describedby={hintId} label={label} placeholder="Ask Arise… Type / for commands" rows={2} enterSends={enterSends} submitDisabled={disabled}
-      flush style={{ height: area.height }} />
+      allowEmpty={attachments.files.length > 0} className="pr-10" flush style={{ height: area.height }} />
+    <span className="absolute right-1.5 bottom-2"><AttachButton add={attachments.add} /></span>
+    </div>
     {!compact && <div className="flex justify-end px-3 pb-3">
       <button type="submit" className={primaryButton} disabled={disabled}>{command.kind === "message" ? "Send" : "Run"}</button>
     </div>}

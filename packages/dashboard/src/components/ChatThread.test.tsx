@@ -46,7 +46,7 @@ const chat: ChatSession = {
   sessionId: "s", queued: 0, costUsd: 0, preview: null, createdAt: 0, updatedAt: 0, closedAt: null,
 };
 const message = (id: number): ChatMessage => ({
-  id, chatId: chat.id, role: "user", text: `Message ${id}`, costUsd: 0, tokens: 0, createdAt: id,
+  id, chatId: chat.id, role: "user", text: `Message ${id}`, files: [], costUsd: 0, tokens: 0, createdAt: id,
 });
 const messages = Array.from({ length: 99 }, (_, index) => message(index + 1));
 const session: TranscriptSession = {

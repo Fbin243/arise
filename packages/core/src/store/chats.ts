@@ -17,11 +17,19 @@ export interface ChatRow {
   updatedAt: number;
 }
 
+export interface ChatFile {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+}
+
 export interface ChatMessageRow {
   id: number;
   chatId: string;
   role: ChatRole;
   text: string;
+  files: ChatFile[];
   costUsd: number;
   tokens: number;
   createdAt: number;
@@ -38,6 +46,7 @@ export interface NewChat {
 export interface NewChatMessage {
   role: ChatRole;
   text: string;
+  files?: ChatFile[] | undefined;
   costUsd?: number;
   tokens?: number;
 }
@@ -56,6 +65,26 @@ const ROLES: readonly ChatRole[] = ["user", "agent", "error", "system"];
 
 function roleOf(value: string): ChatRole {
   return ROLES.find((role) => role === value) ?? "system";
+}
+
+function fileOf(value: unknown): ChatFile[] {
+  if (typeof value !== "object" || value === null) return [];
+  const id = "id" in value ? value.id : undefined;
+  const name = "name" in value ? value.name : undefined;
+  const mime = "mime" in value ? value.mime : undefined;
+  const size = "size" in value ? value.size : undefined;
+  if (typeof id !== "string" || typeof name !== "string" || typeof mime !== "string" || typeof size !== "number") return [];
+  return [{ id, name, mime, size }];
+}
+
+export function parseChatFiles(json: string | null): ChatFile[] {
+  if (json === null) return [];
+  try {
+    const value: unknown = JSON.parse(json);
+    return Array.isArray(value) ? value.flatMap(fileOf) : [];
+  } catch {
+    return [];
+  }
 }
 
 interface ChatRecord {
@@ -179,6 +208,7 @@ export class ChatsRepo {
           chat_id: chatId,
           role: message.role,
           text: message.text,
+          files_json: message.files === undefined || message.files.length === 0 ? null : JSON.stringify(message.files),
           cost_usd: message.costUsd ?? 0,
           tokens: message.tokens ?? 0,
           created_at: now,
@@ -191,6 +221,7 @@ export class ChatsRepo {
       chatId,
       role: message.role,
       text: message.text,
+      files: message.files ?? [],
       costUsd: message.costUsd ?? 0,
       tokens: message.tokens ?? 0,
       createdAt: now,
@@ -208,10 +239,17 @@ export class ChatsRepo {
         chatId: r.chat_id,
         role: roleOf(r.role),
         text: r.text,
+        files: parseChatFiles(r.files_json),
         costUsd: r.cost_usd,
         tokens: r.tokens,
         createdAt: r.created_at,
       }));
+  }
+
+  files(chatId: string): ChatFile[] {
+    return this.db
+      .all(this.db.qb.selectFrom("chat_messages").select("files_json").where("chat_id", "=", chatId).where("files_json", "is not", null))
+      .flatMap((r) => parseChatFiles(r.files_json));
   }
 
   last(chatId: string): ChatMessageRow | undefined {

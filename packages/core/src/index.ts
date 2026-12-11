@@ -129,7 +129,7 @@ export { triggerFromDef, triggersFromWebhook, triggerFromCron, triggerFromWatche
 export type { TriggerOrigin } from "./triggers/compile.js";
 export type { StepStatus, RunStatus, RunTrigger, WatchOrigin, WatchStatus } from "./store/schema.js";
 export type { QuestRow } from "./store/quests.js";
-export type { ChatMarks, ChatMessageRow, ChatRole, ChatRow } from "./store/chats.js";
+export type { ChatFile, ChatMarks, ChatMessageRow, ChatRole, ChatRow } from "./store/chats.js";
 export type { StepStateRow } from "./store/step-state.js";
 export type { CostGroup, CostGroupRow, CostSessionRow } from "./store/costs.js";
 export { COST_GROUPS } from "./store/costs.js";

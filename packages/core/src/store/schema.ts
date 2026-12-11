@@ -249,6 +249,7 @@ export interface ChatMessagesTable {
   text: string;
   cost_usd: Generated<number>;
   tokens: Generated<number>;
+  files_json: string | null;
   created_at: number;
 }
 

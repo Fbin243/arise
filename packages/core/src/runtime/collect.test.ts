@@ -66,3 +66,10 @@ test("builds a start request from run args", () => {
     ),
   ).toMatchObject({ runId: "run", sessionId: "s", step: "plan", outputSchema: { type: "object" } });
 });
+
+test("carries attached files into the start request only when present", () => {
+  const files = [{ name: "a.png", mime: "image/png", path: "/files/a.png" }];
+  const args = { questId: "q", directory: "/d", agent: "a", model: "p/m", prompt: "hi", binding };
+  expect(startRequestOf({ ...args, files }, "run").files).toEqual(files);
+  expect("files" in startRequestOf(args, "run")).toBe(false);
+});

@@ -77,6 +77,19 @@ type MissingResponses = {
 }[SurfaceOperationId];
 
 describe("agent surface foundation", () => {
+  test("chat file downloads are binary browser transport rather than JSON agent operations", () => {
+    const path = "/api/chats/:id/files/:file";
+    expect(Object.values(agentSurface).map((entry) => entry.path)).not.toContain(path);
+    expect(surfaceTransportExceptions.filter((entry) => entry.path === path)).toEqual([
+      {
+        listener: "daemon",
+        method: "GET",
+        path,
+        reason: "Browser binary attachment preview and download; chat_get exposes file metadata and agent prompts include local file paths",
+      },
+    ]);
+  });
+
   test("accounts for actual mounted daemon and ingress operations, including expanded registry routes", () => {
     const ctx = fixture();
     try {
