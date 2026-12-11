@@ -1,8 +1,10 @@
 import type { ComponentPropsWithRef, KeyboardEvent } from "react";
 import { field } from "../ui";
 
+const flushField = "min-h-9 resize-none border-0 bg-transparent px-3 py-2 text-md text-fg outline-none placeholder:text-dim";
+
 interface Props extends Pick<ComponentPropsWithRef<"textarea">,
-  "ref" | "onKeyDown" | "aria-activedescendant" | "aria-autocomplete" | "aria-controls" | "aria-describedby"> {
+  "ref" | "style" | "onKeyDown" | "aria-activedescendant" | "aria-autocomplete" | "aria-controls" | "aria-describedby"> {
   value: string;
   onChange: (value: string) => void;
   label: string;
@@ -11,6 +13,7 @@ interface Props extends Pick<ComponentPropsWithRef<"textarea">,
   className?: string;
   enterSends?: boolean;
   submitDisabled?: boolean;
+  flush?: boolean;
 }
 
 function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, enterSends: boolean, disabled: boolean) {
@@ -21,11 +24,11 @@ function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, enterSends:
   if (!disabled) event.currentTarget.form?.requestSubmit();
 }
 
-export function PromptArea({ value, onChange, label, placeholder, rows = 3, className = "", enterSends = true, submitDisabled = false, onKeyDown, ...inputProps }: Props) {
+export function PromptArea({ value, onChange, label, placeholder, rows = 3, className = "", enterSends = true, submitDisabled = false, flush = false, onKeyDown, ...inputProps }: Props) {
   return (
     <textarea
       {...inputProps}
-      className={`${field} min-h-16 w-full resize-y ${className}`}
+      className={`${flush ? flushField : `${field} min-h-16 resize-y`} w-full ${className}`}
       value={value}
       rows={rows}
       onChange={(event) => onChange(event.target.value)}

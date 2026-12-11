@@ -1,21 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Route } from "../router";
 import { AriseConversation } from "./AriseConversation";
 import { Icon } from "./Icon";
 import { ChatWindow } from "./ChatWindow";
 
-function Launcher({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return <button type="button" aria-label={open ? "Hide Arise chat" : "Open Arise chat"} title="Chat with Arise" aria-expanded={open}
-    onClick={onToggle}
+function Launcher({ ref, onOpen }: { ref: RefObject<HTMLButtonElement | null>; onOpen: () => void }) {
+  return <button ref={ref} type="button" aria-label="Open Arise chat" title="Chat with Arise" aria-expanded={false}
+    onClick={onOpen}
     className="icon-action arise-chat-launcher fixed right-5 bottom-5 z-30 grid size-13 place-items-center rounded-full bg-accent text-accent-ink">
-    <Icon name={open ? "close" : "message"} />
+    <Icon name="message" />
   </button>;
 }
 
 export function AriseChat({ route }: { route: Route }) {
   const [open, setOpen] = useState(false);
   const [started, setStarted] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
   const questId = route.tab === "quests" ? route.id ?? undefined : undefined;
   useEffect(() => {
     const focus = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Arise"]')?.focus();
@@ -29,13 +30,14 @@ export function AriseChat({ route }: { route: Route }) {
   }, []);
   useEffect(() => {
     if (open) document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Arise"]')?.focus();
-  }, [open]);
-  const toggle = () => {
+    else if (started) launcher.current?.focus();
+  }, [open, started]);
+  const show = () => {
     setStarted(true);
-    setOpen(!open);
+    setOpen(true);
   };
   return createPortal(<div>
-    <Launcher open={open} onToggle={toggle} />
+    {!open && <Launcher ref={launcher} onOpen={show} />}
     <ChatWindow open={open} onClose={open ? () => setOpen(false) : undefined}>
       {started && <AriseConversation questId={questId} active={open} />}
     </ChatWindow>
