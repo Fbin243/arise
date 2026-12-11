@@ -168,7 +168,13 @@ test("the active slash menu preserves detached history and stays open when strea
   try {
     await view.resize(1000);
     const composer = required<HTMLTextAreaElement>(view.host, 'textarea[aria-label="Message arise"]');
-    await act(async () => required<HTMLButtonElement>(view.host, "button[aria-expanded]").click());
+    await act(async () => {
+      composer.focus();
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(composer, "/");
+      const input = document.createEvent("Event");
+      input.initEvent("input", true, false);
+      composer.dispatchEvent(input);
+    });
     const menu = required<HTMLElement>(view.host, '[role="listbox"][aria-label="Arise chat commands"]');
     expect(menu.querySelectorAll('[role="option"]')).toHaveLength(3);
     await view.scroll(240);

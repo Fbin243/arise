@@ -184,8 +184,9 @@ test("the bubble reveals a scoped menu and completes by keyboard or pointer with
   const t = await mount(false);
   try {
     await t.openArise();
-    expect(t.dialog()?.textContent).toContain("Type / for Arise chat commands");
-    await t.click("/ Commands");
+    expect(document.getElementById(composer().getAttribute("aria-describedby") ?? "")?.textContent).toContain("Type / for Arise chat commands");
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "/ Commands")).toBe(false);
+    await type("/");
     expect(options()).toEqual([expect.stringContaining("/stop"), expect.stringContaining("/interrupt"), expect.stringContaining("/help")]);
     expect(document.activeElement).toBe(composer());
     expect(await key("ArrowDown")).toBe(true);
@@ -205,13 +206,12 @@ test("the bubble reveals a scoped menu and completes by keyboard or pointer with
     expect(await key("Escape")).toBe(true);
     expect(document.querySelector('[role="listbox"]')).toBeNull();
     expect(composer().value).toBe("/missing");
-    await type("unsent draft");
-    await t.click("/ Commands");
+    await type("/");
     await t.click('li:last-child [role="option"]');
     expect(composer().value).toBe("/help");
     expect(document.activeElement).toBe(composer());
     await t.click("Run");
-    expect(composer().value).toBe("unsent draft");
+    expect(composer().value).toBe("");
     const status = t.dialog()?.querySelector('[role="status"]')?.textContent;
     expect(status).toContain("/interrupt");
     expect(status).not.toContain("/delete");

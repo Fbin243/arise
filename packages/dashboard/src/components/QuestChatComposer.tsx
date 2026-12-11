@@ -1,6 +1,6 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from "react";
 import { CHAT_COMMANDS, type ChatCommand, parseChatCommand } from "../chat-commands";
-import { button, hint, primaryButton, reason } from "../ui";
+import { hint, primaryButton, reason } from "../ui";
 import { PromptArea } from "./PromptArea";
 
 type SessionCommand = Extract<ChatCommand, { kind: "interrupt" | "stop" }>["kind"];
@@ -49,11 +49,11 @@ function CommandList({ id, matches, index, select }: {
 
 function useCommandMenu(text: string, setText: (text: string) => void) {
   const area = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<"closed" | "all" | "filter">("closed");
+  const [mode, setMode] = useState<"closed" | "filter">("closed");
   const [index, setIndex] = useState(0);
   const prefix = /^\/[a-z]*$/i.test(text.trimStart()) ? text.trimStart().toLowerCase() : null;
-  const open = mode === "all" || (mode === "filter" && prefix !== null);
-  const matches = mode === "all" ? commands : commands.filter(({ usage }) => prefix !== null && usage.startsWith(prefix));
+  const open = mode === "filter" && prefix !== null;
+  const matches = commands.filter(({ usage }) => prefix !== null && usage.startsWith(prefix));
   const id = useId();
   const show = (next: typeof mode) => { setMode(next); setIndex(0); };
   const select = (usage: string) => { setText(usage); show("closed"); area.current?.focus({ preventScroll: true }); };
@@ -81,6 +81,36 @@ function useCommandMenu(text: string, setText: (text: string) => void) {
   return { area, open, matches, index, id, show, select, keyDown };
 }
 
+function useAreaHeight() {
+  const [height, setHeight] = useState(64);
+  const drag = useRef<{ id: number; y: number; height: number } | null>(null);
+  const resize = (value: number) => setHeight(Math.round(Math.max(40, Math.min(value, window.innerHeight * 0.6))));
+  const end = () => { drag.current = null; };
+  return {
+    height,
+    separator: {
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        if (event.button !== 0) return;
+        drag.current = { id: event.pointerId, y: event.clientY, height };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      },
+      onPointerMove: (event: PointerEvent<HTMLElement>) => {
+        const start = drag.current;
+        if (start?.id === event.pointerId) resize(start.height + start.y - event.clientY);
+      },
+      onPointerUp: end,
+      onPointerCancel: end,
+      onLostPointerCapture: end,
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        resize(height + (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 64 : 16));
+      },
+    },
+  };
+}
+
 export function QuestChatComposer({ send, control, canSend, controlling, notice, draft: controlledDraft, label = "Message arise", enterSends = false, compact = false }: Props) {
   const [localText, setLocalText] = useState("");
   const text = controlledDraft?.value ?? localText;
@@ -88,11 +118,8 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice,
   const latestText = useRef(text);
   latestText.current = text;
   const [local, setLocal] = useState<QuestChatNotice | null>(null);
-  const draft = useRef("");
-  const menu = useCommandMenu(text, (usage) => {
-    if (parseChatCommand(text).kind === "message" && text.trim()) draft.current = text;
-    setText(usage);
-  });
+  const menu = useCommandMenu(text, setText);
+  const area = useAreaHeight();
   const hintId = useId();
   const command = parseChatCommand(text);
   const isControl = command.kind === "interrupt" || command.kind === "stop";
@@ -108,7 +135,6 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice,
           if (controlledDraft) controlledDraft.onChange("");
           else setLocalText((previous) => previous === text ? "" : previous);
         });
-        draft.current = "";
         return;
       case "help":
         setLocal({ text: help });
@@ -126,24 +152,27 @@ export function QuestChatComposer({ send, control, canSend, controlling, notice,
         setLocal({ text: "This command is unavailable in the Arise chat bubble. Use /help to see its commands.", error: true });
         return;
     }
-    setText(draft.current);
-    draft.current = "";
+    setText("");
   };
   const feedback = local ?? notice;
-  return <form className="flex flex-col gap-2 border-t border-line p-3"
+  return <form className="relative flex flex-col border-t border-line"
     onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) menu.show("closed"); }}
     onSubmit={(event) => { event.preventDefault(); submit(); }}>
-    {feedback && <p role={feedback.error ? "alert" : "status"} className={`${reason} whitespace-pre-line ${feedback.error ? "text-bad" : ""}`}>{feedback.text}</p>}
-    {menu.open && <CommandList id={menu.id} matches={menu.matches} index={menu.index} select={menu.select} />}
+    <div role="separator" aria-label="Resize message box" aria-orientation="horizontal" aria-valuemin={40} aria-valuenow={area.height} tabIndex={0}
+      title="Drag up to enlarge, or use arrow keys" {...area.separator}
+      className="absolute inset-x-0 -top-1 z-1 h-2 cursor-row-resize touch-none hover:bg-accent/40 focus-visible:bg-accent/40" />
+    {(feedback || menu.open) && <div className="flex flex-col gap-2 px-3 pt-2">
+      {feedback && <p role={feedback.error ? "alert" : "status"} className={`${reason} whitespace-pre-line ${feedback.error ? "text-bad" : ""}`}>{feedback.text}</p>}
+      {menu.open && <CommandList id={menu.id} matches={menu.matches} index={menu.index} select={menu.select} />}
+    </div>}
+    <span id={hintId} className="sr-only">Type / for Arise chat commands. {enterSends ? "Enter sends; Shift + Enter adds a line." : "Ctrl or Cmd + Enter to submit."}</span>
     <PromptArea ref={menu.area} value={text} onChange={(value) => { setText(value); setLocal(null); menu.show("filter"); }}
       onKeyDown={menu.keyDown} aria-autocomplete="list" aria-controls={menu.open ? menu.id : undefined}
       aria-activedescendant={menu.open && menu.matches[menu.index] ? `${menu.id}-${menu.index}` : undefined}
-      aria-describedby={hintId} label={label} placeholder="Ask Arise…" rows={2} enterSends={enterSends} submitDisabled={disabled} />
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={button} aria-expanded={menu.open} aria-controls={menu.open ? menu.id : undefined}
-        onClick={() => { menu.show(menu.open ? "closed" : "all"); menu.area.current?.focus({ preventScroll: true }); }}>/ Commands</button>
-      <span id={hintId} className={`${hint} flex-1`}>Type / for Arise chat commands. {enterSends ? "Enter sends; Shift + Enter adds a line." : "Ctrl or Cmd + Enter to submit."}</span>
-      {!compact && <button type="submit" className={primaryButton} disabled={disabled}>{command.kind === "message" ? "Send" : "Run"}</button>}
-    </div>
+      aria-describedby={hintId} label={label} placeholder="Ask Arise… Type / for commands" rows={2} enterSends={enterSends} submitDisabled={disabled}
+      flush style={{ height: area.height }} />
+    {!compact && <div className="flex justify-end px-3 pb-3">
+      <button type="submit" className={primaryButton} disabled={disabled}>{command.kind === "message" ? "Send" : "Run"}</button>
+    </div>}
   </form>;
 }

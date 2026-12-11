@@ -6,7 +6,13 @@ direct-agent mode in quest chat. The same conversation and unsent draft remain
 open when navigating. Use the conversation picker to reopen an Arise chat,
 or **New chat** to start another. Starting a chat from a quest attaches that
 quest's context; navigating later does not change an existing chat's context.
-The bubble supports resizing, maximizing and horizontal scrolling of long logs.
+When open, the chat docks flush to the bottom-right corner of the page and the
+launcher button hides; close it with the header's minimize button or **Escape**.
+Drag its top edge, left edge or top-left corner (or use arrow keys on the edge
+separators) to grow it upward and leftward up to the content area; the size is
+remembered. It also supports maximizing and horizontal scrolling of long logs.
+The composer spans the full chat column; drag its top edge upward (or press the
+arrow keys on it) to enlarge the message box.
 Its conversation sidebar resizes from its right edge (or with arrow keys on
 the separator), retains its width when collapsed and shows titles on one line.
 The collapse toggle stays in the sidebar; New chat is at the bottom.
@@ -67,8 +73,7 @@ each other through `arise chats send`.
 
 ## Global Arise chat commands
 
-Open the Arise bubble on any page. Type `/` or choose **/ Commands**
-to see the three commands available in this composer: `/help`, `/interrupt`
+Open the Arise bubble on any page. Type `/` to see the three commands available in this composer: `/help`, `/interrupt`
 (ends the current turn and keeps the session open) and `/stop` (closes the session).
 Use the arrow keys to highlight a command, Enter or Tab to fill it in, and
 Enter again to execute it; Ctrl/Cmd+Enter also executes directly.

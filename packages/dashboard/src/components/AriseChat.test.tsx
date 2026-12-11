@@ -87,11 +87,18 @@ test("the global bubble opens only Arise and never polls direct agent chat", asy
     expect(t.calls).toHaveLength(0);
     await t.click('[aria-label="Open Arise chat"]');
     expect(t.dialog()?.hidden).toBe(false);
-    expect(document.querySelector('[aria-label="Resize quest chat"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Open Arise chat"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Hide Arise chat"]')).toBeNull();
+    expect(t.dialog()?.className).toContain("right-0 bottom-0");
+    expect(t.dialog()?.className).not.toContain("rounded");
+    expect(document.querySelector('[role="separator"][aria-label="Resize chat height"]')).not.toBeNull();
+    expect(document.querySelector('[role="separator"][aria-label="Resize chat width"]')).not.toBeNull();
+    const restored = t.dialog()?.style.width;
     await t.click('[aria-label="Maximize quest chat"]');
-    expect(t.dialog()?.style.width).toBe("calc(100vw - 2.5rem)");
+    expect(t.dialog()?.style.width).toBe(`${window.innerWidth}px`);
+    expect(t.dialog()?.style.height).toBe(`${window.innerHeight}px`);
     await t.click('[aria-label="Restore chat size"]');
-    expect(t.dialog()?.style.width).toBe("");
+    expect(t.dialog()?.style.width).toBe(restored);
     expect(t.calls).not.toContain("/api/quests/q/chat");
     expect(document.querySelector('[aria-label="Chat mode"]')).toBeNull();
     expect(t.calls.at(-1)).toBe("/api/chats");
@@ -99,6 +106,7 @@ test("the global bubble opens only Arise and never polls direct agent chat", asy
     await t.click('[aria-label="Close Arise chat"]');
     expect(t.dialog()?.hidden).toBe(true);
     expect(document.querySelector('[aria-label="Close Arise chat"]')).toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Open Arise chat");
   } finally {
     await t.close();
   }
@@ -185,7 +193,7 @@ test("the same Arise bubble and draft survive navigation across every page", asy
       expect(t.dialog()).toBe(dialog);
       expect(document.querySelector('textarea[aria-label="Message Arise"]')).toBe(area);
       expect(area.value).toBe("Keep this draft");
-      expect(document.querySelectorAll('[aria-label="Hide Arise chat"]')).toHaveLength(1);
+      expect(document.querySelectorAll('[aria-label="Open Arise chat"]')).toHaveLength(0);
     }
     expect(document.body.textContent).not.toContain("Ask Arise about this quest");
     await t.click("New chat");
@@ -319,35 +327,83 @@ test("session status shows actual activity and turn duration without reading tra
   }
 });
 
-test("chat keyboard resizing stays within the viewport and retains its size after reopening", async () => {
+test("the docked chat grows up and left within the content area, keeps its size and closes on Escape", async () => {
+  window.localStorage.removeItem("arise.chatSize");
   const t = await mount();
   try {
     await t.click('[aria-label="Open Arise chat"]');
     const dialog = t.dialog();
-    const grip = document.querySelector<HTMLElement>('[aria-label="Resize quest chat"]');
-    if (!dialog || !grip) throw new Error("Missing resizable chat");
-    Object.defineProperty(dialog, "getBoundingClientRect", { value: () => new window.DOMRect(
-      0, 0, Number.parseFloat(dialog.style.width) || 480, Number.parseFloat(dialog.style.height) || 400,
-    ) });
-    const key = async (value: string) => {
-      const event = new Event("keydown", { bubbles: true });
+    const height = document.querySelector<HTMLElement>('[aria-label="Resize chat height"]');
+    const width = document.querySelector<HTMLElement>('[aria-label="Resize chat width"]');
+    if (!dialog || !height || !width) throw new Error("Missing resizable chat");
+    const key = async (grip: HTMLElement, value: string, target: HTMLElement = grip) => {
+      const event = new Event("keydown", { bubbles: true, cancelable: true });
       Object.defineProperties(event, { key: { value }, shiftKey: { value: true } });
-      await act(async () => { grip.dispatchEvent(event); });
+      await act(async () => { target.dispatchEvent(event); });
     };
-    await key("ArrowLeft");
-    await key("ArrowUp");
+    expect(dialog.style.width).toBe("480px");
+    expect(dialog.style.height).toBe("640px");
+    await key(width, "ArrowLeft");
+    await key(height, "ArrowUp");
     expect(dialog.style.width).toBe("544px");
-    expect(dialog.style.height).toBe("464px");
-    for (let i = 0; i < 20; i++) await key("ArrowLeft");
-    expect(dialog.style.width).toBe(`${window.innerWidth - 40}px`);
-    for (let i = 0; i < 20; i++) await key("ArrowRight");
-    for (let i = 0; i < 20; i++) await key("ArrowDown");
+    expect(dialog.style.height).toBe("704px");
+    expect(width.getAttribute("aria-valuenow")).toBe("544");
+    await key(width, "ArrowUp");
+    expect(dialog.style.width).toBe("544px");
+    for (let i = 0; i < 40; i++) await key(width, "ArrowLeft");
+    for (let i = 0; i < 40; i++) await key(height, "ArrowUp");
+    expect(dialog.style.width).toBe(`${window.innerWidth}px`);
+    expect(dialog.style.height).toBe(`${window.innerHeight}px`);
+    for (let i = 0; i < 40; i++) await key(width, "ArrowRight");
+    for (let i = 0; i < 40; i++) await key(height, "ArrowDown");
     expect(dialog.style.width).toBe("320px");
     expect(dialog.style.height).toBe("240px");
-    await t.click('[aria-label="Close Arise chat"]');
+    expect(JSON.parse(window.localStorage.getItem("arise.chatSize") ?? "null")).toEqual({ width: 320, height: 240 });
+    const area = await write("draft");
+    await key(area, "Escape", area);
+    expect(t.dialog()?.hidden).toBe(true);
     await t.click('[aria-label="Open Arise chat"]');
     expect(t.dialog()?.style.width).toBe("320px");
     expect(t.dialog()?.style.height).toBe("240px");
+  } finally {
+    await t.close();
+  }
+  const reopened = await mount();
+  try {
+    await reopened.click('[aria-label="Open Arise chat"]');
+    expect(reopened.dialog()?.style.width).toBe("320px");
+  } finally {
+    await reopened.close();
+    window.localStorage.removeItem("arise.chatSize");
+  }
+});
+
+test("the composer has no command button or hint row and its top edge enlarges the message box", async () => {
+  const t = await mount();
+  try {
+    await t.click('[aria-label="Open Arise chat"]');
+    const area = await write("/");
+    expect([...document.querySelectorAll('[role="option"]')].map((option) => option.textContent?.slice(0, 5))).toEqual(["/stop", "/inte", "/help"]);
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent?.includes("Commands"))).toBe(false);
+    const description = document.getElementById(area.getAttribute("aria-describedby") ?? "");
+    expect(description?.className).toBe("sr-only");
+    expect(description?.textContent).toContain("Type / for Arise chat commands");
+    expect(area.className).toContain("resize-none");
+    expect(area.className).not.toContain("resize-y");
+    const grip = document.querySelector<HTMLElement>('[role="separator"][aria-label="Resize message box"]');
+    if (!grip) throw new Error("Missing message box resize handle");
+    expect(area.style.height).toBe("64px");
+    const press = async (value: string) => {
+      const event = new Event("keydown", { bubbles: true, cancelable: true });
+      Object.defineProperties(event, { key: { value }, shiftKey: { value: false } });
+      await act(async () => { grip.dispatchEvent(event); });
+    };
+    await press("ArrowUp");
+    expect(area.style.height).toBe("80px");
+    expect(grip.getAttribute("aria-valuenow")).toBe("80");
+    for (let i = 0; i < 10; i++) await press("ArrowDown");
+    expect(area.style.height).toBe("40px");
+    expect(t.dialog()?.hidden).toBe(false);
   } finally {
     await t.close();
   }
