@@ -1,4 +1,4 @@
-import type { ChatMessageRow, ChatRow } from "@arise/core";
+import type { ChatMarks, ChatMessageRow, ChatRow } from "@arise/core";
 import type { AgentRuntime } from "@arise/sdk/ports";
 import { startChatTurn } from "./chat-turn.js";
 import type { QuestService } from "./quest-service.js";
@@ -15,6 +15,7 @@ export interface ChatView {
   agent: string;
   title: string;
   questId: string | null;
+  project?: string | null;
   origin: string;
   status: ChatStatus;
   sessionId: string | null;
@@ -24,6 +25,8 @@ export interface ChatView {
   createdAt: number;
   updatedAt: number;
   closedAt: number | null;
+  pinnedAt?: number | null;
+  doneAt?: number | null;
   activity?: ChatActivity | null;
 }
 
@@ -100,9 +103,14 @@ export class ChatService {
     const body = text.trim();
     if (body === "") throw new Error("message text is required");
     if (chat.closedAt !== null) this.engine.store.chats.reopen(id);
+    if (chat.doneAt !== null) this.engine.store.chats.mark(id, { done: false });
     this.engine.store.chats.addMessage(id, { role: "user", text: body });
     this.enqueue(id, body);
     return this.view(id);
+  }
+
+  mark(id: string, marks: ChatMarks): ChatView | undefined {
+    return this.engine.store.chats.mark(id, marks) ? this.view(id) : undefined;
   }
 
   async interrupt(id: string): Promise<ChatView> {
@@ -160,6 +168,7 @@ export class ChatService {
       agent: chat.agent,
       title: chat.title,
       questId: chat.questId,
+      project: this.projectOf(chat.questId),
       origin: chat.origin,
       status: this.statusOf(chat, busy),
       sessionId: chat.sessionId,
@@ -169,8 +178,15 @@ export class ChatService {
       createdAt: chat.createdAt,
       updatedAt: chat.updatedAt,
       closedAt: chat.closedAt,
+      pinnedAt: chat.pinnedAt,
+      doneAt: chat.doneAt,
       activity: live?.activity === undefined ? null : { ...live.activity },
     };
+  }
+
+  private projectOf(questId: string | null): string | null {
+    const repoId = questId === null ? null : (this.engine.store.quests.get(questId)?.repo_id ?? null);
+    return repoId === null ? null : (this.engine.store.repos.get(repoId)?.name ?? null);
   }
 
   private statusOf(chat: ChatRow, busy: boolean): ChatStatus {

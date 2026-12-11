@@ -70,8 +70,11 @@ pipeline. See [Chat](chat.md).
   the newest `limit` messages (default 100) older than `before`, oldest first. A
   page shorter than `limit` is the start of the history. A chat has `status`
   `working`, `idle` or `closed`, `queued`, `costUsd` and `preview`.
+- `PATCH /api/chats/:id` takes `{pinned?, done?}` booleans and returns the
+  chat with `pinnedAt` and `doneAt` set to the mark time or `null`. Chats also
+  report `project`, the repository name of their linked quest, or `null`.
 - `POST /api/chats/:id/messages` takes `{text}` and queues a turn; a closed chat
-  reopens.
+  reopens and a done chat is no longer done.
 - `POST /api/chats/:id/interrupt` aborts the running turn and keeps the chat.
 - `POST /api/chats/:id/stop` drops queued turns, aborts the running one and
   closes the chat.
@@ -81,7 +84,7 @@ pipeline. See [Chat](chat.md).
 
 CLI: `arise chats` with the subcommands list, new, show, send, interrupt,
 stop, delete and transcript. MCP:
-`arise_chat_list`, `arise_chat_create`, `arise_chat_get`, `arise_chat_send`,
+`arise_chat_list`, `arise_chat_create`, `arise_chat_get`, `arise_chat_mark`, `arise_chat_send`,
 `arise_chat_interrupt`, `arise_chat_stop`, `arise_chat_delete` and
 `arise_chat_transcript`.
 

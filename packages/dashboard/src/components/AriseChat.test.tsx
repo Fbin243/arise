@@ -55,6 +55,17 @@ async function mount(tab: Route["tab"] = "quests", sessions: ChatSession[] = [],
       if (response) return response;
       return Response.json({ id: "new-chat", agent: "arise", questId: tab === "quests" ? "q" : null });
     }
+    const marked = sessions.find((item) => request.method === "PATCH" && path === `/api/chats/${item.id}`);
+    if (marked) {
+      const body: unknown = await request.json();
+      const flag = (key: string) => (typeof body === "object" && body !== null && key in body ? Reflect.get(body, key) === true : undefined);
+      const pinned = flag("pinned");
+      const done = flag("done");
+      if (pinned !== undefined) marked.pinnedAt = pinned ? 10 : null;
+      if (done !== undefined) marked.doneAt = done ? 10 : null;
+      posts.push(body);
+      return Response.json(marked);
+    }
     const controlled = sessions.find((item) => path === `/api/chats/${item.id}/interrupt` || path === `/api/chats/${item.id}/stop`);
     if (request.method === "POST" && controlled) {
       return Response.json({ ...controlled, status: path.endsWith("/stop") ? "closed" : controlled.status });
@@ -235,7 +246,7 @@ test("conversation sidebar collapses without losing selection or draft and rende
   try {
     await t.click('[aria-label="Open Arise chat"]');
     expect(document.querySelector("select")).toBeNull();
-    expect(document.querySelector(`[title="${chat.title}"]`)?.textContent).toBe("fix chat scrollingidle");
+    expect(document.querySelector(`[title="${chat.title}"]`)?.textContent).toBe("fix chat scrolling");
     const area = await write("Keep this draft");
     await t.click('[aria-label="Collapse conversations"]');
     expect(document.querySelector('[aria-label="Conversation history"]')).toBeNull();
@@ -272,14 +283,51 @@ test("large conversation history mounts one batch while keeping an older selecte
   try {
     await t.click('[aria-label="Open Arise chat"]');
     const history = () => document.querySelector('[aria-label="Conversation history"]');
-    expect(history()?.querySelectorAll("button[title]")).toHaveLength(50);
-    await t.click("Older chats");
-    expect(history()?.querySelectorAll("button[title]")).toHaveLength(100);
-    await t.click('[title="chat-99"]');
+    expect(history()?.querySelectorAll("[data-chat-row]")).toHaveLength(10);
+    await t.click("Show more");
+    expect(history()?.querySelectorAll("[data-chat-row]")).toHaveLength(30);
+    await t.click('[title="chat-29"]');
     await t.click('[aria-label="Collapse conversations"]');
     await t.click('[aria-label="Expand conversations"]');
-    expect(history()?.querySelectorAll("button[title]")).toHaveLength(100);
-    expect(history()?.querySelector('[aria-current="true"]')?.getAttribute("title")).toBe("chat-99");
+    expect(history()?.querySelectorAll("[data-chat-row]")).toHaveLength(30);
+    expect(history()?.querySelector('[aria-current="true"]')?.getAttribute("title")).toBe("chat-29");
+  } finally {
+    await t.close();
+  }
+});
+
+test("the sidebar groups chats into pinned, in progress, in work and projects and persists pin and done marks", async () => {
+  const running = session("running");
+  running.status = "working";
+  const pinned = session("pinned");
+  pinned.pinnedAt = 5;
+  const done = session("done");
+  done.doneAt = 3;
+  done.project = "web";
+  const sessions = [running, session("open"), pinned, done, { ...session("closed", "arise", null), status: "closed" as const }];
+  const t = await mount("quests", sessions);
+  try {
+    await t.click('[aria-label="Open Arise chat"]');
+    const history = () => document.querySelector<HTMLElement>('[aria-label="Conversation history"]');
+    const sections = () => [...(history()?.querySelectorAll("section") ?? [])].map((section) =>
+      [section.querySelector("h3")?.textContent, [...section.querySelectorAll("[data-chat-row]")].map((row) => row.getAttribute("data-chat-row"))]);
+    expect(document.querySelector('[aria-label="Arise conversations"]')?.textContent).toContain("Chats");
+    expect(sections()).toEqual([
+      ["Pinned1", ["pinned"]], ["In progress1", ["running"]], ["In work1", ["open"]], ["web1", ["done"]], ["No project1", ["closed"]],
+    ]);
+    expect(history()?.querySelector('[data-chat-row="pinned"] [data-chat-status]')?.getAttribute("title")).toBe("Pinned · idle");
+    await t.click('[aria-label="Pin open"]');
+    await t.click('[aria-label="Mark done running"]');
+    await t.click('[aria-label="Track again done"]');
+    expect(t.posts).toEqual([{ pinned: true }, { done: true }, { done: false }]);
+    expect(sections()).toEqual([
+      ["Pinned2", ["open", "pinned"]], ["In progress1", ["running"]], ["In work1", ["done"]], ["No project1", ["closed"]],
+    ]);
+    await t.click('[aria-label="Unpin open"]');
+    await t.click("No project1");
+    expect(history()?.querySelector('[data-chat-row="closed"]')).toBeNull();
+    expect(history()?.querySelector("button[aria-expanded=false]")?.textContent).toBe("No project1");
+    expect(sections().at(2)).toEqual(["In work2", ["open", "done"]]);
   } finally {
     await t.close();
   }
@@ -318,8 +366,9 @@ test("session status shows actual activity and turn duration without reading tra
   try {
     await t.click('[aria-label="Open Arise chat"]');
     const status = document.querySelector('[data-chat-status="working"]');
-    expect(status?.textContent).toContain("Tool · registry_validate");
-    expect(status?.querySelector('[aria-label="Turn duration"]')?.textContent).toBe("1m 1s");
+    expect(status?.getAttribute("title")).toBe("Tool · registry_validate · 1m 1s");
+    expect(status?.getAttribute("data-turn-duration")).toBe("1m 1s");
+    expect(status?.closest('[data-chat-group="progress"]')).not.toBeNull();
     expect(status?.querySelectorAll(".sys-loader [data-rune]")).toHaveLength(3);
     expect(t.calls).not.toContain("/api/chats/working-chat/transcript");
   } finally {

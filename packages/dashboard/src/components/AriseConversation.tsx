@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../api";
+import { api, type ChatSession } from "../api";
 import { buildHash } from "../router";
 import { ChatThread } from "./ChatThread";
 import { hint, reason } from "../ui";
-import { ChatConversations } from "./ChatConversations";
+import { type ChatMarks, ChatConversations } from "./ChatConversations";
 import { QuestChatComposer, type QuestChatNotice } from "./QuestChatComposer";
 
 interface Selection {
@@ -42,12 +42,25 @@ function useConversation(questId: string | undefined, active: boolean) {
   return { chats, sessions, current, selection, setSelection, send };
 }
 
+function useChatMarks() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, marks }: { id: string; marks: ChatMarks }) => api.markChat(id, marks),
+    onSuccess: async (chat) => {
+      client.setQueryData<{ items: ChatSession[] }>(["chats"], (data) =>
+        data && { ...data, items: data.items.map((item) => (item.id === chat.id ? { ...item, ...chat } : item)) });
+      await client.invalidateQueries({ queryKey: ["chats"] });
+    },
+  });
+}
+
 export function AriseConversation({ questId, active }: { questId: string | undefined; active: boolean }) {
   const client = useQueryClient();
   const [text, setText] = useState("");
   const [sidebar, setSidebar] = useState(() => window.innerWidth >= 640);
   const [notice, setNotice] = useState<QuestChatNotice | null>(null);
   const { chats, sessions, current, selection, setSelection, send } = useConversation(questId, active);
+  const mark = useChatMarks();
   const context = current ? current.questId : selection.questId;
   const change = useMutation({
     mutationFn: ({ command, id }: { command: "interrupt" | "stop"; id: string }) =>
@@ -69,7 +82,8 @@ export function AriseConversation({ questId, active }: { questId: string | undef
   };
   const newChat = () => { setSelection({ id: null, questId }); setText(""); };
   return <div className="flex min-h-0 flex-1 border-t border-line">
-    <ChatConversations sessions={sessions} current={current?.id ?? null} disabled={send.isPending} onSelect={(id) => setSelection({ id, questId })} onNew={newChat} collapsed={!sidebar} onToggle={() => setSidebar(!sidebar)} active={active} />
+    <ChatConversations sessions={sessions} current={current?.id ?? null} disabled={send.isPending} onSelect={(id) => setSelection({ id, questId })} onNew={newChat} collapsed={!sidebar} onToggle={() => setSidebar(!sidebar)} active={active}
+      onMark={(id, marks) => mark.mutate({ id, marks })} />
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
     {context && <a href={buildHash("quests", context)} className={`${hint} truncate px-3 pb-2`} title={context}>Quest · {context}</a>}
     <div className="flex min-h-0 flex-1 flex-col">
@@ -77,7 +91,7 @@ export function AriseConversation({ questId, active }: { questId: string | undef
         ? <p className={`${hint} px-3`}>{context ? "Ask Arise about this quest." : "Ask Arise to help with your work."}</p>
          : active && <ChatThread key={current.id} id={current.id} followWhilePinned />}
     </div>
-     {(send.error ?? chats.error) && <p role="alert" className={`${reason} text-bad`}>{(send.error ?? chats.error)?.message}</p>}
+     {(send.error ?? mark.error ?? chats.error) && <p role="alert" className={`${reason} text-bad`}>{(send.error ?? mark.error ?? chats.error)?.message}</p>}
      <QuestChatComposer draft={{ value: text, onChange: setText }} label="Message Arise" enterSends compact
        send={(message, accepted) => send.mutate(message, { onSuccess: accepted })} control={control}
        canSend={chats.isSuccess && !send.isPending && !change.isPending} controlling={change.isPending} notice={notice} />

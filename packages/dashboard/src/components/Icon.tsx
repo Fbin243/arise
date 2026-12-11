@@ -3,7 +3,7 @@ import {
   CalendarClock, ChartNoAxesCombined, Check, ChevronDown, ChevronRight, CircleCheck, CircleHelp,
   ClipboardCopy, Clock, Code, Copy, Download, Eye, EyeOff, FilePlus2, FileText, Folder, FolderOpen, Gauge, GitBranch, KeyRound,
   List, LoaderCircle, Maximize, Menu, MessageSquare, Minus, Package, PanelLeftClose, PanelLeftOpen,
-  Pause, Pencil, Play, Plus, Power, RefreshCw, RotateCcw, Save, SaveAll, Search, Send, Settings, ShieldCheck,
+  Pause, Pencil, Pin, PinOff, Play, Plus, Power, RefreshCw, RotateCcw, Save, SaveAll, Search, Send, Settings, ShieldCheck,
   SkipForward, Square, Terminal, Trash2, Unplug, Upload, Users, Webhook, Wrench, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import type { ActionId } from "../keymap";
@@ -22,6 +22,7 @@ const icons = {
   stop: Square, terminal: Terminal, delete: Trash2, disconnect: Unplug, upload: Upload,
   users: Users, webhook: Webhook, wrench: Wrench, close: X, zoomIn: ZoomIn, zoomOut: ZoomOut,
   end: ArrowDownToLine, filePlus: FilePlus2, saveAll: SaveAll, folder: Folder, folderOpen: FolderOpen,
+  pin: Pin, unpin: PinOff,
 };
 
 export type IconName = keyof typeof icons;

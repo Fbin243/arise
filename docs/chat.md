@@ -16,7 +16,17 @@ arrow keys on it) to enlarge the message box.
 Its conversation sidebar resizes from its right edge (or with arrow keys on
 the separator), retains its width when collapsed and shows titles on one line.
 The collapse toggle stays in the sidebar; New chat is at the bottom.
-Running chats display their current runtime tool or phase and elapsed turn time.
+The sidebar lists each chat once, in the first section it belongs to:
+**Pinned**, **In progress** (a turn is running), **In work** (open and not
+marked done), then one folder per project for done and closed chats. A chat's
+project is the repository of its linked quest; chats without one are under
+**No project**. Hovering or focusing a row shows **Pin**/**Unpin** and
+**Mark done**/**Track again**; sending a new message to a done chat puts it
+back in work. Pins and done marks are stored by the daemon, so every
+dashboard sees them. Each section folds from its heading and shows a few rows
+at a time with **Show more**; the selected chat always stays visible.
+Running chats show a running icon whose tooltip names the current runtime
+tool or phase and the elapsed turn time.
 These are chat-turn phases, not pipeline steps: linking a quest does not make
 the chat part of that quest's pipeline. Completed durations stop ticking;
 live clocks stop when the bubble is hidden. Activity is transient and may be

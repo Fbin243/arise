@@ -13,6 +13,7 @@ import { OUTPUT_FILES_SQL } from "./store/migrations/m26-output-files.js";
 import { EVENT_KEY_LABEL_SQL } from "./store/migrations/m28-event-key-label.js";
 import { CONVERSATION_INDEX_SQL } from "./store/quest-events.js";
 import { CHATS_SQL } from "./store/migrations/m29-chats.js";
+import { CHAT_MARKS_SQL } from "./store/migrations/m30-chat-marks.js";
 
 const QUEST_COLUMNS =
   "id, repo_id, title, prompt, slug, branch, worktree, stage, activity, terminated, completed, needs_human, needs_human_reason, session_id, fix_loops, pushed, created_at, started_at, updated_at, wait_since, pipeline";
@@ -109,4 +110,5 @@ INSERT OR IGNORE INTO quest_labels(quest_id, key, value)
   EVENT_KEY_LABEL_SQL,
   CONVERSATION_INDEX_SQL,
   CHATS_SQL,
+  CHAT_MARKS_SQL,
 ];
