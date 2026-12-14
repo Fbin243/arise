@@ -2,6 +2,7 @@ export interface ModelEntry {
   ref: string;
   provider: string;
   name: string;
+  variants?: string[];
   prices?: {
     tier?: { type: "context"; size: number };
     input: number;

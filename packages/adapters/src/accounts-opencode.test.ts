@@ -84,6 +84,27 @@ test("typed listing preserves request errors and legacy model mapping through re
   expect(await accounts.listModels?.()).toEqual({ available: [], errors: [] });
 });
 
+test("model listing exposes runtime variant IDs without request settings or duplicates", async () => {
+  const { accounts } = setup([
+    {
+      providerID: "claude-agent",
+      modelID: "sonnet",
+      name: "Sonnet",
+      enabled: true,
+      status: "active",
+      variants: [{ id: "low" }, { id: "medium", settings: { effort: "medium" } }, { id: "medium" }, { id: "high" }],
+    },
+    { providerID: "p", modelID: "plain", name: "Plain", enabled: true, status: "active", variants: [] },
+  ]);
+  expect(await accounts.listModels?.()).toEqual({
+    available: [
+      { ref: "claude-agent/sonnet", provider: "claude-agent", name: "Sonnet", variants: ["low", "medium", "high"] },
+      { ref: "p/plain", provider: "p", name: "Plain", variants: [] },
+    ],
+    errors: [],
+  });
+});
+
 test("preserves every method, every OAuth ID, forms and environment names", async () => {
   const { accounts } = setup([
     {

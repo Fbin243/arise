@@ -17,6 +17,16 @@ function isConnected(connections: Integration["connections"]): boolean {
   return connections.some((connection) => connection.status?.status !== "needs_auth");
 }
 
+function modelEntry(model: Awaited<ReturnType<Host["model"]["list"]>>["data"][number]): ModelEntry {
+  return {
+    ref: `${model.providerID}/${model.modelID}`,
+    provider: model.providerID,
+    name: model.name,
+    ...(model.variants ? { variants: [...new Set(model.variants.map((variant) => variant.id))] } : {}),
+    ...(model.cost ? { prices: model.cost } : {}),
+  };
+}
+
 export function createOpenCodeAccounts(host: Host): AccountsPort {
   const flow = new ProviderAuthFlow(host);
   const listModels: NonNullable<AccountsPort["listModels"]> = async () => {
@@ -25,7 +35,7 @@ export function createOpenCodeAccounts(host: Host): AccountsPort {
     for (const m of res.data) {
       const ref = `${m.providerID}/${m.modelID}`;
       if (m.enabled && m.status !== "deprecated" && !unique.has(ref)) {
-        unique.set(ref, { ref, provider: m.providerID, name: m.name, ...(m.cost ? { prices: m.cost } : {}) });
+        unique.set(ref, modelEntry(m));
       }
     }
     return { available: [...unique.values()], errors: res.errors };

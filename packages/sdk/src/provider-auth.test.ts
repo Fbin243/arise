@@ -37,6 +37,12 @@ test("model contracts preserve optional base and context token rates", () => {
   expect(unknown.prices).toBeUndefined();
 });
 
+test("model contracts carry provider-specific variants without requiring them for older listings", () => {
+  const model: ModelEntry = { ref: "claude-agent/sonnet", provider: "claude-agent", name: "Sonnet", variants: ["low", "medium", "high"] };
+  expect(model.variants).toEqual(["low", "medium", "high"]);
+  expect({ ref: "p/m", provider: "p", name: "Model" } satisfies ModelEntry).not.toHaveProperty("variants");
+});
+
 test("provider contract represents every runtime method without losing legacy identifiers or forms", () => {
   const methods: LoginMethod[] = [
     { id: "key", kind: "key", label: "API key", form: [{ key: "region", type: "string", required: true }] },
