@@ -90,6 +90,30 @@ test("prices native Claude messages against the same Anthropic model without cro
   expect(catalogMessageCost(native, [...catalog, ...explicit])).toBeCloseTo(0.00165);
 });
 
+test("prices Claude aliases and context-size ids against the latest matching Anthropic model", () => {
+  const price = (input: number) => ({ ...cost, input, tiers: [] });
+  const catalog = parseModelCatalog({
+    anthropic: {
+      models: {
+        "claude-sonnet-4-6": { release_date: "2026-02-17", cost: price(3) },
+        "claude-sonnet-5": { release_date: "2026-06-29", cost: price(9) },
+        "claude-sonnet-5-5": { release_date: "2026-09-28", cost: price(2) },
+        "claude-sonnet-5-5-20260928": { release_date: "2026-10-01", cost: price(7) },
+        "claude-fable-5": { release_date: "2026-06-07", cost: price(1) },
+        "claude-opus-5": { release_date: "2026-07-24", cost: price(5) },
+      },
+    },
+  });
+  const priceOf = (id: string) => catalogMessageBreakdown({ ...item, model: { providerID: "claude-agent", id } }, catalog)?.input;
+  expect(priceOf("sonnet")).toBeCloseTo(0.002);
+  expect(priceOf("sonnet#high")).toBeCloseTo(0.002);
+  expect(priceOf("claude-fable-5[1m]")).toBeCloseTo(0.001);
+  expect(priceOf("opus[1m]")).toBeCloseTo(0.005);
+  expect(priceOf("haiku")).toBeUndefined();
+  expect(priceOf("claude-sonnet-9")).toBeUndefined();
+  expect(catalogMessageBreakdown({ ...item, model: { providerID: "other", id: "sonnet" } }, catalog)).toBeUndefined();
+});
+
 test("uses positive native costs without requiring optional token usage or model metadata", () => {
   expect(catalogMessageCost({ type: "assistant", cost: 0.7 }, [])).toBe(0.7);
   expect(catalogMessageCost({ type: "assistant", cost: 0.7, tokens: null }, [])).toBe(0.7);
