@@ -101,6 +101,14 @@ async function requestUsage(
   const now = Date.now();
   try {
     const response = await request(url, { headers, signal: AbortSignal.timeout(5000), redirect: "error" });
+    if (response.status === 401)
+      return {
+        status: "unavailable",
+        windows: [],
+        checkedAt: now,
+        unauthorized: true,
+        message: "Sign-in expired (HTTP 401). Sign in again to restore usage and access.",
+      };
     if (!response.ok)
       return {
         status: "unavailable",
