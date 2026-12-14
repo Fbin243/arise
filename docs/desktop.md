@@ -109,6 +109,8 @@ Without GitHub credentials, the bundled coding pipeline reports validation probl
 
 External links in the dashboard open in the default browser, and the window refuses to navigate anywhere except the daemon address.
 
+When starting its own daemon, the app clears any inherited `ARISE_PARENT_START_ID` alongside setting `ARISE_PARENT_PID` to its own PID. The daemon captures the app's current process identity for its parent watchdog instead of comparing the app against a launcher's stale identity. This also applies when an installer or another managed process relaunches the app.
+
 ## Using only the browser
 
 You never need the app. With the daemon running (`arise daemon`), `arise dashboard` prints a single-use login link for `http://127.0.0.1:7777`, valid for two minutes; open it in any browser. See [Setup](setup.md#credentials-and-listeners).

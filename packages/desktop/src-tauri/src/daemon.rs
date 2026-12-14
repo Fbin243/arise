@@ -47,6 +47,7 @@ pub fn sidecar_env(config: &Config, app_pid: u32, path: Option<&str>) -> Vec<(St
         ),
         ("ARISE_PORT".to_string(), config.port.to_string()),
         ("ARISE_PARENT_PID".to_string(), app_pid.to_string()),
+        ("ARISE_PARENT_START_ID".to_string(), String::new()),
     ];
     let augmented = augment_path(path, user_home().as_deref());
     vars.push(("PATH".to_string(), augmented));
@@ -158,6 +159,27 @@ mod tests {
         assert!(get("PATH").is_some_and(
             |path| path.starts_with("/usr/bin:") && path.contains("/opt/homebrew/bin")
         ));
+    }
+
+    #[test]
+    fn sidecar_env_replaces_an_inherited_parent_identity() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let config = Config {
+            home: PathBuf::from("/h"),
+            port: 9100,
+        };
+        let output = std::process::Command::new("/bin/sh")
+            .args([
+                "-c",
+                "printf '%s\\n%s' \"$ARISE_PARENT_PID\" \"$ARISE_PARENT_START_ID\"",
+            ])
+            .env("ARISE_PARENT_PID", "1234")
+            .env("ARISE_PARENT_START_ID", "utc:Mon Dec 14 00:39:47 2026")
+            .envs(sidecar_env(&config, 4321, Some("/usr/bin")))
+            .output()?;
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8(output.stdout)?, "4321\n");
+        Ok(())
     }
 
     #[test]
