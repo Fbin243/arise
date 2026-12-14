@@ -141,6 +141,119 @@ async function openDetail(page: Page, workspace: boolean) {
   await expect(page.getByText("Prompt line 1999", { exact: true })).toBeAttached();
 }
 
+async function openSidebarFixture(page: Page) {
+  const detail = questDetail(false);
+  const url = await mockQuests(page, detail, [detail]);
+  await page.goto(`${url}/${detail.id}`);
+  await expect(page.getByRole("heading", { name: detail.title })).toBeVisible();
+}
+
+function sidebarParts(page: Page) {
+  const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+  return {
+    collapse,
+    expand: page.getByRole("button", { name: "Expand sidebar", exact: true }),
+    heading: collapse.locator(".."),
+    header: page.locator("[data-page-header]"),
+    nav: page.getByRole("navigation", { name: "Main", exact: true }),
+    handle: page.getByRole("separator", { name: "Resize sidebar" }),
+  };
+}
+
+test("desktop Quest Detail and board align the single-pixel sidebar and toolbar dividers", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSidebarFixture(page);
+  const { collapse, expand, heading, header, nav } = sidebarParts(page);
+  for (const width of [1440, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const left = await heading.boundingBox();
+      const right = await header.boundingBox();
+      if (!left || !right) throw new Error("Both dividers must be visible");
+      return { verticalOffset: left.y + left.height - right.y - right.height, junction: right.x - left.x - left.width };
+    }).toEqual({ verticalOffset: 0, junction: 1 });
+    await expect(heading).toHaveCSS("border-bottom-width", "1px");
+    await expect(header).toHaveCSS("border-bottom-width", "1px");
+  }
+  await page.getByRole("link", { name: "Quests", exact: true }).click();
+  await expect(page.getByRole("searchbox", { name: "Search quests" })).toBeVisible();
+  await expect.poll(async () => {
+    const left = await heading.boundingBox();
+    const right = await header.boundingBox();
+    return left && right && left.y + left.height === right.y + right.height;
+  }).toBe(true);
+  await collapse.click();
+  await expect(nav).toBeHidden();
+  await expect(header).toHaveCSS("border-bottom-width", "1px");
+  await expect(header.locator(expand)).toBeVisible();
+  expect((await header.boundingBox())?.x).toBe(0);
+});
+
+test("sidebar pointer and keyboard resizing clamp, preview and persist the expanded width", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSidebarFixture(page);
+  const { collapse, expand, header, nav, handle } = sidebarParts(page);
+  const idleBorder = await handle.evaluate((node) => getComputedStyle(node).borderRightColor);
+  await nav.getByRole("link", { name: "Quests", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(handle).toBeFocused();
+  await expect(handle).not.toHaveCSS("border-right-color", idleBorder);
+  await page.keyboard.press("Home");
+  await expect(handle).toHaveAttribute("aria-valuenow", "200");
+  await page.keyboard.press("ArrowLeft");
+  expect((await header.boundingBox())?.x).toBe(200);
+  await page.keyboard.press("ArrowRight");
+  expect((await header.boundingBox())?.x).toBe(216);
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowRight");
+  expect((await header.boundingBox())?.x).toBe(320);
+
+  await handle.blur();
+  await handle.hover();
+  await expect(handle).not.toHaveCSS("border-right-color", idleBorder);
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("Missing resize handle");
+  const y = box.y + box.height / 2;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(10, y);
+  await expect(handle).toHaveAttribute("aria-valuenow", "200");
+  expect((await header.boundingBox())?.x).toBe(200);
+  await page.mouse.move(700, y);
+  await expect(handle).toHaveAttribute("aria-valuenow", "320");
+  await page.mouse.move(x - 45, y);
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute("aria-valuenow", "275");
+  expect((await header.boundingBox())?.x).toBe(275);
+  await collapse.click();
+  await expect(handle).toBeHidden();
+  await page.reload();
+  await expect(handle).toBeHidden();
+  await expand.click();
+  await expect(handle).toHaveAttribute("aria-valuenow", "275");
+  expect((await header.boundingBox())?.x).toBe(275);
+  await page.setViewportSize({ width: 768, height: 900 });
+  await handle.press("End");
+  await expect(handle).toHaveAttribute("aria-valuetext", "320 pixels");
+  expect((await header.boundingBox())?.width).toBe(448);
+});
+
+test("narrow Quest Detail keeps the horizontal navigation and never exposes a resize handle", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSidebarFixture(page);
+  const { collapse, expand, heading, header, nav, handle } = sidebarParts(page);
+  await expect(nav).toHaveCSS("flex-direction", "row");
+  await expect(heading).toHaveCSS("border-bottom-width", "0px");
+  await expect(handle).toBeHidden();
+  expect((await header.boundingBox())?.width).toBe(390);
+  await collapse.click();
+  await expect(nav).toBeHidden();
+  await expand.click();
+  await expect(nav).toBeVisible();
+  await expect(handle).toBeHidden();
+});
+
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 700 }, { width: 390, height: 700 }]) {
   for (const workspace of [false, true]) {
     test(`quest content owns scrolling at ${viewport.width}×${viewport.height}, workspace=${workspace}`, async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dropdown } from "./components/Dropdown";
 import { ExternalLink } from "./components/ExternalLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +31,7 @@ import { Presence } from "./components/Presence";
 import { IconButton } from "./components/IconButton";
 import { IconTooltip } from "./components/IconTooltip";
 import { PageFindScope } from "./components/PageFind";
+import { SidebarResizeHandle } from "./components/SidebarResizeHandle";
 import type { PaletteEntry } from "./palette";
 import { QuestComposerRequest } from "./quest-composer-request";
 import { label, tab, tabOff, tabOn, tabs } from "./ui";
@@ -185,6 +186,7 @@ function SidebarToggle({ collapsed }: { collapsed: boolean }) {
       label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
       shortcutAction="toggleSidebar"
       aria-expanded={!collapsed}
+      className="shrink-0"
       onClick={() => updateSettings({ sidebarCollapsed: !collapsed })}
     />
   );
@@ -232,12 +234,31 @@ function GlobalStopButton({ stopped }: { stopped: boolean }) {
   );
 }
 
+function useSidebarHeading(collapsed: boolean) {
+  const heading = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const target = heading.current;
+    const source = toolbar.current;
+    if (collapsed || target === null || source === null) return;
+    const sync = () => target.style.setProperty("--toolbar-height", `${source.getBoundingClientRect().height}px`);
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(source, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [collapsed]);
+  return { heading, toolbar };
+}
+
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const questDetail = route.tab === "quests" && route.id !== null;
   const upgrade = useUpgradeActions();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const { sidebarCollapsed } = useSettings();
+  const { sidebarCollapsed, sidebarWidth } = useSettings();
+  const shell = useRef<HTMLDivElement>(null);
+  const { heading, toolbar } = useSidebarHeading(sidebarCollapsed);
   const [palette, setPalette] = useState<{ returnFocus: HTMLElement | null } | null>(null);
   const [composerRequested, setComposerRequested] = useState(false);
   const clearComposerRequest = useCallback(() => setComposerRequested(false), []);
@@ -267,7 +288,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   return (
     <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
     <div
-      className={`grid max-md:grid-cols-1 ${questDetail ? "h-dvh overflow-hidden max-md:grid-rows-[auto_minmax(0,1fr)]" : "min-h-dvh max-md:grid-rows-[auto_1fr]"} ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
+      ref={shell}
+      style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+      className={`grid grid-cols-1 ${questDetail ? "h-dvh overflow-hidden max-md:grid-rows-[auto_minmax(0,1fr)]" : "min-h-dvh max-md:grid-rows-[auto_1fr]"} ${sidebarCollapsed ? "" : "md:grid-cols-[var(--sidebar-preview-width,var(--sidebar-width))_minmax(0,1fr)]"}`}
     >
       <button
         type="button"
@@ -277,25 +300,28 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         Skip to content
       </button>
       <aside
+        id="dashboard-sidebar"
         className={`sticky top-0 z-5 flex h-dvh flex-col border-r border-line bg-bg-2 max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b ${sidebarCollapsed ? "hidden" : ""}`}
       >
-        <div className="flex h-15 shrink-0 items-center justify-between border-b border-line pr-3 max-md:h-13 max-md:border-b-0">
+        <div ref={heading} className="flex h-[var(--toolbar-height,calc(var(--spacing)*15))] shrink-0 items-center justify-between border-b border-line pr-3 max-md:h-13 max-md:border-b-0">
           <ExternalLink
             dashboard
             href={buildHash("quests")}
-            className="flex h-full items-center gap-3 px-5 text-fg no-underline hover:no-underline max-md:px-3.5"
+            className="flex h-full min-w-0 items-center gap-3 px-5 text-fg no-underline hover:no-underline max-md:px-3.5"
           >
             <Mark />
-            <span className="font-display text-xl leading-none font-bold tracking-[0.24em] uppercase">Arise</span>
+            <span className="truncate font-display text-xl leading-none font-bold tracking-[0.24em] uppercase">Arise</span>
           </ExternalLink>
           <SidebarToggle collapsed={false} />
         </div>
         <Sidebar route={route} />
+        {!sidebarCollapsed && <SidebarResizeHandle shell={shell} width={sidebarWidth} />}
       </aside>
       <div className={`@container/page min-w-0 ${questDetail ? "flex min-h-0 flex-col" : ""}`}>
+        <div ref={toolbar} className="sticky top-0 z-5 shrink-0 bg-bg max-md:static">
         <RuntimeBanner />
         <UpgradeBanner actions={upgrade} />
-        <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
+        <header data-page-header="" className="flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar noProjectLabel={route.tab === "pipelines" ? "Shared pipelines" : "All projects"} />
           <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
@@ -315,6 +341,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             <RestartButton />
           </div>
         </header>
+        </div>
         <ScopeBanner />
         <main id="main" data-nav-page={route.tab} tabIndex={-1} className={`min-w-0 w-full focus:outline-none ${questDetail ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "mx-auto max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5"}`}>
           <QuestComposerRequest.Provider value={composerRequested ? clearComposerRequest : null}>
