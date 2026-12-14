@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - Desktop startup clears an inherited parent start identity when assigning the app's PID to its daemon, preventing a silent exit and 30-second startup timeout after relaunch from a managed process.
+- Standalone and quest chats and automation agent tasks honor the selected runtime's options, including explicit tool denials and question limits.
 - Desktop and local API clients reuse a process-local Keychain credential lookup, including concurrent requests and denied reads, instead of repeatedly prompting during polling.
 - Transcript sticky headings and Jump to latest stay below Notifications. Native scrollbar tracks no longer overlap nested panes; a shared thin indicator appears while scrolling without reserving a gutter.
 - Timeline log groups no longer automatically collapse or lose mounted rows while scrolling. Scroll indicators stay within their pane's stacking context and visible bounds instead of covering other UI.

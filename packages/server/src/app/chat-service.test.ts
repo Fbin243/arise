@@ -1,5 +1,34 @@
 import { expect, test } from "bun:test";
+import type { AgentStartRequest } from "@arise/sdk/ports";
 import { setup } from "./test-support.js";
+
+test.each([false, true])("chat forwards the selected runtime options (quest-bound: %s)", async (questBound) => {
+  const t = setup({}, undefined, {
+    "agents/worker.yaml": [
+      "model: test/work",
+      "runtimeOptions:",
+      '  opencode: { tools: { "*": false, question: true, shell: false }, maxQuestions: 2 }',
+      "  other: { maxQuestions: 9 }",
+    ].join("\n"),
+  });
+  const seen: AgentStartRequest[] = [];
+  const runtime = t.engine.agentRuntimes().must("opencode");
+  const start = runtime.start.bind(runtime);
+  runtime.start = (request) => {
+    seen.push(request);
+    return start(request);
+  };
+  try {
+    const questId = questBound ? t.engine.life.createQuest(t.rt.id, "test task", "simple") : undefined;
+    t.engine.chats.create({ agent: "worker", text: "hello", ...(questId === undefined ? {} : { questId }) });
+    await t.engine.chats.idle();
+    expect(seen.map((request) => request.runtimeOptions)).toEqual([
+      { tools: { "*": false, question: true, shell: false }, maxQuestions: 2 },
+    ]);
+  } finally {
+    t.engine.close();
+  }
+});
 
 test("a chat runs its first message and resumes the same agent session for follow-ups", async () => {
   const t = setup({ replies: { worker: ["hello", "again"] } });
