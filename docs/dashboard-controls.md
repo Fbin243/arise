@@ -1,5 +1,7 @@
 # Dashboard controls
 
+On desktop, drag the main sidebar's right edge to change its width. With the resize handle focused, use Left and Right to resize or Home and End to jump to the minimum and maximum widths. The dashboard remembers the width when you collapse the sidebar or reload the page.
+
 Scroll areas hide native scrollbars. The `ScrollIndicator` mounted by `App` installs one document-level listener and shares two 3px indicators across horizontal and vertical scrolling. Indicators appear during scrolling and fade after 900ms, including inside dialogs and popovers. Scrolling still uses the browser's normal wheel, touch and keyboard behavior.
 
 Quest transcript controls stay inside their scroll pane and below the application notifications. Transcript headers show the start time with session and turn context; entry timestamps remain available in the log. Prose and plain output use the header's font, while code keeps monospace formatting.

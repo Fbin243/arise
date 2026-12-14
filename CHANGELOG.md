@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The dashboard sidebar divider lines up with the toolbar divider.
 - Desktop startup clears an inherited parent start identity when assigning the app's PID to its daemon, preventing a silent exit and 30-second startup timeout after relaunch from a managed process.
 - Desktop and local API clients reuse a process-local Keychain credential lookup, including concurrent requests and denied reads, instead of repeatedly prompting during polling.
 - Transcript sticky headings and Jump to latest stay below Notifications. Native scrollbar tracks no longer overlap nested panes; a shared thin indicator appears while scrolling without reserving a gutter.
@@ -16,6 +17,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- The desktop dashboard sidebar can be resized with a pointer or keyboard and remembers its width.
 - Quest details use an icon-only Back to Kanban button with the same label, tooltip and `u` shortcut.
 - Cron, configuration, registry and extension views apply newer data automatically instead of showing an Updated, reload button. Updates wait while an editor is focused, has unsaved changes or is saving, and a save conflict still asks before discarding the draft.
 - Chat threads render only the latest 40 messages and load older pages when the reader scrolls near the top, keeping the reading position in place and marking the start of the conversation. `GET /api/chats/:id` accepts a `limit` of 1 to 100 messages alongside `before`.
