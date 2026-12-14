@@ -84,6 +84,20 @@ describe("settings load and save", () => {
 });
 
 describe("settings validation", () => {
+  it("defaults missing sidebar widths and rejects invalid saved widths", () => {
+    expect(parseSettings({ sidebarCollapsed: true }).settings.sidebarWidth).toBe(DEFAULT_SETTINGS.sidebarWidth);
+    for (const sidebarWidth of [199, 321, 220.5, "260"]) {
+      const { settings, problems } = parseSettings({ sidebarWidth });
+      expect(settings.sidebarWidth).toBe(DEFAULT_SETTINGS.sidebarWidth);
+      expect(problems).toEqual(["sidebarWidth: invalid value"]);
+    }
+  });
+
+  it("round-trips the expanded width even when the sidebar is collapsed", () => {
+    const settings = { ...DEFAULT_SETTINGS, sidebarWidth: 270, sidebarCollapsed: true };
+    expect(importSettings(serializeSettings(settings))).toEqual({ ok: true, settings });
+  });
+
   it("rejects non-integers and out-of-range numbers", () => {
     expect(parseSettings({ fontSize: 14.5 }).problems).toEqual(["fontSize: invalid value"]);
     expect(parseSettings({ fontSize: 9 }).problems).toHaveLength(1);
