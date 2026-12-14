@@ -4,8 +4,10 @@ import { type ClaudeHostSources, claudePlanLabel, defaultClaudeHostSources, read
 
 export interface UsageCredential {
   integrationID: string;
-  value: { type: string; access?: string; metadata?: Record<string, unknown> };
+  value: { type: string; methodID?: string; access?: string; metadata?: Record<string, unknown> };
 }
+
+const OPENAI_TOKEN_SHARING = "chatgpt-token-sharing";
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -175,6 +177,14 @@ export function readProfileUsage(
   }
   if (credential.integrationID === "anthropic") {
     return requestUsage(CLAUDE_USAGE_URL, claudeHeaders(credential.value.access), request, parseClaudeUsage);
+  }
+  if (credential.value.methodID === OPENAI_TOKEN_SHARING) {
+    return Promise.resolve({
+      status: "unavailable",
+      windows: [],
+      checkedAt: Date.now(),
+      message: "Usage is not exposed for Sign in with ChatGPT tokens. The sign-in is valid.",
+    });
   }
   const headers: Record<string, string> = { Authorization: `Bearer ${credential.value.access}` };
   const account = openaiAccountId(credential.value.metadata, credential.value.access);

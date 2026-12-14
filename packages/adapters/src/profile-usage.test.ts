@@ -210,3 +210,28 @@ test("claude-agent credentials that are not external stay unsupported", async ()
   const usage = await readProfileUsage({ integrationID: "claude-agent", value: { type: "key" } });
   expect(usage.message).toContain("does not expose");
 });
+
+test("Sign in with ChatGPT tokens skip the ChatGPT quota endpoint that rejects them and are not marked unauthorized", async () => {
+  const seen: string[] = [];
+  const fetcher = Object.assign(
+    async (input: Parameters<typeof fetch>[0]) => {
+      seen.push(String(input));
+      return new Response("{}", { status: 401 });
+    },
+    { preconnect: fetch.preconnect },
+  );
+  const usage = await readProfileUsage(
+    { integrationID: "openai", value: { type: "oauth", methodID: "chatgpt-token-sharing", access: "token" } },
+    fetcher,
+  );
+  expect(seen).toEqual([]);
+  expect(usage).toMatchObject({ status: "unavailable", windows: [] });
+  expect(usage.unauthorized).toBeUndefined();
+  expect(usage.message).toContain("Sign in with ChatGPT");
+  const legacy = await readProfileUsage(
+    { integrationID: "openai", value: { type: "oauth", methodID: "chatgpt-browser", access: "token" } },
+    fetcher,
+  );
+  expect(seen).toEqual(["https://chatgpt.com/backend-api/wham/usage"]);
+  expect(legacy.unauthorized).toBe(true);
+});
