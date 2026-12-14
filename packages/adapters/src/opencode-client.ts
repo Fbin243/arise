@@ -31,6 +31,7 @@ export type Host = Client & {
   claudeLogin?: ClaudeLogin;
   prepareProvider?: (provider: string) => Promise<string | undefined>;
   profileSettings?: ProfileSettingsStore;
+  reportProviderAuth?: (provider: string, credential: string) => Promise<void>;
   reportProviderQuota?: (
     provider: string,
     error: { type?: string; message: string; status?: number; response?: { body: string }; retryAfterMs?: number },
@@ -145,6 +146,13 @@ export async function connectService(
       }
     }
     return active;
+  };
+  host.reportProviderAuth = async (provider, credential) => {
+    try {
+      await accounts.reportAuthFailure(provider, credential);
+    } catch {
+      options.warn("Provider sign-in failure could not be recorded.");
+    }
   };
   host.reportProviderQuota = async (provider, error, expected) => {
     let switched: string | undefined;
