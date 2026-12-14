@@ -134,6 +134,23 @@ async function claudeHostUsage(request: typeof fetch, sources: ClaudeHostSources
   return { ...usage, plan: claudePlanLabel(host.subscriptionType) };
 }
 
+function jwtAccountId(token: string): string | undefined {
+  const payload = token.split(".")[1];
+  if (payload === undefined) return undefined;
+  try {
+    const claims = record(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+    const id = record(claims?.["https://api.openai.com/auth"])?.["chatgpt_account_id"];
+    return typeof id === "string" && id !== "" ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function openaiAccountId(metadata: Record<string, unknown> | undefined, access: string): string | undefined {
+  const stored = metadata?.["accountId"] ?? metadata?.["account_id"];
+  return typeof stored === "string" && stored !== "" ? stored : jwtAccountId(access);
+}
+
 export function readProfileUsage(
   credential: UsageCredential,
   request: typeof fetch = fetch,
@@ -152,7 +169,7 @@ export function readProfileUsage(
     return requestUsage(CLAUDE_USAGE_URL, claudeHeaders(credential.value.access), request, parseClaudeUsage);
   }
   const headers: Record<string, string> = { Authorization: `Bearer ${credential.value.access}` };
-  const account = credential.value.metadata?.["accountId"] ?? credential.value.metadata?.["account_id"];
-  if (typeof account === "string") headers["ChatGPT-Account-Id"] = account;
+  const account = openaiAccountId(credential.value.metadata, credential.value.access);
+  if (account !== undefined) headers["ChatGPT-Account-Id"] = account;
   return requestUsage("https://chatgpt.com/backend-api/wham/usage", headers, request, parseProfileUsage);
 }
