@@ -31,9 +31,11 @@ function runtimeOf(d: EngineDeps, id: string): AgentRuntime {
   return d.runtimeRegistry.must(id);
 }
 
-function optionsOf(agent: Agent): Record<string, unknown> | undefined {
-  const bag: Record<string, unknown> = agent.runtimeOptions;
-  const value = bag[agent.runtime];
+export function resolveRuntimeOptions(agent: {
+  runtime: string;
+  runtimeOptions: Record<string, unknown>;
+}): Record<string, unknown> | undefined {
+  const value = agent.runtimeOptions[agent.runtime];
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   return value as Record<string, unknown>;
 }
@@ -109,7 +111,7 @@ export async function attemptModels(d: EngineDeps, agent: Agent, job: AgentJob):
   const directory = questDir(d, job.questId);
   const call = agentCall(agent, { ...job, directory });
   const runtime = runtimeOf(d, agent.runtime);
-  const configured = optionsOf(agent);
+  const configured = resolveRuntimeOptions(agent);
   const options = isAutonomous(d, job.questId) ? withoutQuestions(configured) : configured;
   for (const [i, model] of models.entries()) {
     try {

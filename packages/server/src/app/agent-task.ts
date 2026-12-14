@@ -1,4 +1,4 @@
-import { collectAgentRun, resolveBinding } from "@arise/core";
+import { collectAgentRun, resolveBinding, resolveRuntimeOptions } from "@arise/core";
 import type { QuestService, RepoRuntime } from "./quest-service.js";
 import type { AgentRunRequest } from "@arise/sdk/plugin";
 
@@ -29,6 +29,7 @@ export async function runAgentTask(engine: QuestService, task: AgentTask): Promi
   const model = task.model ?? bot.value.model;
   if (model === undefined) throw new Error(`agent ${bot.id} needs a model: set model in config.yaml`);
   const runtime = engine.agentRuntimes().must(bot.value.runtime);
+  const runtimeOptions = resolveRuntimeOptions(bot.value);
   const res = await collectAgentRun(runtime, {
     runId: crypto.randomUUID(),
     questId: task.id,
@@ -36,7 +37,7 @@ export async function runAgentTask(engine: QuestService, task: AgentTask): Promi
     agent: bot.id,
     model,
     prompt: task.prompt,
-    runtimeOptions: bot.value.runtimeOptions,
+    ...(runtimeOptions === undefined ? {} : { runtimeOptions }),
     binding: resolveBinding(registries, bot.value, {
       skills: task.skills,
       tools: task.request?.tools ?? [],

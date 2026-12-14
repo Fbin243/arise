@@ -1,4 +1,4 @@
-import { type ChatRow, collectAgentRun, resolveBinding } from "@arise/core";
+import { type ChatRow, collectAgentRun, resolveBinding, resolveRuntimeOptions } from "@arise/core";
 import type { AgentFile, AgentRuntime } from "@arise/sdk/ports";
 import type { QuestService } from "./quest-service.js";
 import { observeChatRuntime } from "./chat-activity.js";
@@ -41,6 +41,7 @@ export function startChatTurn(engine: QuestService, chat: ChatRow, message: Chat
   const model = bot.value.model;
   if (model === undefined) throw new Error(`agent ${bot.id} needs a model: set model in config.yaml`);
   const runtime = engine.agentRuntimes().must(bot.value.runtime);
+  const runtimeOptions = resolveRuntimeOptions(bot.value);
   const resume = chat.sessionId !== null && chat.runtime === runtime.id ? chat.sessionId : undefined;
   const done = collectAgentRun(observeChatRuntime(runtime, onStep), {
     runId: crypto.randomUUID(),
@@ -50,7 +51,7 @@ export function startChatTurn(engine: QuestService, chat: ChatRow, message: Chat
     model,
     prompt: promptOf(engine, chat, message.text),
     ...(message.files.length === 0 ? {} : { files: message.files }),
-    runtimeOptions: bot.value.runtimeOptions,
+    ...(runtimeOptions === undefined ? {} : { runtimeOptions }),
     binding: resolveBinding(registries, bot.value, { skills: [], tools: [], mcps: [] }),
     onSession: (sessionId) => engine.store.chats.bindSession(chat.id, sessionId, runtime.id),
     ...(resume === undefined ? {} : { sessionId: resume }),
