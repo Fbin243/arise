@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ChatSession } from "../api";
-import { CHAT_COMMANDS, parseChatCommand } from "../chat-commands";
+import { CHAT_COMMANDS, type ChatCommand, parseChatCommand } from "../chat-commands";
+import { encodeFiles } from "../chat-files";
+import { AttachButton, AttachmentChips, DropOverlay, useChatAttachments } from "../components/ChatAttachments";
 import { ChatThread } from "../components/ChatThread";
 import { Dropdown } from "../components/Dropdown";
 import { EmptyState } from "../components/EmptyState";
@@ -64,14 +66,14 @@ function useChatActions({ current, agent, setAgent, setNotice }: Actions) {
     client.invalidateQueries({ queryKey: ["chats"] }),
     client.invalidateQueries({ queryKey: ["chat", id] }),
   ]);
-  const start = async (text: string) => {
-    const { id } = await api.createChat(agent, text);
+  const start = async (text: string, files: File[]) => {
+    const { id } = await api.createChat(agent, text, undefined, await encodeFiles(files));
     await refresh(id);
     navigate("chat", id);
   };
-  const send = async (text: string) => {
-    if (!current) return start(text);
-    await api.sendChat(current.id, text);
+  const send = async (text: string, files: File[]) => {
+    if (!current) return start(text, files);
+    await api.sendChat(current.id, text, await encodeFiles(files));
     await refresh(current.id);
   };
   const onOpen = async (action: (id: string) => Promise<unknown>, done: string) => {
@@ -87,14 +89,13 @@ function useChatActions({ current, agent, setAgent, setNotice }: Actions) {
     navigate("chat", null);
     setNotice({ tone: "info", text: "Session deleted." });
   };
-  return async (input: string) => {
-    const command = parseChatCommand(input);
+  return async (command: ChatCommand, files: File[]) => {
     setNotice(null);
     switch (command.kind) {
       case "message":
-        return send(command.text);
+        return send(command.text, files);
       case "new":
-        if (command.text) return start(command.text);
+        if (command.text) return start(command.text, files);
         navigate("chat", null);
         return setNotice({ tone: "info", text: `New session with ${agent}. Type your first message.` });
       case "stop":
@@ -114,19 +115,56 @@ function useChatActions({ current, agent, setAgent, setNotice }: Actions) {
   };
 }
 
-function Composer({ run, agent, options, setAgent }: {
-  run: (input: string) => Promise<unknown>; agent: string; options: { value: string; label: string }[]; setAgent: (agent: string) => void;
-}) {
+interface ComposerProps {
+  run: ReturnType<typeof useChatActions>;
+  agent: string;
+  options: { value: string; label: string }[];
+  setAgent: (agent: string) => void;
+}
+
+interface Submission {
+  text: string;
+  command: ChatCommand;
+  files: File[];
+}
+
+function Composer({ run, agent, options, setAgent, attachments }: ComposerProps & { attachments: ReturnType<typeof useChatAttachments> }) {
   const [text, setText] = useState("");
-  const mutation = useMutation({ mutationFn: run, onSuccess: () => setText("") });
-  return <form className="grid gap-2 border-t border-line p-3" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !mutation.isPending) mutation.mutate(text); }}>
+  const mutation = useMutation({
+    mutationFn: ({ command, files }: Submission) => run(command, files),
+    onSuccess: (_, submitted) => {
+      if (submitted.files.length > 0) attachments.clear(submitted.files);
+      setText((draft) => draft === submitted.text ? "" : draft);
+    },
+  });
+  const hasFiles = attachments.files.length > 0;
+  const submit = () => {
+    if (mutation.isPending || (!text.trim() && !hasFiles)) return;
+    const command = parseChatCommand(text);
+    const sendsMessage = command.kind === "message" || (command.kind === "new" && command.text !== "");
+    const files = sendsMessage ? attachments.files.map((item) => item.file) : [];
+    mutation.mutate({ text, command, files });
+  };
+  return <form className="grid gap-2 border-t border-line p-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
     {mutation.error && <p role="alert" className={reason}>{mutation.error.message}</p>}
-    <PromptArea label="Message or command" placeholder="Message, or /help for commands" value={text} onChange={setText} rows={2} className="min-h-12" submitDisabled={mutation.isPending} />
+    {attachments.error && <p role="alert" className={`${reason} text-bad`}>{attachments.error}</p>}
+    <AttachmentChips files={attachments.files} remove={attachments.remove} />
+    <PromptArea label="Message or command" placeholder="Message, or /help for commands" value={text} onChange={setText} rows={2} className="min-h-12" submitDisabled={mutation.isPending} allowEmpty={hasFiles} />
     <div className="flex flex-wrap items-center gap-2">
+      <AttachButton add={attachments.add} />
       <Dropdown label="Agent for new sessions" value={agent} options={options} onChange={setAgent} className="w-48" />
       <span className={`${hint} flex-1`}>Enter to send · Shift + Enter for a new line.</span>
     </div>
   </form>;
+}
+
+function Conversation({ children, ...composer }: ComposerProps & { children: ReactNode }) {
+  const attachments = useChatAttachments();
+  return <section aria-label="Conversation" className={`${surface} relative isolate flex max-h-[75vh] min-h-0 flex-col`} {...attachments.drop}>
+    {children}
+    <Composer {...composer} attachments={attachments} />
+    <DropOverlay visible={attachments.dragging} />
+  </section>;
 }
 
 export function ChatPage({ route }: { route: Route }) {
@@ -142,11 +180,10 @@ export function ChatPage({ route }: { route: Route }) {
     <PageTitle title="Chat" blurb="Talk to an agent in a long-lived session and follow its reasoning and tool calls. Type /help for commands." />
     <div className="grid min-h-[32rem] gap-3 md:grid-cols-[16rem_minmax(0,1fr)]">
       <nav aria-label="Sessions" className={`${surface} max-h-[75vh] overflow-y-auto`}><SessionList sessions={sessions} current={route.id} /></nav>
-      <section aria-label="Conversation" className={`${surface} flex max-h-[75vh] min-h-0 flex-col`}>
+      <Conversation run={run} agent={agent} options={options} setAgent={setAgent}>
         {route.id ? <ChatThread key={route.id} id={route.id} showNewCommand /> : <div className="flex-1 p-6"><EmptyState title="New session" hint={`Your first message starts a session with ${agent}.`} /></div>}
         {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={`m-0 whitespace-pre-wrap px-3 py-2 text-sm ${notice.tone === "error" ? "text-bad" : "text-muted"}`}>{notice.text}</p>}
-        <Composer run={run} agent={agent} options={options} setAgent={setAgent} />
-      </section>
+      </Conversation>
     </div>
   </PageLayout>;
 }
