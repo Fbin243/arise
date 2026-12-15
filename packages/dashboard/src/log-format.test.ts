@@ -34,6 +34,16 @@ describe("log format", () => {
     ]);
   });
 
+  it("shows an edit as one diff of removed and added lines", () => {
+    const input = JSON.stringify({ filePath: "a.ts", oldString: "one\ntwo", newString: "one\nthree\nfour" });
+    expect(toolInputBlocks("edit", input)).toEqual([
+      { kind: "json", language: "json", label: "", text: '{\n  "filePath": "a.ts"\n}' },
+      { kind: "diff", language: "diff", label: "diff", text: "-one\n-two\n+one\n+three\n+four" },
+    ]);
+    const single = toolInputBlocks("edit", JSON.stringify({ old_string: "a", new_string: "" }));
+    expect(single).toEqual([{ kind: "diff", language: "diff", label: "diff", text: "-a" }]);
+  });
+
   it("pretty prints json arguments and json output", () => {
     expect(toolInputBlocks("grep", '{"pattern":"x","limit":3}')).toEqual([{ kind: "json", language: "json", label: "", text: '{\n  "pattern": "x",\n  "limit": 3\n}' }]);
     expect(toolInputBlocks("grep", "[1,2]")[0]?.text).toBe("[\n  1,\n  2\n]");

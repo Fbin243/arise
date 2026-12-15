@@ -116,12 +116,37 @@ function isBlockField(key: string, value: unknown, shell: boolean): value is str
   return value.includes("\n") || (shell && shellKeys.has(key));
 }
 
+const editPairs: readonly (readonly [string, string])[] = [
+  ["oldString", "newString"],
+  ["old_string", "new_string"],
+];
+
+function prefixLines(text: string, mark: string): string {
+  return text
+    .split("\n")
+    .map((line) => `${mark}${line}`)
+    .join("\n");
+}
+
+function editPair(record: Record<string, unknown>): { keys: readonly [string, string]; block: LogBlock } | undefined {
+  for (const keys of editPairs) {
+    const before = record[keys[0]];
+    const after = record[keys[1]];
+    if (typeof before !== "string" || typeof after !== "string") continue;
+    const parts = [before === "" ? "" : prefixLines(before, "-"), after === "" ? "" : prefixLines(after, "+")];
+    return { keys, block: diffBlock(parts.filter((part) => part !== "").join("\n"), "diff") };
+  }
+  return undefined;
+}
+
 function recordBlocks(name: string, record: Record<string, unknown>): LogBlock[] {
   const shell = shellTools.test(name) || typeof record["command"] === "string";
   const path = pathOf(record);
-  const blocks: LogBlock[] = [];
+  const edit = editPair(record);
+  const blocks: LogBlock[] = edit === undefined ? [] : [edit.block];
   const rest: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(record)) {
+    if (edit?.keys.includes(key)) continue;
     if (isBlockField(key, value, shell)) blocks.push(fieldBlock(key, value, path));
     else rest[key] = value;
   }
