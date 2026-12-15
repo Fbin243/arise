@@ -60,6 +60,16 @@ describe("pause display", () => {
 });
 
 describe("step derived status", () => {
+  it("shows a halted step in needs_you while preserving explicit quest states", () => {
+    const halted: QuestFacts = { ...base, activity: "idle", haltedStep: true };
+    expect(deriveDisplay(halted)).toEqual({ status: "halted", lane: "needs_you" });
+    expect(deriveDisplay({ ...halted, hint: { status: "checking", lane: "waiting" } }).status).toBe("halted");
+    expect(deriveDisplay({ ...halted, completed: true }).status).toBe("done");
+    expect(deriveDisplay({ ...halted, terminated: true }).status).toBe("terminated");
+    expect(deriveDisplay({ ...halted, pause: "manual" }).status).toBe("paused");
+    expect(deriveDisplay({ ...halted, approvalWait: true }).status).toBe("awaiting_approval");
+    expect(deriveDisplay({ ...halted, needsHuman: true }).status).toBe("needs_input");
+  });
   it("approval wait goes to needs_you", () => {
     expect(deriveDisplay({ ...base, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "needs_you" });
   });

@@ -8,12 +8,14 @@ test("derives approval, completion and waiting facts from step rows", () => {
   ];
   expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({
     approvalWait: true,
+    haltedStep: false,
     runningStep: false,
     stepsComplete: false,
     waiting: false,
   });
   expect(stepFactsOf(defs, [{ step_id: "b", status: "wait" }])).toEqual({
     approvalWait: false,
+    haltedStep: false,
     runningStep: false,
     stepsComplete: false,
     waiting: true,
@@ -33,4 +35,8 @@ test("a persisted running step counts even when its definition is absent", () =>
   expect(stepFactsOf([], [{ step_id: "task", status: "running" }]).runningStep).toBe(true);
   expect(stepFactsOf(defs, [{ step_id: "task", status: "pending" }]).runningStep).toBe(false);
   expect(stepFactsOf([], []).runningStep).toBe(false);
+});
+
+test("a persisted halt counts even when its definition is absent", () => {
+  expect(stepFactsOf([], [{ step_id: "task", status: "halted" }]).haltedStep).toBe(true);
 });

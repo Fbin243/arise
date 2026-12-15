@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Quests with a halted step show Halted in Needs You instead of Idle, including quests that halted before this update.
 - Desktop startup clears an inherited parent start identity when assigning the app's PID to its daemon, preventing a silent exit and 30-second startup timeout after relaunch from a managed process.
 - Desktop and local API clients reuse a process-local Keychain credential lookup, including concurrent requests and denied reads, instead of repeatedly prompting during polling.
 - Transcript sticky headings and Jump to latest stay below Notifications. Native scrollbar tracks no longer overlap nested panes; a shared thin indicator appears while scrolling without reserving a gutter.

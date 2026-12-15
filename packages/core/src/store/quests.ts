@@ -74,6 +74,11 @@ export class QuestsRepo {
           "started_at",
           "updated_at",
         ])
+        .select((eb) =>
+          eb
+            .exists(eb.selectFrom("quest_steps").select("step_id").whereRef("quest_id", "=", "quests.id").where("status", "=", "halted"))
+            .as("halted_step"),
+        )
         .where("id", ">", input.after ?? "")
         .orderBy("id", "asc")
         .limit(input.limit + 1),
