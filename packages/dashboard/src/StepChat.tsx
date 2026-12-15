@@ -33,7 +33,7 @@ function authorOf(kind: string, agent: string): string {
 const ChatMessages = memo(function ChatMessages({ items, agent, avatar }: { items: ChatItem[]; agent: string; avatar: StoredAvatar | null }) {
   const rows = useMemo(() => items.slice(-VISIBLE), [items]);
   return <ol aria-label="Agent chat messages" className={thread}>
-    {rows.map((item) => <ChatBubble key={item.id} side={sideOf(item.kind)} author={authorOf(item.kind, agent)} agent={agent} avatar={avatar}>
+    {rows.map((item) => <ChatBubble key={item.id} side={sideOf(item.kind)} author={authorOf(item.kind, agent)} agent={agent} avatar={avatar} at={item.ts} copyText={item.text}>
       {item.kind === "chat.reply" ? <Markdown text={item.text} /> : <p className="m-0 whitespace-pre-wrap">{item.text}</p>}
     </ChatBubble>)}
   </ol>;
