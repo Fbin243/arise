@@ -1,0 +1,4 @@
+- `bun test` on ChatBubble, ChatThread, StepChat, AgentAvatar and ChatPage tests: 30 pass, 0 fail.
+- `bun run check:fast` and `bun run forbidden-paths`: pass.
+- Screenshot `after-1440x900-chat-bubbles.png` shows the time (10:10 AM / 10:11 AM) and a copy button on both the user and agent bubbles; the full date is the time element's tooltip.
+- No 390x844 shot or before shot: Chrome was driven headless once, and the feature is new.
