@@ -32,15 +32,23 @@ export function parseHint(v: unknown): StatusHint | undefined {
   return lanes.includes(lane) ? { status, lane: lane as Lane } : undefined;
 }
 
-export function deriveDisplay(f: QuestFacts): Display {
+function deriveStopped(f: QuestFacts): Display | undefined {
   if (f.completed) return DONE;
   if (f.terminated) return { status: "terminated", lane: "terminated" };
   if (f.stepsComplete) return DONE;
-  if (f.pause !== undefined && !f.needsHuman) return { status: f.pause === "retry" ? "retrying" : "paused", lane: "waiting" };
+  if (f.needsHuman || f.activity === "blocked") return { status: "needs_input", lane: "needs_you" };
+  if (f.pause === "quota") return { status: "paused", lane: "needs_you" };
+  if (f.pause !== undefined) return { status: f.pause === "retry" ? "retrying" : "paused", lane: "waiting" };
+  return undefined;
+}
+
+export function deriveDisplay(f: QuestFacts): Display {
+  const stopped = deriveStopped(f);
+  if (stopped !== undefined) return stopped;
   if (f.hint?.lane === "needs_you") return f.hint;
-  if (f.approvalWait) return { status: "awaiting_approval", lane: "needs_you" };
-  if (f.needsHuman || f.activity === "waiting_input" || f.activity === "blocked") return { status: "needs_input", lane: "needs_you" };
+  if (f.approvalWait) return { status: "awaiting_approval", lane: "waiting" };
   if (f.hint !== undefined) return f.hint;
+  if (f.activity === "waiting_input") return { status: "awaiting_answers", lane: "waiting" };
   if (f.waiting) return { status: "waiting", lane: "waiting" };
   if (f.activity === "active") return { status: "working", lane: "working" };
   return { status: f.runningStep ? "running" : "idle", lane: "working" };

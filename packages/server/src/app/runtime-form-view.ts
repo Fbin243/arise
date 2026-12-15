@@ -9,8 +9,8 @@ interface QuestDisplay {
 
 interface RuntimeWaitingDisplay {
   activity: "waiting_input";
-  lane: "needs_you";
-  status: "needs_input";
+  lane: "waiting";
+  status: "awaiting_answers";
   waitingOnRuntime: true;
   needsHumanReason: string;
 }
@@ -26,8 +26,8 @@ export function runtimeFormDisplay(quest: QuestDisplay, forms: RuntimeForm[]): P
   if (!actionable || quest.lane !== "working") return {};
   return {
     activity: "waiting_input",
-    lane: "needs_you",
-    status: "needs_input",
+    lane: "waiting",
+    status: "awaiting_answers",
     waitingOnRuntime: true,
     needsHumanReason: quest.needsHumanReason ?? "A runtime question needs your answer.",
   };

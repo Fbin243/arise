@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The penalty zone now holds only quests that are stuck and cannot continue without an infrastructure or configuration fix (step errors, timeouts, budget or loop limits, quota pauses). Quests waiting for an external event such as an approval, an answer, a plan decision or CI stay in Waiting, and the dashboard still prompts you to act on them.
 - The dashboard sidebar divider lines up with the toolbar divider.
 - Desktop startup clears an inherited parent start identity when assigning the app's PID to its daemon, preventing a silent exit and 30-second startup timeout after relaunch from a managed process.
 - Standalone and quest chats and automation agent tasks honor the selected runtime's options, including explicit tool denials and question limits.

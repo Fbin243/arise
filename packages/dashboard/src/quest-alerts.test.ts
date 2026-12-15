@@ -22,6 +22,8 @@ describe("quest alerts", () => {
     expect(alertOf(q({ lane: "needs_you", status: "awaiting_approval" }), now)?.text).toBe("Waiting for your approval");
     expect(alertOf(q({ lane: "needs_you", status: "needs_input", needsHumanReason: "step build failed" }), now)?.text).toBe("Needs you: step build failed");
     expect(alertOf(q({ lane: "needs_you", status: "ci_red" }), now)?.text).toBe("Waiting for your action");
+    expect(alertOf(q({ lane: "waiting", status: "awaiting_approval" }), now)?.text).toBe("Waiting for your approval");
+    expect(alertOf(q({ lane: "waiting", status: "awaiting_answers" }), now)?.text).toBe("Waiting for your answers");
   });
 
   it("reports quiet waiting, retrying, paused and idle quests only after the stall window", () => {

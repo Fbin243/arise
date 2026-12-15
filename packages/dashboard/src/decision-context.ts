@@ -73,6 +73,7 @@ export function decisionOf(data: QuestDetail): Decision | null {
   if (plan?.state === "asking" && data.lane !== "done") {
     return { kind: "questions", plan, key: `questions:${plan.questionRounds}`, heading: `Questions · round ${plan.questionRounds}`, text: "" };
   }
-  if (data.lane !== "needs_you") return null;
+  const awaitingYou = data.lane === "waiting" && (data.status === "awaiting_approval" || data.status === "awaiting_plan");
+  if (data.lane !== "needs_you" && !awaitingYou) return null;
   return approvalTarget(data);
 }

@@ -9,9 +9,15 @@ describe("deriveDisplay", () => {
     const d = deriveDisplay({ ...base, needsHuman: true, hint: { status: "ci_failed", lane: "waiting" } });
     expect(d).toEqual({ status: "needs_input", lane: "needs_you" });
   });
-  it("a needs_you hint wins over needs_input", () => {
-    const d = deriveDisplay({ ...base, needsHuman: true, hint: { status: "awaiting_plan", lane: "needs_you" } });
-    expect(d).toEqual({ status: "awaiting_plan", lane: "needs_you" });
+  it("a stuck quest stays in needs_you even with a waiting hint", () => {
+    const d = deriveDisplay({ ...base, needsHuman: true, hint: { status: "awaiting_plan", lane: "waiting" } });
+    expect(d).toEqual({ status: "needs_input", lane: "needs_you" });
+  });
+  it("an explicit needs_you hint wins over a plain waiting state", () => {
+    expect(deriveDisplay({ ...base, waiting: true, hint: { status: "x", lane: "needs_you" } })).toEqual({ status: "x", lane: "needs_you" });
+  });
+  it("waiting for an answer is a waiting lane, not needs_you", () => {
+    expect(deriveDisplay({ ...base, activity: "waiting_input" })).toEqual({ status: "awaiting_answers", lane: "waiting" });
   });
   it("uses the hint status and lane when nothing blocks", () => {
     expect(deriveDisplay({ ...base, hint: { status: "mergeable", lane: "waiting" } })).toEqual({ status: "mergeable", lane: "waiting" });
@@ -52,16 +58,17 @@ describe("parseHint", () => {
 });
 
 describe("pause display", () => {
-  it("shows retrying or paused in the waiting lane unless a human is needed", () => {
+  it("puts a quota pause in needs_you and retries or manual pauses in waiting", () => {
     expect(deriveDisplay({ ...base, pause: "retry" })).toEqual({ status: "retrying", lane: "waiting" });
-    expect(deriveDisplay({ ...base, pause: "quota" })).toEqual({ status: "paused", lane: "waiting" });
+    expect(deriveDisplay({ ...base, pause: "manual" })).toEqual({ status: "paused", lane: "waiting" });
+    expect(deriveDisplay({ ...base, pause: "quota" })).toEqual({ status: "paused", lane: "needs_you" });
     expect(deriveDisplay({ ...base, pause: "quota", needsHuman: true }).lane).toBe("needs_you");
   });
 });
 
 describe("step derived status", () => {
-  it("approval wait goes to needs_you", () => {
-    expect(deriveDisplay({ ...base, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "needs_you" });
+  it("approval wait goes to waiting", () => {
+    expect(deriveDisplay({ ...base, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "waiting" });
   });
   it("complete pipeline without merge is done", () => {
     expect(deriveStatus({ ...base, stepsComplete: true })).toBe("done");
@@ -77,7 +84,7 @@ describe("step derived status", () => {
     const running: QuestFacts = { ...base, activity: "idle", runningStep: true };
     expect(deriveDisplay({ ...running, activity: "active" })).toEqual({ status: "working", lane: "working" });
     expect(deriveDisplay({ ...running, waiting: true })).toEqual({ status: "waiting", lane: "waiting" });
-    expect(deriveDisplay({ ...running, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "needs_you" });
+    expect(deriveDisplay({ ...running, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "waiting" });
     expect(deriveDisplay({ ...running, pause: "manual" })).toEqual({ status: "paused", lane: "waiting" });
     expect(deriveDisplay({ ...running, pause: "retry" })).toEqual({ status: "retrying", lane: "waiting" });
     expect(deriveDisplay({ ...running, terminated: true })).toEqual({ status: "terminated", lane: "terminated" });

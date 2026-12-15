@@ -59,8 +59,8 @@ test("pending forms change quest list and detail until the last answer, without 
   expect(await read()).toMatchObject({ status: "working", lane: "working", activity: "active" });
   pending = [form, { ...form, id: "second" }];
   const waiting = {
-    status: "needs_input",
-    lane: "needs_you",
+    status: "awaiting_answers",
+    lane: "waiting",
     activity: "waiting_input",
     waitingOnRuntime: true,
     needsHumanReason: "A runtime question needs your answer.",

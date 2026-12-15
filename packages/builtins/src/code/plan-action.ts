@@ -55,10 +55,10 @@ function awaitPlan(ctx: Ctx, state: "asking" | "approval", text: string): void {
   if (state === "asking") {
     ctx.use(caps.facts).set("plan.questions", text);
     ctx.use(caps.facts).set("plan.questionRounds", num(ctx.facts.get("plan.questionRounds")) + 1);
-    human.hint({ status: "awaiting_answers", lane: "needs_you" });
+    human.hint({ status: "awaiting_answers", lane: "waiting" });
   } else {
     ctx.use(caps.facts).set("plan.text", text);
-    human.hint({ status: "awaiting_plan", lane: "needs_you" });
+    human.hint({ status: "awaiting_plan", lane: "waiting" });
   }
   ctx.use(caps.events).record(state === "asking" ? "plan_questions" : "plan_ready", text);
 }

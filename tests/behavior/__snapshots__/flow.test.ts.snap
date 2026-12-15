@@ -32,7 +32,7 @@ exports[`behavior: step flow runs agent, shell, approval and notify through to d
     {
       "facts": {},
       "fixLoops": 0,
-      "lane": "needs_you",
+      "lane": "waiting",
       "needsHumanReason": null,
       "pause": null,
       "pipeline": "flow",
