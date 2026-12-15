@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Quests with a halted step show Halted in Needs You instead of Idle, including quests that halted before this update.
 - The dashboard sidebar divider lines up with the toolbar divider.
 - Desktop startup clears an inherited parent start identity when assigning the app's PID to its daemon, preventing a silent exit and 30-second startup timeout after relaunch from a managed process.
 - Standalone and quest chats and automation agent tasks honor the selected runtime's options, including explicit tool denials and question limits.

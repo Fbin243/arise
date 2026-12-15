@@ -11,6 +11,7 @@ function summary(store: Store, row: SummaryRow) {
     completed: Boolean(row.completed),
     terminated: Boolean(row.terminated),
     needsHuman: Boolean(row.needs_human),
+    haltedStep: Boolean(row.halted_step),
     activity: row.activity as Activity,
     ...(hint === undefined ? {} : { hint }),
     ...(pause === undefined ? {} : { pause: pause.reason }),
