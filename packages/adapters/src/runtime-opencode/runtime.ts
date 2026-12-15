@@ -214,6 +214,16 @@ class OpenCodeSessions implements OpenCodeRuntime {
     return { sessionID: created.id };
   }
 
+  private async costOf(sessionID: string, reported: number): Promise<number | undefined> {
+    if (reported > 0) return reported;
+    try {
+      return await sessionCost(this.host, sessionID, this.priceMessage);
+    } catch (error) {
+      this.warn(`Session ${sessionID}: cost not recorded: ${error instanceof Error ? error.message : "pricing failed"}`);
+      return undefined;
+    }
+  }
+
   private async resultOf(a: AgentRunArgs, sessionID: string, promptId: string): Promise<AgentRunResult> {
     const info = await this.host.sessions.get({ sessionID });
     const messages = contextMessages(await this.host.sessions.context({ sessionID }));
@@ -223,13 +233,13 @@ class OpenCodeSessions implements OpenCodeRuntime {
     }
     const totalTokens =
       info.tokens.input + info.tokens.output + info.tokens.reasoning + (info.tokens.cache?.read ?? 0) + (info.tokens.cache?.write ?? 0);
-    const cost = info.cost > 0 ? info.cost : await sessionCost(this.host, sessionID, this.priceMessage);
-    if (info.cost === 0 && cost > 0) {
+    const cost = await this.costOf(sessionID, info.cost);
+    if (info.cost === 0 && cost !== undefined && cost > 0) {
       this.warn(`Session ${sessionID}: cost estimated using models.dev API token rates, not a subscription invoice`);
     }
-    const costDelta = cost - (this.lastCost.get(sessionID) ?? 0);
+    const costDelta = cost === undefined ? 0 : cost - (this.lastCost.get(sessionID) ?? 0);
     const tokenDelta = totalTokens - (this.lastTokens.get(sessionID) ?? 0);
-    this.lastCost.set(sessionID, cost);
+    if (cost !== undefined) this.lastCost.set(sessionID, cost);
     this.lastTokens.set(sessionID, totalTokens);
     const { text } = await readResult(this.host, sessionID, promptId);
     return {

@@ -7,7 +7,7 @@ import { RuntimeRegistry } from "../runtime/registry.js";
 import { Store } from "../store/index.js";
 import { Telemetry } from "../telemetry/telemetry.js";
 import type { EngineDeps } from "./deps.js";
-import { attemptModels, withoutQuestions } from "./model-fallback.js";
+import { attemptModels, resolveRuntimeOptions, withoutQuestions } from "./model-fallback.js";
 import { StepRuns } from "./step-runs.js";
 
 test("falls back to the next model after a quota error", async () => {
@@ -68,6 +68,16 @@ test("falls back to the next model after a quota error", async () => {
   });
   expect(models).toEqual(["first", "second"]);
   expect(result.used).toBe("second");
+});
+
+test("runtime options are selected by runtime without falling back to another runtime", () => {
+  const opencode = { tools: { question: true }, maxQuestions: 5 };
+  const custom = { enabled: false, limit: 0 };
+  const runtimeOptions = { opencode, custom, invalid: ["option"] };
+  expect(resolveRuntimeOptions({ runtime: "opencode", runtimeOptions })).toBe(opencode);
+  expect(resolveRuntimeOptions({ runtime: "custom", runtimeOptions })).toBe(custom);
+  expect(resolveRuntimeOptions({ runtime: "missing", runtimeOptions })).toBeUndefined();
+  expect(resolveRuntimeOptions({ runtime: "invalid", runtimeOptions })).toBeUndefined();
 });
 
 test("withoutQuestions disables the question tool and leaves other options untouched", () => {

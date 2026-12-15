@@ -24,6 +24,7 @@ export const TIME_FORMATS = ["auto", "12h", "24h"] as const;
 
 export const FONT_SIZE = { min: 10, max: 20, fallback: 12 } as const;
 export const LANE_WIDTH = { min: 160, max: 360, fallback: 200 } as const;
+export const SIDEBAR_WIDTH = { min: 200, max: 320, fallback: 220 } as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 export type UiFont = (typeof UI_FONTS)[number];
@@ -44,6 +45,7 @@ export interface Settings {
   density: Density;
   motion: Motion;
   laneWidth: number;
+  sidebarWidth: number;
   sidebarCollapsed: boolean;
   usageStatusVisible: boolean;
   timeFormat: TimeFormat;
@@ -62,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   density: "compact",
   motion: "system",
   laneWidth: LANE_WIDTH.fallback,
+  sidebarWidth: SIDEBAR_WIDTH.fallback,
   sidebarCollapsed: false,
   usageStatusVisible: false,
   timeFormat: "auto",
@@ -198,6 +201,7 @@ export function parseSettings(raw: unknown): ParseResult {
     density: pick(pass, "density", oneOf(DENSITIES)),
     motion: pick(pass, "motion", oneOf(MOTIONS)),
     laneWidth: pick(pass, "laneWidth", intBetween(LANE_WIDTH.min, LANE_WIDTH.max)),
+    sidebarWidth: pick(pass, "sidebarWidth", intBetween(SIDEBAR_WIDTH.min, SIDEBAR_WIDTH.max)),
     sidebarCollapsed: pick(pass, "sidebarCollapsed", bool),
     usageStatusVisible: pick(pass, "usageStatusVisible", bool),
     timeFormat: pick(pass, "timeFormat", oneOf(TIME_FORMATS)),

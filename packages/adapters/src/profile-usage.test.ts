@@ -82,6 +82,35 @@ test("quota reads use only the fixed provider endpoint and never expose credenti
   expect(JSON.stringify(usage)).not.toContain("test-secret");
 });
 
+test("browser sign-in tokens without stored metadata send the account id from the access token claims", async () => {
+  const claims = Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: "acct-from-jwt" } })).toString(
+    "base64url",
+  );
+  const access = `header.${claims}.signature`;
+  const seen: unknown[] = [];
+  const usage = await readProfileUsage(
+    { integrationID: "openai", value: { type: "oauth", access, metadata: {} } },
+    request((_url, init) => {
+      seen.push(init?.headers);
+      return Response.json({ rate_limit: { primary_window: { used_percent: 5 } } });
+    }),
+  );
+  expect(seen).toEqual([{ Authorization: `Bearer ${access}`, "ChatGPT-Account-Id": "acct-from-jwt" }]);
+  expect(usage.status).toBe("available");
+});
+
+test("opaque OpenAI tokens without metadata send no account header", async () => {
+  const seen: unknown[] = [];
+  await readProfileUsage(
+    { integrationID: "openai", value: { type: "oauth", access: "not-a-jwt" } },
+    request((_url, init) => {
+      seen.push(init?.headers);
+      return Response.json({});
+    }),
+  );
+  expect(seen).toEqual([{ Authorization: "Bearer not-a-jwt" }]);
+});
+
 test("Claude OAuth usage uses its own fixed endpoint and headers", async () => {
   const usage = await readProfileUsage(
     { integrationID: "anthropic", value: { type: "oauth", access: "claude-secret", metadata: { accountId: "not-an-openai-account" } } },
@@ -180,4 +209,29 @@ test("Claude Code logins keep failures unknown and skip a plan without usage", a
 test("claude-agent credentials that are not external stay unsupported", async () => {
   const usage = await readProfileUsage({ integrationID: "claude-agent", value: { type: "key" } });
   expect(usage.message).toContain("does not expose");
+});
+
+test("Sign in with ChatGPT tokens skip the ChatGPT quota endpoint that rejects them and are not marked unauthorized", async () => {
+  const seen: string[] = [];
+  const fetcher = Object.assign(
+    async (input: Parameters<typeof fetch>[0]) => {
+      seen.push(String(input));
+      return new Response("{}", { status: 401 });
+    },
+    { preconnect: fetch.preconnect },
+  );
+  const usage = await readProfileUsage(
+    { integrationID: "openai", value: { type: "oauth", methodID: "chatgpt-token-sharing", access: "token" } },
+    fetcher,
+  );
+  expect(seen).toEqual([]);
+  expect(usage).toMatchObject({ status: "unavailable", windows: [] });
+  expect(usage.unauthorized).toBeUndefined();
+  expect(usage.message).toContain("Sign in with ChatGPT");
+  const legacy = await readProfileUsage(
+    { integrationID: "openai", value: { type: "oauth", methodID: "chatgpt-browser", access: "token" } },
+    fetcher,
+  );
+  expect(seen).toEqual(["https://chatgpt.com/backend-api/wham/usage"]);
+  expect(legacy.unauthorized).toBe(true);
 });

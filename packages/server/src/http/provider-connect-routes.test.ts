@@ -48,6 +48,15 @@ test("model listing returns HTTP 200 partial results with per-request diagnostic
   expect(await (await app.request("/models")).json()).toEqual({ available, errors: [] });
 });
 
+test("model listing carries variant IDs through both typed and legacy endpoints", async () => {
+  const { app, accounts } = setup();
+  const available = [{ ref: "claude-agent/sonnet", provider: "claude-agent", name: "Sonnet", variants: ["medium", "high"] }];
+  accounts.models = async () => available;
+  expect(await (await app.request("/models")).json()).toEqual({ available, errors: [] });
+  accounts.listModels = async () => ({ available, errors: [] });
+  expect(await (await app.request("/models")).json()).toEqual({ available, errors: [] });
+});
+
 test("new connection endpoint forwards method and all form answer types", async () => {
   const { app, calls } = setup();
   const body = {

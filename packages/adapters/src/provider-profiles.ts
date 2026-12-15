@@ -14,6 +14,8 @@ interface QuotaError {
   response?: { body: string };
   retryAfterMs?: number;
 }
+const EXPIRY_SKEW_MS = 30_000;
+const SIGN_IN_MESSAGE = "Sign-in expired. Sign in again to restore access.";
 interface Selection {
   id?: string;
   switched: boolean;
@@ -41,11 +43,27 @@ export function isQuotaError(error: QuotaError): boolean {
   );
 }
 
+export function isAuthError(error: QuotaError): boolean {
+  return (error.status ?? bodyStatus(error.response?.body)) === 401;
+}
+
+function accessOf(credential: Credential): string {
+  const value = credential.value as { access?: unknown; key?: unknown };
+  if (typeof value.access === "string") return value.access;
+  return typeof value.key === "string" ? value.key : "";
+}
+
+function expired(credential: Credential, now: number): boolean {
+  const value = credential.value as { type: string; expires?: unknown };
+  return value.type === "oauth" && typeof value.expires === "number" && value.expires - EXPIRY_SKEW_MS <= now;
+}
+
 export class ProviderProfiles {
   readonly connecting = new Set<string>();
   private readonly usage = new Map<string, ProfileUsage>();
   private readonly blockedUntil = new Map<string, number>();
   private readonly pending = new Map<string, Promise<string | undefined>>();
+  private readonly rejected = new Map<string, string>();
   private readonly reading = new Map<string, Promise<ProfileUsage>>();
   constructor(
     private readonly host: Host,
@@ -58,7 +76,7 @@ export class ProviderProfiles {
     if (cached && (Date.now() - cached.checkedAt < 60_000 || (this.blockedUntil.get(credential.id) ?? 0) > Date.now())) return cached;
     const existing = this.reading.get(credential.id);
     if (existing !== undefined) return existing;
-    const reading = this.readUsage(credential).then((result) => {
+    const reading = this.readChecked(credential).then((result) => {
       this.usage.set(credential.id, result);
       this.blockedUntil.delete(credential.id);
       return result;
@@ -71,6 +89,41 @@ export class ProviderProfiles {
     }
   }
 
+  private async reload(credential: Credential): Promise<Credential> {
+    const [credentials] = await Promise.all([this.host.credential.list(), this.host.integration.list()]);
+    return credentials.find((item) => item.id === credential.id) ?? credential;
+  }
+
+  private async readChecked(credential: Credential): Promise<ProfileUsage> {
+    let current = expired(credential, Date.now()) ? await this.reload(credential) : credential;
+    let usage = await this.readUsage(current);
+    if (usage.unauthorized === true) {
+      const reloaded = await this.reload(current);
+      if (accessOf(reloaded) !== accessOf(current)) {
+        current = reloaded;
+        usage = await this.readUsage(current);
+      }
+    }
+    if (usage.unauthorized === true) {
+      this.rejected.set(credential.id, accessOf(current));
+      return { ...usage, message: SIGN_IN_MESSAGE };
+    }
+    this.rejected.delete(credential.id);
+    return usage;
+  }
+
+  private rejectedNow(credential: Credential): boolean {
+    const known = this.rejected.get(credential.id);
+    return known !== undefined && known === accessOf(credential);
+  }
+
+  async reportAuthFailure(provider: string, id: string): Promise<void> {
+    const credential = (await this.host.credential.list()).find((item) => item.id === id && item.integrationID === provider);
+    if (!credential) return;
+    this.rejected.set(id, accessOf(credential));
+    this.usage.set(id, { status: "unavailable", windows: [], checkedAt: Date.now(), unauthorized: true, message: SIGN_IN_MESSAGE });
+  }
+
   async list(): Promise<ProviderProfile[]> {
     const [credentials, integrations] = await Promise.all([this.host.credential.list(), this.host.integration.list()]);
     return Promise.all(
@@ -80,20 +133,24 @@ export class ProviderProfiles {
           const connection = integrations.data
             .find((item) => item.id === credential.integrationID)
             ?.connections.find((item) => item.type === "credential" && item.id === credential.id);
+          const usage = await this.displayUsage(credential);
           return {
             id: credential.id,
             provider: credential.integrationID,
             label: credential.label,
             active: credential.active,
             method: credential.value.type,
-            needsAuth:
-              this.host.nativeAccounts?.directory(credential.id) === undefined
-                ? connection?.status?.status === "needs_auth"
-                : !((await this.host.nativeAuth?.(credential.id)) ?? true),
-            usage: await this.displayUsage(credential),
+            needsAuth: await this.needsAuth(credential, connection?.status?.status === "needs_auth"),
+            usage,
           };
         }),
     );
+  }
+
+  private async needsAuth(credential: Credential, reported: boolean): Promise<boolean> {
+    const native = this.host.nativeAccounts?.directory(credential.id) !== undefined;
+    const runtime = native ? !((await this.host.nativeAuth?.(credential.id)) ?? true) : reported;
+    return runtime || this.rejectedNow(credential);
   }
 
   private async displayUsage(credential: Credential): Promise<ProfileUsage> {
@@ -124,6 +181,7 @@ export class ProviderProfiles {
     await this.owned(provider, id);
     await this.host.credential.remove({ credentialID: id });
     this.usage.delete(id);
+    this.rejected.delete(id);
     this.blockedUntil.delete(id);
   }
 

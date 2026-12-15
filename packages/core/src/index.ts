@@ -226,6 +226,7 @@ export {
   isScriptRef,
 } from "./registry/validate.js";
 export { type BindingRegistries, type StepBindings, mergeIds, bindingIds, resolveBinding, renderSystem } from "./exec/binding.js";
+export { resolveRuntimeOptions } from "./exec/model-fallback.js";
 export { type ProbeDeps, type ProbeScope, type ProbeRun, runProbe } from "./exec/probes.js";
 export { type WatcherDeps, type WatcherScope, type WatcherRun, runWatcher } from "./exec/watchers.js";
 export {

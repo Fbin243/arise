@@ -896,6 +896,7 @@ export interface ModelEntry {
     ref: string;
     provider: string;
     name: string;
+    variants?: string[];
     prices?: {
         tier?: {
             type: "context";
@@ -976,6 +977,7 @@ export interface ProfileUsage {
     windows: ProfileUsageWindow[];
     checkedAt: number;
     message?: string;
+    unauthorized?: boolean;
     plan?: string;
     resetCredits?: number;
 }

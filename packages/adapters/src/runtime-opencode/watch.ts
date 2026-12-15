@@ -1,7 +1,7 @@
 import type { ActivityLine, AgentEvent } from "@arise/sdk/ports";
 import { ACTIVITY_EVENT_TYPES, toActivity, toAgentEvent, type createActivityState, type ActivityEvent } from "./activity.js";
 import type { Host } from "../opencode-client.js";
-import { isQuotaError } from "../provider-profiles.js";
+import { isAuthError, isQuotaError } from "../provider-profiles.js";
 import { claudeQuota } from "../claude-quota.js";
 
 const COMPACTION_ENDED = "session.compaction.ended";
@@ -58,6 +58,7 @@ async function noteQuota(host: Host, event: ActivityEvent, watch: Watch): Promis
   if (event.type !== "session.retry.scheduled" && event.type !== "session.step.failed") return false;
   const owner = watch.owners.get(event.data.sessionID);
   const error = owner?.provider === "claude-agent" ? claudeQuota(event.data.error) : event.data.error;
+  if (owner?.provider && owner.credential && isAuthError(error)) await host.reportProviderAuth?.(owner.provider, owner.credential);
   if (!isQuotaError(error)) return false;
   if (!owner?.provider || !owner.credential || host.reportProviderQuota === undefined) return false;
   const reported = owner.reported ?? new Map<string, Promise<string | undefined>>();

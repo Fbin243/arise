@@ -4,8 +4,10 @@ import { type ClaudeHostSources, claudePlanLabel, defaultClaudeHostSources, read
 
 export interface UsageCredential {
   integrationID: string;
-  value: { type: string; access?: string; metadata?: Record<string, unknown> };
+  value: { type: string; methodID?: string; access?: string; metadata?: Record<string, unknown> };
 }
+
+const OPENAI_TOKEN_SHARING = "chatgpt-token-sharing";
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -101,6 +103,14 @@ async function requestUsage(
   const now = Date.now();
   try {
     const response = await request(url, { headers, signal: AbortSignal.timeout(5000), redirect: "error" });
+    if (response.status === 401)
+      return {
+        status: "unavailable",
+        windows: [],
+        checkedAt: now,
+        unauthorized: true,
+        message: "Sign-in expired (HTTP 401). Sign in again to restore usage and access.",
+      };
     if (!response.ok)
       return {
         status: "unavailable",
@@ -134,6 +144,23 @@ async function claudeHostUsage(request: typeof fetch, sources: ClaudeHostSources
   return { ...usage, plan: claudePlanLabel(host.subscriptionType) };
 }
 
+function jwtAccountId(token: string): string | undefined {
+  const payload = token.split(".")[1];
+  if (payload === undefined) return undefined;
+  try {
+    const claims = record(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+    const id = record(claims?.["https://api.openai.com/auth"])?.["chatgpt_account_id"];
+    return typeof id === "string" && id !== "" ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function openaiAccountId(metadata: Record<string, unknown> | undefined, access: string): string | undefined {
+  const stored = metadata?.["accountId"] ?? metadata?.["account_id"];
+  return typeof stored === "string" && stored !== "" ? stored : jwtAccountId(access);
+}
+
 export function readProfileUsage(
   credential: UsageCredential,
   request: typeof fetch = fetch,
@@ -151,8 +178,16 @@ export function readProfileUsage(
   if (credential.integrationID === "anthropic") {
     return requestUsage(CLAUDE_USAGE_URL, claudeHeaders(credential.value.access), request, parseClaudeUsage);
   }
+  if (credential.value.methodID === OPENAI_TOKEN_SHARING) {
+    return Promise.resolve({
+      status: "unavailable",
+      windows: [],
+      checkedAt: Date.now(),
+      message: "Usage is not exposed for Sign in with ChatGPT tokens. The sign-in is valid.",
+    });
+  }
   const headers: Record<string, string> = { Authorization: `Bearer ${credential.value.access}` };
-  const account = credential.value.metadata?.["accountId"] ?? credential.value.metadata?.["account_id"];
-  if (typeof account === "string") headers["ChatGPT-Account-Id"] = account;
+  const account = openaiAccountId(credential.value.metadata, credential.value.access);
+  if (account !== undefined) headers["ChatGPT-Account-Id"] = account;
   return requestUsage("https://chatgpt.com/backend-api/wham/usage", headers, request, parseProfileUsage);
 }
