@@ -69,6 +69,16 @@ describe("log blocks", () => {
     expect(hasToken(view.querySelector("[data-find-document='0:output']"), "true")).toBe(true);
   });
 
+  it("tints added and removed diff lines and keeps the exact text", async () => {
+    const blocks = toolBlocks({ name: "edit", input: JSON.stringify({ filePath: "a.ts", oldString: "one\ntwo", newString: "one\nthree" }), output: "" });
+    const view = await render(<LogBlocks blocks={blocks.input} label="Input" document="4:input" />);
+    const diff = view.querySelector<HTMLElement>("[data-find-document='4:input:1']");
+    expect(diff?.dataset["logFormat"]).toBe("diff");
+    expect(diff?.textContent).toBe("-one\n-two\n+one\n+three");
+    const tones = Array.from(diff?.querySelectorAll("code > span") ?? []).map((line) => line.className);
+    expect(tones).toEqual(["block bg-bad/10", "block bg-bad/10", "block bg-ok/10", "block bg-ok/10"]);
+  });
+
   it("shows shell commands highlighted and plain text with links", async () => {
     const blocks = toolBlocks({ name: "bash", input: '{"command":"echo hi | grep h"}', output: "see https://example.test/x" });
     const view = await render(<><LogBlocks blocks={blocks.input} label="Input" document="1:input" /><LogBlocks blocks={blocks.output} label="Output" document="1:output" /></>);

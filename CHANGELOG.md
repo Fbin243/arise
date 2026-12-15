@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Chat and transcript tool calls for file edits show the change as one diff of removed and added lines instead of separate old and new string blocks.
+
 ### Fixed
 
 - Quests with a halted step show Halted in Needs You instead of Idle, including quests that halted before this update.
