@@ -46,3 +46,19 @@ it("can remove a wave around a point crossing without sharing a segment", () => 
     { x: 200, y: 20 },
   ]);
 });
+
+it("removes a two-pixel spacing jog when the straight wire already has fourteen pixels of clearance", () => {
+  const path = wave.map((point) => ({ ...point, y: point.y === 28 ? 22 : point.y }));
+  const segments = [{ a: { x: 20, y: 6 }, b: { x: 200, y: 6 } }];
+  expect(straightenPath(path, { ...empty, segments })).toEqual([
+    { x: 20, y: 20 },
+    { x: 200, y: 20 },
+  ]);
+});
+
+it("does not flatten a wave when that would tightly crowd a parallel wire", () => {
+  const segments = [{ a: { x: 20, y: 12 }, b: { x: 200, y: 12 } }];
+  const result = straightenPath(wave, { ...empty, segments });
+  expect(result.length).toBeGreaterThanOrEqual(4);
+  expect(result.some((point) => point.y === 28)).toBe(true);
+});

@@ -63,6 +63,14 @@ it("routes a 34-step approval and recovery topology without shared segments or n
   ]);
   const layout = await layoutDag(nodes, edges);
   expect(layout.edges).toHaveLength(71);
+  for (const [from, to] of [
+    [7, 6],
+    [9, 8],
+    [10, 9],
+  ]) {
+    const recovery = layout.edges.find((edge) => edge.from === `step-${from}` && edge.to === `step-${to}`);
+    expect(recovery?.points).toHaveLength(2);
+  }
   const segments: { a: Point; b: Point }[] = [];
   for (const edge of layout.edges) {
     expect(edge.points.length).toBeGreaterThanOrEqual(2);

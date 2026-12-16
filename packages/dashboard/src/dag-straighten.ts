@@ -22,7 +22,7 @@ function compact(points: Point[]): Point[] {
 function valid(points: Point[], original: Point[], space: RouteSpace): boolean {
   const lines = segments(points);
   if (lines.some(({ a, b }) => !Number.isFinite(travelCost(a, b, space)))) return false;
-  const penalty = (path: Point[]) => segments(path).reduce((cost, { a, b }) => cost + crowdingCost(a, b, space), 0);
+  const penalty = (path: Point[]) => segments(path).reduce((cost, { a, b }) => cost + crowdingCost(a, b, space, 14), 0);
   return penalty(points) <= penalty(original);
 }
 

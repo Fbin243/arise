@@ -24,14 +24,15 @@ function hits(a: Point, b: Point, node: DagNode, size: RouteSpace["size"]): bool
   return a.y >= node.y && a.y <= bottom && Math.max(a.x, b.x) > node.x && Math.min(a.x, b.x) < right;
 }
 
-function crowding(a: Point, b: Point, c: Point, d: Point): number {
+function crowding(a: Point, b: Point, segment: RouteSpace["segments"][number], clearance: number): number {
+  const { a: c, b: d } = segment;
   const vertical = a.x === b.x;
   if (vertical !== (c.x === d.x)) return 0;
   const distance = Math.abs(vertical ? a.x - c.x : a.y - c.y);
   const axis = vertical ? "y" : "x";
   const start = Math.max(Math.min(a[axis], b[axis]), Math.min(c[axis], d[axis]));
   const end = Math.min(Math.max(a[axis], b[axis]), Math.max(c[axis], d[axis]));
-  return Math.max(0, end - start) * Math.max(0, 16 - distance) * 4;
+  return Math.max(0, end - start) * Math.max(0, clearance - distance) * 4;
 }
 
 export function travelCost(a: Point, b: Point, space: RouteSpace): number {
@@ -43,8 +44,8 @@ export function travelCost(a: Point, b: Point, space: RouteSpace): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + crossings * 10000 + crowded;
 }
 
-export function crowdingCost(a: Point, b: Point, space: RouteSpace): number {
-  return space.segments.reduce((cost, { a: c, b: d }) => cost + crowding(a, b, c, d), 0);
+export function crowdingCost(a: Point, b: Point, space: RouteSpace, clearance = 16): number {
+  return space.segments.reduce((cost, segment) => cost + crowding(a, b, segment, clearance), 0);
 }
 
 function coordinates(values: number[]): number[] {
