@@ -84,10 +84,11 @@ function relax(state: SearchState, entry: Entry, next: number): void {
   const a = state.grid.points[Math.floor(entry.id / 2)];
   const b = state.grid.points[next];
   if (a === undefined || b === undefined) return;
-  const cost = entry.cost + travelCost(a, b, state.grid.space);
   const axis = a.x === b.x ? 0 : 1;
+  const turn = Number(axis !== entry.id % 2);
+  const cost = entry.cost + travelCost(a, b, state.grid.space) + turn * 32;
   const id = next * 2 + axis;
-  const bends = entry.turns + Number(axis !== entry.id % 2);
+  const bends = entry.turns + turn;
   const old = state.distances.get(id) ?? Number.POSITIVE_INFINITY;
   if (!Number.isFinite(cost) || cost > old || (cost === old && bends >= (state.turns.get(id) ?? 0))) return;
   state.distances.set(id, cost);
