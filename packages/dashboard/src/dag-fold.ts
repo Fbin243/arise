@@ -1,5 +1,5 @@
 import type { DagLayout, DagNode, Point } from "./dag";
-import { routeFold } from "./dag-routing";
+import { routeEdges } from "./dag-routing";
 
 interface NodeSize {
   width: number;
@@ -15,22 +15,9 @@ interface FoldRow {
   bottom: number;
 }
 
-export interface FoldPosition {
-  node: DagNode;
-  row: FoldRow;
-  above: boolean;
-  below: boolean;
-}
-
-export interface FoldGeometry {
-  size: NodeSize;
-  width: number;
-  positions: Map<string, FoldPosition>;
-}
-
-const PAD = 32;
-const MAX_WIDTH = 1100;
-const ROW_GAP = 96;
+const PAD = 24;
+const MAX_WIDTH = 1280;
+const ROW_GAP = 112;
 
 function rowsOf(nodes: DagNode[], size: NodeSize): { rows: FoldRow[]; assignments: Map<string, FoldRow> } {
   const columns = new Map<number, DagNode[]>();
@@ -64,51 +51,25 @@ function rowsOf(nodes: DagNode[], size: NodeSize): { rows: FoldRow[]; assignment
   return { rows, assignments };
 }
 
-function transform(point: Point, row: FoldRow, width: number): Point {
-  let x = point.x - row.left;
-  if (row.index % 2 === 1) x = width - x;
-  return { x: PAD + x, y: row.top + point.y - row.originY };
+function transform(point: Point, row: FoldRow): Point {
+  return { x: PAD + point.x - row.left, y: row.top + point.y - row.originY };
 }
 
-function place(node: DagNode, row: FoldRow, geometry: FoldGeometry): DagNode {
-  const point = transform(node, row, geometry.width);
-  if (row.index % 2 === 1) point.x -= geometry.size.width;
+function place(node: DagNode, row: FoldRow): DagNode {
+  const point = transform(node, row);
   return { ...node, ...point };
 }
 
 export function foldDag(layout: DagLayout, size: NodeSize): DagLayout {
   const { rows, assignments } = rowsOf(layout.nodes, size);
   const width = Math.max(0, ...rows.map((row) => row.right - row.left));
-  const geometry: FoldGeometry = { size, width, positions: new Map() };
-  const columns = new Map<string, FoldPosition[]>();
   const nodes = layout.nodes.map((node) => {
     const row = assignments.get(node.id);
     if (row === undefined) return node;
-    const placed = place(node, row, geometry);
-    const position = { node: placed, row, above: false, below: false };
-    geometry.positions.set(node.id, position);
-    const key = `${row.index}:${placed.x}`;
-    const column = columns.get(key) ?? [];
-    column.push(position);
-    columns.set(key, column);
-    return placed;
+    return place(node, row);
   });
-  for (const column of columns.values()) {
-    column.sort((a, b) => a.node.y - b.node.y);
-    for (const [index, position] of column.entries()) {
-      position.above = index > 0;
-      position.below = index < column.length - 1;
-    }
-  }
-  const edges = layout.edges.map((edge, index) => {
-    const from = geometry.positions.get(edge.from);
-    const to = geometry.positions.get(edge.to);
-    if (from === undefined || to === undefined) return edge;
-    if (edge.kind === "needs" && !edge.back && from.row === to.row && edge.points.length > 1) {
-      return { ...edge, points: edge.points.map((point) => transform(point, from.row, width)) };
-    }
-    return { ...edge, points: routeFold(from, to, geometry, index) };
-  });
+  const rowOf = new Map([...assignments].map(([id, row]) => [id, row.index]));
+  const edges = routeEdges(layout.edges, nodes, { ...size, rows: rowOf });
   const points = edges.flatMap((edge) => edge.points);
   return {
     nodes,

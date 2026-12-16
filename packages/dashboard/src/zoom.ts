@@ -9,7 +9,6 @@ export interface View {
 export const MIN_ZOOM = 0.2;
 export const MAX_ZOOM = 2.5;
 export const ZOOM_STEP = 1.25;
-const READABLE_ZOOM = 0.55;
 
 export const clampZoom = (k: number): number => Math.min(Math.max(k, MIN_ZOOM), MAX_ZOOM);
 
@@ -24,8 +23,7 @@ export function fitView(size: { width: number; height: number }, box: { w: numbe
   const { w: boxW, h: boxH } = box;
   if (width <= 0 || height <= 0 || boxW <= 0 || boxH <= 0) return { k: 1, x: 0, y: 0 };
   const byWidth = Math.min((boxW - 2 * pad) / width, 1);
-  const byHeight = (boxH - 2 * pad) / height;
-  const k = clampZoom(Math.max(Math.min(byWidth, byHeight), Math.min(byWidth, READABLE_ZOOM)));
+  const k = clampZoom(byWidth);
   const y = height * k < boxH ? (boxH - height * k) / 2 : pad;
   return { k, x: (boxW - width * k) / 2, y };
 }
@@ -50,9 +48,14 @@ export function revealView(
   return dx === 0 && dy === 0 ? view : { ...view, x: view.x + dx, y: view.y + dy };
 }
 
-export function pathOf(points: Point[], radius = 8): string {
+export function pathOf(points: Point[], radius = 0): string {
   const first = points[0];
   if (first === undefined) return "";
+  if (radius <= 0)
+    return `M${first.x} ${first.y}${points
+      .slice(1)
+      .map((point) => ` L${point.x} ${point.y}`)
+      .join("")}`;
   let d = `M${first.x} ${first.y}`;
   for (let i = 1; i < points.length; i++) {
     const prev = points[i - 1];

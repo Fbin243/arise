@@ -6,7 +6,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- Pipeline graphs alternate row direction, with short bottom-to-top connections at row turns; recovery edges no longer move dependency nodes.
+- Give dense pipeline graphs more space between wires and arrowheads while keeping step rows compact, and fit tall graphs to the available width with minimal outer padding.
+- Draw graph arrows with square corners and remove avoidable routing waves without crossing nodes or sharing wire segments.
+- Pipeline graphs read left to right on every row with bottom-to-top row returns; other arrows choose shortest available obstacle-aware paths from all four node sides instead of sharing long perimeter loops. Recovery edges no longer move dependency nodes.
 - Chat and transcript tool calls for file edits show the change as one diff of removed and added lines instead of separate old and new string blocks.
 
 ### Fixed
