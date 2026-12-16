@@ -39,8 +39,12 @@ export function travelCost(a: Point, b: Point, space: RouteSpace): number {
   if (space.segments.some(({ a: c, b: d }) => intersects(a, b, c, d))) return Number.POSITIVE_INFINITY;
   const crossings = space.segments.filter(({ a: c, b: d }) => crossing(a, b, c, d)).length;
   if (crossings > 0 && !space.allowCrossings) return Number.POSITIVE_INFINITY;
-  const crowded = space.segments.reduce((cost, { a: c, b: d }) => cost + crowding(a, b, c, d), 0);
+  const crowded = crowdingCost(a, b, space);
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + crossings * 10000 + crowded;
+}
+
+export function crowdingCost(a: Point, b: Point, space: RouteSpace): number {
+  return space.segments.reduce((cost, { a: c, b: d }) => cost + crowding(a, b, c, d), 0);
 }
 
 function coordinates(values: number[]): number[] {

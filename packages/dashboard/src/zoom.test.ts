@@ -45,11 +45,24 @@ describe("zoom", () => {
       ]),
     ).toBe("M0 0 L10 0");
     expect(
+      pathOf(
+        [
+          { x: 0, y: 0 },
+          { x: 20, y: 0 },
+          { x: 20, y: 20 },
+        ],
+        8,
+      ),
+    ).toContain("Q20 0");
+  });
+
+  it("draws graph arrows with square corners by default", () => {
+    expect(
       pathOf([
         { x: 0, y: 0 },
         { x: 20, y: 0 },
         { x: 20, y: 20 },
       ]),
-    ).toContain("Q20 0");
+    ).toBe("M0 0 L20 0 L20 20");
   });
 });

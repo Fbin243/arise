@@ -48,9 +48,14 @@ export function revealView(
   return dx === 0 && dy === 0 ? view : { ...view, x: view.x + dx, y: view.y + dy };
 }
 
-export function pathOf(points: Point[], radius = 8): string {
+export function pathOf(points: Point[], radius = 0): string {
   const first = points[0];
   if (first === undefined) return "";
+  if (radius <= 0)
+    return `M${first.x} ${first.y}${points
+      .slice(1)
+      .map((point) => ` L${point.x} ${point.y}`)
+      .join("")}`;
   let d = `M${first.x} ${first.y}`;
   for (let i = 1; i < points.length; i++) {
     const prev = points[i - 1];

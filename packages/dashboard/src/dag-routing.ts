@@ -1,5 +1,6 @@
 import type { DagEdge, DagNode, Point } from "./dag";
 import { searchRoute } from "./dag-route-search";
+import { straightenEdges } from "./dag-straighten";
 
 interface RouteSegment {
   a: Point;
@@ -85,5 +86,9 @@ export function routeEdges(edges: DagEdge[], nodes: DagNode[], size: RouteSpace[
       return [edge.id, { ...edge, points }] as const;
     }),
   );
-  return edges.map((edge) => routed.get(edge.id) ?? edge);
+  return straightenEdges(
+    edges.map((edge) => routed.get(edge.id) ?? edge),
+    nodes,
+    size,
+  );
 }
