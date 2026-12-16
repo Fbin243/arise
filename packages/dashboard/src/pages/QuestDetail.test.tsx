@@ -490,7 +490,7 @@ test("PR approval uses quest facts and does not appear outside the existing appr
     expect(blockedLink.closest('[aria-label="Decision details"]')).not.toBeNull();
     await clickDecision(blockedLink);
     expect(view.host.querySelector("[aria-live=polite]")?.textContent).toContain("local file links");
-    await view.update({ ...data, lane: "waiting" });
+    await view.update({ ...data, lane: "working" });
     expect(view.host.querySelector("footer")).toBeNull();
     expect(view.host.querySelector('[title="Approve"]')).toBeNull();
     expect(decisionButton(view.host, "Reject").closest("footer")).toBeNull();

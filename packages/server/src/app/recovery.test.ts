@@ -342,10 +342,11 @@ describe("recovery API", () => {
       until: Date.now() + 60_000,
       at: Date.now(),
     });
-    s.engine.store.quests.patch(s.id, { needs_human: 0 });
+    s.engine.store.quests.patch(s.id, { needs_human: 0, activity: "idle" });
     const detail = s.engine.queries.detail(s.id);
     expect(detail?.pause).toMatchObject({ reason: "quota", step: "b" });
     expect(detail?.status).toBe("paused");
+    expect(detail?.lane).toBe("needs_you");
     expect(detail?.steps[1]).toMatchObject({ id: "b", needs: ["a"], status: "fail", timeoutMin: 90, retries: 0 });
   });
 });

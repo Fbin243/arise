@@ -12,8 +12,12 @@ export interface QuestAlert {
   text: string;
 }
 
+const userWaits = new Set(["awaiting_approval", "awaiting_answers", "awaiting_plan"]);
+
 function needsYou(quest: AlertSource): string {
   if (quest.status === "awaiting_approval") return "Waiting for your approval";
+  if (quest.status === "awaiting_answers") return "Waiting for your answers";
+  if (quest.status === "awaiting_plan") return "Waiting for your plan approval";
   if (quest.needsHumanReason) return `Needs you: ${quest.needsHumanReason}`;
   return "Waiting for your action";
 }
@@ -37,7 +41,7 @@ function stalled(quest: AlertSource, quiet: number): string | null {
 export function alertOf(quest: AlertSource, now: number): QuestAlert | null {
   if (quest.lane === "done" || quest.lane === "terminated") return null;
   const base = { questId: quest.id, title: quest.title };
-  if (quest.lane === "needs_you") {
+  if (quest.lane === "needs_you" || userWaits.has(quest.status)) {
     return { ...base, key: `${quest.id}:${quest.status}:${quest.needsHumanReason ?? ""}`, text: needsYou(quest) };
   }
   const quiet = now - quest.updatedAt;

@@ -116,7 +116,7 @@ describe("api", () => {
       steps: { id: string; status: string }[];
     };
     expect(waiting.status).toBe("awaiting_approval");
-    expect(waiting.lane).toBe("needs_you");
+    expect(waiting.lane).toBe("waiting");
     expect(waiting.facts).toMatchObject({ "note.mode": "x", route: { by: "static", rule: "0" }, "route.with": {} });
     expect(waiting.steps.map((s) => s.status)).toEqual(["success", "wait", "pending"]);
     const bad = await app.request(`/api/quests/${id}/decide`, {

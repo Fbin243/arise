@@ -92,7 +92,7 @@ function ask(ctx: Ctx, body: string): void {
   ctx.use(caps.facts).set("plan.questions", body);
   ctx.use(caps.facts).set("router.questionRounds", num(ctx.facts.get("router.questionRounds")) + 1);
   ctx.use(caps.human).pauseClock();
-  ctx.use(caps.human).hint({ status: "awaiting_answers", lane: "needs_you" });
+  ctx.use(caps.human).hint({ status: "awaiting_answers", lane: "waiting" });
   ctx.use(caps.events).record("router_questions", body);
 }
 

@@ -197,7 +197,7 @@ exports[`behavior: recovery keeps a quota pause across a restart and resumes on 
   {
     "facts": {},
     "fixLoops": 0,
-    "lane": "waiting",
+    "lane": "needs_you",
     "needsHumanReason": null,
     "pause": {
       "detail": "insufficient_quota",
