@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Pipeline graphs alternate row direction, with short bottom-to-top connections at row turns; recovery edges no longer move dependency nodes.
 - Chat and transcript tool calls for file edits show the change as one diff of removed and added lines instead of separate old and new string blocks.
 
 ### Fixed
