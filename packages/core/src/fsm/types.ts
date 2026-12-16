@@ -26,12 +26,7 @@ export interface Tagged<K extends string> {
 }
 
 export type StepError =
-  | Tagged<"transient">
-  | Tagged<"contended">
-  | Tagged<"quota">
-  | Tagged<"needs_input">
-  | Tagged<"config">
-  | Tagged<"fatal">;
+  Tagged<"transient"> | Tagged<"contended"> | Tagged<"quota"> | Tagged<"needs_input"> | Tagged<"config"> | Tagged<"fatal">;
 
 export type StepErrorKind = StepError["kind"];
 

@@ -29,8 +29,7 @@ export interface ApplyRequest {
 }
 
 export type ApplyResult =
-  | { ok: true; operationId: string; reused: boolean }
-  | { ok: false; status: 403 | 409 | 422 | 502 | 503; code: string; message: string };
+  { ok: true; operationId: string; reused: boolean } | { ok: false; status: 403 | 409 | 422 | 502 | 503; code: string; message: string };
 
 export interface CoordinatorDeps {
   home: string;
