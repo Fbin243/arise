@@ -11,7 +11,7 @@
     "@arise/sdk": "workspace:*",
     "@octokit/rest": "^22.0.1",
     "grammy": "^1.48.0",
-    "minimatch": "^11.0.9"
+    "minimatch": "^11.0.13"
   },
   "devDependencies": {
     "execa": "^10.2.1"
