@@ -14,7 +14,7 @@
     "check:rust": "bun ../../scripts/desktop-rust.ts"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0"
+    "@tauri-apps/cli": "^2.13.1"
   },
   "exports": {
     ".": "./src/index.ts"
