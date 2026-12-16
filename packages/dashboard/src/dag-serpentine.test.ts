@@ -32,17 +32,16 @@ function assertRoutes(layout: DagLayout) {
   }
 }
 
-describe("serpentine dependency layout", () => {
-  it("alternates row direction with straight bottom-to-top turns", async () => {
+describe("wrapped dependency layout", () => {
+  it("reads every row left to right with bottom-to-top row returns", async () => {
     const input = chain(12);
     const out = await layoutDag(input.nodes, input.edges);
     const rows = [...new Set(out.nodes.map((entry) => entry.y))];
     expect(rows).toHaveLength(3);
-    for (const [index, y] of rows.entries()) {
+    for (const y of rows) {
       const entries = out.nodes.filter((entry) => entry.y === y);
       expect(entries).toHaveLength(4);
-      const direction = index % 2 === 0 ? 1 : -1;
-      expect((entries[1]?.x ?? 0) - (entries[0]?.x ?? 0)).toBe(direction * (NODE_W + 72));
+      expect((entries[1]?.x ?? 0) - (entries[0]?.x ?? 0)).toBe(NODE_W + 72);
     }
     const byId = new Map(out.nodes.map((entry) => [entry.id, entry]));
     const turns = out.edges.filter((edge) => byId.get(edge.from)?.y !== byId.get(edge.to)?.y);
@@ -50,11 +49,10 @@ describe("serpentine dependency layout", () => {
     for (const edge of turns) {
       const from = byId.get(edge.from);
       const to = byId.get(edge.to);
-      expect(edge.points).toEqual([
-        { x: (from?.x ?? 0) + NODE_W / 2, y: (from?.y ?? 0) + NODE_H },
-        { x: (to?.x ?? 0) + NODE_W / 2, y: to?.y ?? 0 },
-      ]);
-      expect(from?.x).toBe(to?.x);
+      expect(edge.points[0]).toEqual({ x: (from?.x ?? 0) + NODE_W / 2, y: (from?.y ?? 0) + NODE_H });
+      expect(edge.points.at(-1)).toEqual({ x: (to?.x ?? 0) + NODE_W / 2, y: to?.y ?? 0 });
+      expect(edge.points.length).toBeGreaterThanOrEqual(4);
+      expect(from?.x).toBeGreaterThan(to?.x ?? 0);
     }
     assertRoutes(out);
   });
@@ -97,12 +95,15 @@ describe("serpentine dependency layout", () => {
   });
 
   it("routes cycles, isolated nodes and parallel self-loops inside the canvas", async () => {
-    const out = await layoutDag([node("a"), node("b"), node("c")], [
-      { from: "a", to: "b", kind: "needs" },
-      { from: "b", to: "a", kind: "needs" },
-      { from: "c", to: "c", kind: "timeout" },
-      { from: "a", to: "a", kind: "revise" },
-    ]);
+    const out = await layoutDag(
+      [node("a"), node("b"), node("c")],
+      [
+        { from: "a", to: "b", kind: "needs" },
+        { from: "b", to: "a", kind: "needs" },
+        { from: "c", to: "c", kind: "timeout" },
+        { from: "a", to: "a", kind: "revise" },
+      ],
+    );
     expect(out.nodes).toHaveLength(3);
     assertRoutes(out);
   });
@@ -116,7 +117,9 @@ describe("serpentine dependency layout", () => {
     expect(out.nodes).toHaveLength(1000);
     expect(out.edges).toHaveLength(1098);
     expect(Math.max(...out.nodes.map((entry) => entry.x + NODE_W))).toBeLessThanOrEqual(1100);
-    expect(out.edges.every((edge) => edge.points.length >= 2 && edge.points.every((point) => Number.isFinite(point.x + point.y)))).toBe(true);
+    expect(out.edges.every((edge) => edge.points.length >= 2 && edge.points.every((point) => Number.isFinite(point.x + point.y)))).toBe(
+      true,
+    );
     expect(new Set(out.nodes.map((entry) => entry.y)).size).toBe(250);
   }, 20_000);
 });
