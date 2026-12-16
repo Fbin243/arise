@@ -45,9 +45,7 @@ export async function restoreFiles(dir: string, revision: string | null, items: 
 }
 
 export type HunkRevert =
-  | { ok: true }
-  | { ok: false; reason: "stale"; missing: string[] }
-  | { ok: false; reason: "conflict"; message: string };
+  { ok: true } | { ok: false; reason: "stale"; missing: string[] } | { ok: false; reason: "conflict"; message: string };
 
 export async function revertHunks(dir: string, file: RestorePath, ids: string[], opts: PatchOptions): Promise<HunkRevert> {
   const rel = file.path;

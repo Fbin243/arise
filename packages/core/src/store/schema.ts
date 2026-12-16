@@ -12,17 +12,7 @@ import type {
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted" | "timeout";
 export type StepStateName =
-  | "pending"
-  | "ready"
-  | "running"
-  | "succeeded"
-  | "failed"
-  | "retry_wait"
-  | "paused"
-  | "waiting"
-  | "needs_human"
-  | "skipped"
-  | "cancelled";
+  "pending" | "ready" | "running" | "succeeded" | "failed" | "retry_wait" | "paused" | "waiting" | "needs_human" | "skipped" | "cancelled";
 export type WatchOrigin = "background" | "agent" | "user";
 export type WatchStatus = "active" | "stopped" | "expired" | "failed";
 export type WatchRunStatus = "running" | "success" | "silent" | "done" | "fail";

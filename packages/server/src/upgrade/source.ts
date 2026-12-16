@@ -3,15 +3,7 @@ export const GITHUB_API = "https://api.github.com";
 export const TOKEN_ENV = "ARISE_UPGRADE_GITHUB_TOKEN";
 
 export type SourceErrorCode =
-  | "offline"
-  | "timeout"
-  | "unauthorized"
-  | "forbidden"
-  | "not-found"
-  | "rate-limited"
-  | "bad-response"
-  | "too-large"
-  | "bad-redirect";
+  "offline" | "timeout" | "unauthorized" | "forbidden" | "not-found" | "rate-limited" | "bad-response" | "too-large" | "bad-redirect";
 
 export class SourceError extends Error {
   constructor(

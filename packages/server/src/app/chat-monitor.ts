@@ -19,8 +19,7 @@ export interface Incident {
 }
 
 export type MonitorOutcome =
-  | { state: "opened" | "continued"; chat: string }
-  | { state: "disabled" | "ignored" | "duplicate" | "over_budget" };
+  { state: "opened" | "continued"; chat: string } | { state: "disabled" | "ignored" | "duplicate" | "over_budget" };
 
 const AUTONOMY: Record<Autonomy, string> = {
   observe:

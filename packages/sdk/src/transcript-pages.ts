@@ -38,8 +38,7 @@ export type TranscriptPageErrorCode =
   | "transcript_page_upstream_error";
 
 export type TranscriptPageResult =
-  | { ok: true; page: TranscriptPage }
-  | { ok: false; code: TranscriptPageErrorCode; error: string; actionNeeded?: string };
+  { ok: true; page: TranscriptPage } | { ok: false; code: TranscriptPageErrorCode; error: string; actionNeeded?: string };
 
 export interface TranscriptPagesPort {
   transcriptPage(input: TranscriptPageInput): Promise<TranscriptPageResult>;

@@ -48,7 +48,7 @@ export function deriveDisplay(f: QuestFacts): Display {
   if (stopped !== undefined) return stopped;
   if (f.hint?.lane === "needs_you") return f.hint;
   if (f.approvalWait) return { status: "awaiting_approval", lane: "waiting" };
-  if (f.activity === "waiting_input") return { status: "awaiting_answers", lane: "waiting" };
+  if (f.activity === "waiting_input") return f.hint ?? { status: "awaiting_answers", lane: "waiting" };
   if (f.haltedStep) return { status: "halted", lane: "needs_you" };
   return activityDisplay(f);
 }

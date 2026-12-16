@@ -19,6 +19,10 @@ describe("deriveDisplay", () => {
   it("waiting for an answer is a waiting lane, not needs_you", () => {
     expect(deriveDisplay({ ...base, activity: "waiting_input" })).toEqual({ status: "awaiting_answers", lane: "waiting" });
   });
+  it("preserves an explicit waiting hint while input is pending", () => {
+    const hint = { status: "awaiting_confirmation", lane: "waiting" as const };
+    expect(deriveDisplay({ ...base, activity: "waiting_input", haltedStep: true, hint })).toEqual(hint);
+  });
   it("uses the hint status and lane when nothing blocks", () => {
     expect(deriveDisplay({ ...base, hint: { status: "mergeable", lane: "waiting" } })).toEqual({ status: "mergeable", lane: "waiting" });
   });
