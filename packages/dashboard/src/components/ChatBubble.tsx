@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { StoredAvatar } from "../agent-avatar";
 import { AgentAvatar } from "./AgentAvatar";
 import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 
 export type BubbleSide = "user" | "agent" | "error" | "system";
 
@@ -18,8 +19,32 @@ function Badge({ side, agent, avatar }: { side: BubbleSide; agent: string | unde
   return null;
 }
 
-export function ChatBubble({ side, author, agent, avatar = null, children }: {
-  side: BubbleSide; author: string; agent?: string; avatar?: StoredAvatar | null; children: ReactNode;
+export function clockLabel(at: number): string {
+  return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+export function fullDateLabel(at: number): string {
+  return new Date(at).toLocaleString([], { dateStyle: "full", timeStyle: "medium" });
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard.writeText(text).then(() => setCopied(true));
+  };
+  return <IconButton icon={copied ? "check" : "copy"} label={copied ? "Copied" : "Copy message"} className="size-6 min-h-6 min-w-6 p-0" onClick={copy} />;
+}
+
+function Meta({ at, text }: { at: number | undefined; text: string | undefined }) {
+  if (at === undefined && text === undefined) return null;
+  return <div className="flex items-center gap-1 text-3xs text-muted">
+    {at !== undefined && <time dateTime={new Date(at).toISOString()} title={fullDateLabel(at)}>{clockLabel(at)}</time>}
+    {text !== undefined && text !== "" && <CopyButton text={text} />}
+  </div>;
+}
+
+export function ChatBubble({ side, author, agent, avatar = null, at, copyText, children }: {
+  side: BubbleSide; author: string; agent?: string; avatar?: StoredAvatar | null; at?: number; copyText?: string; children: ReactNode;
 }) {
   if (side === "system") {
     return <li data-side={side} className="mx-auto flex max-w-[88%] min-w-0 flex-col items-center gap-0.5 px-2 py-1 text-xs text-muted">
@@ -33,6 +58,7 @@ export function ChatBubble({ side, author, agent, avatar = null, children }: {
     <div className={`flex min-w-0 flex-col gap-1 ${mine ? "items-end" : ""}`}>
       <span className={`font-display text-3xs tracking-[0.14em] uppercase ${mine ? "sr-only" : "text-muted"}`}>{author}</span>
       <div className={`min-w-0 px-3.5 py-2 text-sm wrap-anywhere ${bubbles[side]}`}>{children}</div>
+      {side !== "error" && <Meta at={at} text={copyText} />}
     </div>
   </li>;
 }

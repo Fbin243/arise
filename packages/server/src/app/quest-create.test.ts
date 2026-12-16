@@ -106,3 +106,34 @@ test("the http api and quest list handle quests without a repo", async () => {
   expect(detail.repoId).toBeNull();
   expect(detail.steps).toHaveLength(1);
 });
+
+test("a halted script is visible in quest detail, list and summaries", async () => {
+  const { app, engine } = setup({ script: () => ({ stdout: '{"outcome":"halt","detail":"Verification incomplete"}' }) }, undefined, {
+    "pipelines/verify.yaml":
+      "id: verify\nsteps:\n  - { id: check, uses: script, with: { run: check.sh } }\n  - { id: next, uses: script, needs: [check], with: { run: check.sh } }\n",
+    "scripts/check.sh": "#!/bin/sh\n",
+  });
+  try {
+    const id = await engine.commands.start(null, "verify", { pipeline: "verify" });
+    await engine.config.base.dispatcher.idle();
+    const detail = await (await app.request(`/api/quests/${id}`)).json();
+    expect(detail).toMatchObject({
+      activity: "idle",
+      progress: [
+        { id: "check", status: "halted" },
+        { id: "next", status: "pending" },
+      ],
+    });
+    const display = { id, status: "halted", lane: "needs_you" };
+    expect(detail).toMatchObject(display);
+    expect(await (await app.request("/api/quests")).json()).toEqual([expect.objectContaining(display)]);
+    expect(await (await app.request("/api/quest-summaries")).json()).toMatchObject({ items: [display] });
+
+    await engine.commands.stop(id);
+    const stopped = { id, status: "terminated", lane: "terminated" };
+    expect(await (await app.request(`/api/quests/${id}`)).json()).toMatchObject(stopped);
+    expect(await (await app.request("/api/quest-summaries")).json()).toMatchObject({ items: [stopped] });
+  } finally {
+    engine.close();
+  }
+});

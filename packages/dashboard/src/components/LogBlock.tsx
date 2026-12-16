@@ -6,7 +6,28 @@ import { useLinePreview, useLinePreviewTail } from "./line-preview";
 import { LinkedText } from "./LinkedText";
 import { SyntaxCode } from "./syntax-highlight";
 
+function diffTone(line: string): string {
+  if (line.startsWith("+") && !line.startsWith("+++")) return "bg-ok/10";
+  if (line.startsWith("-") && !line.startsWith("---")) return "bg-bad/10";
+  if (line.startsWith("@@")) return "bg-accent/8 text-dim";
+  return "";
+}
+
+function DiffLines({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <>
+      {lines.map((line, index) => (
+        <span key={String(index)} className={`block ${diffTone(line)}`}>
+          {index < lines.length - 1 ? `${line}\n` : line}
+        </span>
+      ))}
+    </>
+  );
+}
+
 function Segment({ text, block }: { text: string; block: LogBlockValue }) {
+  if (block.kind === "diff") return <DiffLines text={text} />;
   return block.kind === "text" ? <LinkedText text={text} /> : <SyntaxCode text={text} language={block.language} />;
 }
 
