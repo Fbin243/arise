@@ -41,9 +41,9 @@ describe("wrapped dependency layout", () => {
     for (const y of rows) {
       const entries = out.nodes.filter((entry) => entry.y === y);
       expect(entries).toHaveLength(4);
-      expect((entries[1]?.x ?? 0) - (entries[0]?.x ?? 0)).toBe(NODE_W + 112);
+      expect((entries[1]?.x ?? 0) - (entries[0]?.x ?? 0)).toBe(NODE_W + 88);
     }
-    expect((rows[1] ?? 0) - (rows[0] ?? 0) - NODE_H).toBeGreaterThanOrEqual(160);
+    expect((rows[1] ?? 0) - (rows[0] ?? 0) - NODE_H).toBe(112);
     const byId = new Map(out.nodes.map((entry) => [entry.id, entry]));
     const turns = out.edges.filter((edge) => byId.get(edge.from)?.y !== byId.get(edge.to)?.y);
     expect(turns).toHaveLength(2);

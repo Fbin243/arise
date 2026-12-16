@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- Give dense pipeline graphs wider spacing and fit tall graphs to the available width with minimal outer padding.
+- Give dense pipeline graphs more space between wires and arrowheads while keeping step rows compact, and fit tall graphs to the available width with minimal outer padding.
 - Pipeline graphs read left to right on every row with bottom-to-top row returns; other arrows choose shortest available obstacle-aware paths from all four node sides instead of sharing long perimeter loops. Recovery edges no longer move dependency nodes.
 - Chat and transcript tool calls for file edits show the change as one diff of removed and added lines instead of separate old and new string blocks.
 

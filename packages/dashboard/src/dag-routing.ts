@@ -46,7 +46,7 @@ export function routeEdges(edges: DagEdge[], nodes: DagNode[], size: RouteSpace[
     const result: Point[] = [];
     for (let side = 0; side < 4; side++) {
       for (let index = shift; index <= (counts.get(id) ?? 1) + shift; index++) {
-        const gap = Math.min(10, (2 * (size.width + size.height) - 96) / ((counts.get(id) ?? 1) + 8));
+        const gap = Math.min(14, (2 * (size.width + size.height) - 96) / ((counts.get(id) ?? 1) + 8));
         const offset = Math.ceil(index / 2) * (index % 2 === 0 ? -1 : 1) * gap;
         const span = side % 2 === 0 ? size.width : size.height;
         if (Math.abs(offset) > span / 2 - 12) continue;

@@ -24,12 +24,23 @@ function hits(a: Point, b: Point, node: DagNode, size: RouteSpace["size"]): bool
   return a.y >= node.y && a.y <= bottom && Math.max(a.x, b.x) > node.x && Math.min(a.x, b.x) < right;
 }
 
+function crowding(a: Point, b: Point, c: Point, d: Point): number {
+  const vertical = a.x === b.x;
+  if (vertical !== (c.x === d.x)) return 0;
+  const distance = Math.abs(vertical ? a.x - c.x : a.y - c.y);
+  const axis = vertical ? "y" : "x";
+  const start = Math.max(Math.min(a[axis], b[axis]), Math.min(c[axis], d[axis]));
+  const end = Math.min(Math.max(a[axis], b[axis]), Math.max(c[axis], d[axis]));
+  return Math.max(0, end - start) * Math.max(0, 16 - distance) * 4;
+}
+
 export function travelCost(a: Point, b: Point, space: RouteSpace): number {
   if (space.nodes.some((node) => hits(a, b, node, space.size))) return Number.POSITIVE_INFINITY;
   if (space.segments.some(({ a: c, b: d }) => intersects(a, b, c, d))) return Number.POSITIVE_INFINITY;
   const crossings = space.segments.filter(({ a: c, b: d }) => crossing(a, b, c, d)).length;
   if (crossings > 0 && !space.allowCrossings) return Number.POSITIVE_INFINITY;
-  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + crossings * 10000;
+  const crowded = space.segments.reduce((cost, { a: c, b: d }) => cost + crowding(a, b, c, d), 0);
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + crossings * 10000 + crowded;
 }
 
 function coordinates(values: number[]): number[] {
@@ -46,14 +57,14 @@ export function routeGrid(starts: Point[], ends: Point[], source: RouteSpace) {
     8,
     ...terminals.map((p) => p.x),
     ...nodes.flatMap((n) => [n.x - 12, n.x + source.size.width + 12]),
-    ...segments.flatMap(({ a, b }) => [a.x - 8, b.x + 8]),
+    ...segments.flatMap(({ a, b }) => [a.x - 16, b.x + 16]),
   ]);
   const ys = coordinates([
     Math.max(4, low),
     high,
     ...terminals.map((p) => p.y),
     ...nodes.flatMap((n) => [n.y - 12, n.y + source.size.height + 12]),
-    ...segments.flatMap(({ a, b }) => [Math.max(4, a.y - 8), b.y + 8]).filter((y) => y >= low && y <= high),
+    ...segments.flatMap(({ a, b }) => [Math.max(4, a.y - 16), b.y + 16]).filter((y) => y >= low && y <= high),
   ]);
   const points = ys.flatMap((y) => xs.map((x) => ({ x, y })));
   const bottom = ys.at(-1) ?? high;
