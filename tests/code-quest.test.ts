@@ -276,7 +276,8 @@ describe("code-quest planning", () => {
     expect(h.fake.calls).not.toContain("agent:implementer");
     await h.engine.commands.decide(id, "accept");
     await h.settle();
-    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_plan");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_answers");
+    expect(h.engine.store.facts.get(id, "plan.state")).toBe("approval");
     expect(h.engine.store.facts.get(id, "plan.text")).toContain("use sqlite");
     expect(h.fake.calls).not.toContain("agent:implementer");
     await h.engine.commands.decide(id, "approve");
