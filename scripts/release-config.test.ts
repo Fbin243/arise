@@ -116,6 +116,14 @@ test("the primary CI gate preserves every full-check coverage and schema command
   expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
 });
 
+test("binary CI avoids the capacity-constrained hosted ARM pool without changing other runners", async () => {
+  const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+  expect(ci.jobs["binary"]?.["runs-on"]).toBe(`\${{ contains(matrix.os, 'macos-15') && 'macos-15-intel' || matrix.os }}`);
+  expect(ci.jobs["binary"]?.strategy?.matrix).toBe(`\${{ fromJSON(needs.check.outputs.ci_matrix) }}`);
+  expect(ci.jobs["binary"]?.steps.find((step) => step.run === "bun run build:binary --host")?.if).toBeUndefined();
+  expect(ci.jobs["desktop-check"]?.["runs-on"]).toBe(`\${{ matrix.os }}`);
+});
+
 test("only macOS CI confirms isolated slow starts without raising its startup limit", async () => {
   const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
   const smoke = (ci.jobs["binary"]?.steps ?? []).filter((step) => step.run?.startsWith("bun run binary:smoke "));

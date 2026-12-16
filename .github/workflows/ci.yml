@@ -50,7 +50,7 @@ jobs:
         run: bun run audit
   binary:
     needs: check
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ contains(matrix.os, 'macos-15') && 'macos-15-intel' || matrix.os }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.check.outputs.ci_matrix) }}
