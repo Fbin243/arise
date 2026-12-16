@@ -41,8 +41,9 @@ describe("wrapped dependency layout", () => {
     for (const y of rows) {
       const entries = out.nodes.filter((entry) => entry.y === y);
       expect(entries).toHaveLength(4);
-      expect((entries[1]?.x ?? 0) - (entries[0]?.x ?? 0)).toBe(NODE_W + 72);
+      expect((entries[1]?.x ?? 0) - (entries[0]?.x ?? 0)).toBe(NODE_W + 112);
     }
+    expect((rows[1] ?? 0) - (rows[0] ?? 0) - NODE_H).toBeGreaterThanOrEqual(160);
     const byId = new Map(out.nodes.map((entry) => [entry.id, entry]));
     const turns = out.edges.filter((edge) => byId.get(edge.from)?.y !== byId.get(edge.to)?.y);
     expect(turns).toHaveLength(2);
@@ -116,7 +117,7 @@ describe("wrapped dependency layout", () => {
     const out = await layoutDag(input.nodes, input.edges);
     expect(out.nodes).toHaveLength(1000);
     expect(out.edges).toHaveLength(1098);
-    expect(Math.max(...out.nodes.map((entry) => entry.x + NODE_W))).toBeLessThanOrEqual(1100);
+    expect(Math.max(...out.nodes.map((entry) => entry.x + NODE_W))).toBeLessThanOrEqual(1280);
     expect(out.edges.every((edge) => edge.points.length >= 2 && edge.points.every((point) => Number.isFinite(point.x + point.y)))).toBe(
       true,
     );

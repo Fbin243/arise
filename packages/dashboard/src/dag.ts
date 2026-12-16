@@ -41,9 +41,9 @@ export interface DagLayout {
 
 export const NODE_W = 196;
 export const NODE_H = 72;
-const GAP_X = 72;
-const GAP_Y = 40;
-const EDGE_GAP = 12;
+const GAP_X = 112;
+const GAP_Y = 64;
+const EDGE_GAP = 20;
 const PAD = 24;
 
 export const EMPTY_LAYOUT: DagLayout = { nodes: [], edges: [], width: 0, height: 0 };

@@ -1,5 +1,7 @@
 # Dashboard controls
 
+Graphs use wider node spacing and row gutters for dense connections. Fit prioritizes the available width with a small outer padding rather than shrinking tall graphs to fit their height. Pan vertically to inspect the remaining rows.
+
 Pipeline graphs read left to right on every row. Main-flow row returns leave the bottom of the last step and enter the top of the next row's first step through the intervening gutter. Other arrows choose among all four sides of a step and use shortest available orthogonal paths through an obstacle grid, preferring fewer bends for equal lengths. Routes avoid nodes and shared line segments, with separate ports for incident edges. Crossing-free paths are preferred; if earlier routes make one unavailable, crossings are penalized rather than dropping an edge. Dependency edges determine placement. Failure, revision and timeout edges remain visible without changing that placement. Click a step to emphasize its connected edges; Fit, zoom, pan and keyboard focus retain their existing behavior.
 
 On desktop, drag the main sidebar's right edge to change its width. With the resize handle focused, use Left and Right to resize or Home and End to jump to the minimum and maximum widths. The dashboard remembers the width when you collapse the sidebar or reload the page.

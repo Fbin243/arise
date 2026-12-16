@@ -28,6 +28,14 @@ describe("zoom", () => {
     expect(same).toEqual({ k: 1, x: 0, y: 0 });
   });
 
+  it("uses the available width for tall graphs with only a small outer padding", () => {
+    const view = fitView({ width: 1400, height: 3200 }, { w: 1000, h: 600 });
+    expect(view.k).toBeCloseTo(984 / 1400);
+    expect(view.x).toBeCloseTo(8);
+    expect(view.x + 1400 * view.k).toBeCloseTo(992);
+    expect(view.y).toBe(8);
+  });
+
   it("builds a rounded path", () => {
     expect(pathOf([])).toBe("");
     expect(

@@ -15,9 +15,9 @@ interface FoldRow {
   bottom: number;
 }
 
-const PAD = 32;
-const MAX_WIDTH = 1100;
-const ROW_GAP = 96;
+const PAD = 24;
+const MAX_WIDTH = 1280;
+const ROW_GAP = 160;
 
 function rowsOf(nodes: DagNode[], size: NodeSize): { rows: FoldRow[]; assignments: Map<string, FoldRow> } {
   const columns = new Map<number, DagNode[]>();

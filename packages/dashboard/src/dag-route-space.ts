@@ -46,14 +46,14 @@ export function routeGrid(starts: Point[], ends: Point[], source: RouteSpace) {
     8,
     ...terminals.map((p) => p.x),
     ...nodes.flatMap((n) => [n.x - 12, n.x + source.size.width + 12]),
-    ...segments.flatMap(({ a, b }) => [a.x - 4, b.x + 4]),
+    ...segments.flatMap(({ a, b }) => [a.x - 8, b.x + 8]),
   ]);
   const ys = coordinates([
     Math.max(4, low),
     high,
     ...terminals.map((p) => p.y),
     ...nodes.flatMap((n) => [n.y - 12, n.y + source.size.height + 12]),
-    ...segments.flatMap(({ a, b }) => [Math.max(4, a.y - 4), b.y + 4]).filter((y) => y >= low && y <= high),
+    ...segments.flatMap(({ a, b }) => [Math.max(4, a.y - 8), b.y + 8]).filter((y) => y >= low && y <= high),
   ]);
   const points = ys.flatMap((y) => xs.map((x) => ({ x, y })));
   const bottom = ys.at(-1) ?? high;
