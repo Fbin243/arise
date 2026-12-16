@@ -1,5 +1,7 @@
 # Dashboard controls
 
+Pipeline graphs read left to right on the first row, right to left on the second, and continue alternating. Row turns leave the bottom of the last step and enter the top of the next step when the ports are clear; parallel branches use nearby routing channels. Dependency edges determine placement. Failure, revision and timeout edges remain visible without changing that placement. Click a step to emphasize its connected edges; Fit, zoom, pan and keyboard focus retain their existing behavior.
+
 On desktop, drag the main sidebar's right edge to change its width. With the resize handle focused, use Left and Right to resize or Home and End to jump to the minimum and maximum widths. The dashboard remembers the width when you collapse the sidebar or reload the page.
 
 Scroll areas hide native scrollbars. The `ScrollIndicator` mounted by `App` installs one document-level listener and shares two 3px indicators across horizontal and vertical scrolling. Indicators appear during scrolling and fade after 900ms, including inside dialogs and popovers. Scrolling still uses the browser's normal wheel, touch and keyboard behavior.

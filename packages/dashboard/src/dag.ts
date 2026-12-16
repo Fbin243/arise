@@ -1,4 +1,5 @@
 import type { ELK, ElkExtendedEdge, ElkNode } from "elkjs/lib/elk.bundled.js";
+import { foldDag } from "./dag-fold";
 
 export interface DagNodeInput {
   id: string;
@@ -44,9 +45,6 @@ const GAP_X = 72;
 const GAP_Y = 40;
 const EDGE_GAP = 12;
 const PAD = 24;
-const MAX_W = 1100;
-const MIN_ASPECT = 0.6;
-const MAX_ASPECT = 4;
 
 export const EMPTY_LAYOUT: DagLayout = { nodes: [], edges: [], width: 0, height: 0 };
 
@@ -78,18 +76,9 @@ function layerOf(nodes: DagNodeInput[], edges: DagEdgeInput[]): Map<string, numb
   return layers;
 }
 
-function wrapping(aspect: number | null): Record<string, string> {
-  if (aspect === null) return { "elk.layered.wrapping.strategy": "OFF" };
-  return {
-    "elk.layered.wrapping.strategy": "MULTI_EDGE",
-    "elk.aspectRatio": aspect.toFixed(3),
-    "elk.layered.wrapping.additionalEdgeSpacing": String(GAP_Y),
-  };
-}
-
 const edgeId = (e: DagEdgeInput, i: number): string => `${e.from}>${e.to}:${e.kind}:${i}`;
 
-function graphOf(nodes: DagNodeInput[], edges: DagEdgeInput[], layers: Map<string, number>, aspect: number | null): ElkNode {
+function graphOf(nodes: DagNodeInput[], edges: DagEdgeInput[], layers: Map<string, number>): ElkNode {
   const ordered = nodes
     .map((n, i) => ({ n, i }))
     .sort((a, b) => (layers.get(a.n.id) ?? 0) - (layers.get(b.n.id) ?? 0) || a.i - b.i)
@@ -99,7 +88,7 @@ function graphOf(nodes: DagNodeInput[], edges: DagEdgeInput[], layers: Map<strin
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": "RIGHT",
-      ...wrapping(aspect),
+      "elk.layered.wrapping.strategy": "OFF",
       "elk.edgeRouting": "ORTHOGONAL",
       "elk.layered.cycleBreaking.strategy": "MODEL_ORDER",
       "elk.layered.mergeEdges": "false",
@@ -113,7 +102,7 @@ function graphOf(nodes: DagNodeInput[], edges: DagEdgeInput[], layers: Map<strin
       "elk.padding": `[top=${PAD},left=${PAD},bottom=${PAD},right=${PAD}]`,
     },
     children: ordered.map((n) => ({ id: n.id, width: NODE_W, height: NODE_H })),
-    edges: edges.map((e, i) => ({ id: edgeId(e, i), sources: [e.from], targets: [e.to] })),
+    edges: edges.flatMap((e, i) => e.kind === "needs" ? [{ id: edgeId(e, i), sources: [e.from], targets: [e.to] }] : []),
   };
 }
 
@@ -127,30 +116,12 @@ function pointsOf(edge: ElkExtendedEdge | undefined): Point[] {
   return points;
 }
 
-function aspectFor(flat: ElkNode): number {
-  const rows = Math.ceil((flat.width ?? 0) / MAX_W);
-  const height = rows * ((flat.height ?? NODE_H) - 2 * PAD + GAP_Y);
-  return Math.min(Math.max(MAX_W / height, MIN_ASPECT), MAX_ASPECT);
-}
-
-async function narrow(flat: ElkNode, again: (aspect: number | null) => Promise<ElkNode>): Promise<ElkNode> {
-  if ((flat.width ?? 0) <= MAX_W) return flat;
-  let aspect = aspectFor(flat);
-  let out = await again(aspect);
-  for (let i = 0; i < 4 && (out.width ?? 0) > MAX_W * 1.25 && aspect > MIN_ASPECT; i++) {
-    aspect = Math.max(aspect * 0.75, MIN_ASPECT);
-    out = await again(aspect);
-  }
-  return out;
-}
-
 export async function layoutDag(inputNodes: DagNodeInput[], inputEdges: DagEdgeInput[]): Promise<DagLayout> {
   if (inputNodes.length === 0) return EMPTY_LAYOUT;
   const known = new Set(inputNodes.map((n) => n.id));
   const edges = inputEdges.filter((e) => known.has(e.from) && known.has(e.to));
   const layers = layerOf(inputNodes, edges);
-  const flat = await run(graphOf(inputNodes, edges, layers, null));
-  const out = await narrow(flat, (aspect) => run(graphOf(inputNodes, edges, layers, aspect)));
+  const out = await run(graphOf(inputNodes, edges, layers));
   const at = new Map((out.children ?? []).map((c) => [c.id, c]));
   const nodes: DagNode[] = inputNodes.map((n) => {
     const box = at.get(n.id);
@@ -162,7 +133,7 @@ export async function layoutDag(inputNodes: DagNodeInput[], inputEdges: DagEdgeI
     const back = (layers.get(e.to) ?? 0) <= (layers.get(e.from) ?? 0);
     return { ...e, id, back, points: pointsOf(routed.get(id)) };
   });
-  return { nodes, edges: laid, width: out.width ?? 0, height: out.height ?? 0 };
+  return foldDag({ nodes, edges: laid, width: out.width ?? 0, height: out.height ?? 0 }, { width: NODE_W, height: NODE_H });
 }
 
 export function layoutKey(nodes: DagNodeInput[], edges: DagEdgeInput[]): string {
