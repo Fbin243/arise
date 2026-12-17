@@ -23,6 +23,7 @@ export type Host = Client & {
   switchNativeAccount?: (sessionID: string, expected: string, credential: string) => Promise<void>;
   claudeUsageSources?: (credential: string) => ClaudeHostSources;
   withProvider?: <T>(provider: string, credential: string | undefined, run: () => Promise<T>) => Promise<T>;
+  evictLocation?: (directory: string) => Promise<unknown>;
   close: () => Promise<void>;
   configure?: (profiles: Profile[]) => boolean;
   needsReload?: (profile: Profile) => boolean;
@@ -97,6 +98,7 @@ export async function connectService(
   const base: Host = {
     ...client,
     sessions: client.session,
+    evictLocation: (directory) => client.debug.location.evict({ location: { directory } }),
     claudeLogin,
     endpoint: { url: server.url, headers: server.headers, request: longPollFetch },
     profileSettings: options.settingsFile === undefined ? memoryProfileSettings() : fileProfileSettings(options.settingsFile),

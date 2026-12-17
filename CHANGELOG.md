@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Cleaning up a completed quest’s scratch directory now releases its location in the shared OpenCode service, so a direct reload succeeds.
+
 - The penalty zone now holds only quests that are stuck and cannot continue without an infrastructure or configuration fix (step errors, timeouts, budget or loop limits, quota pauses). Quests waiting for an external event such as an approval, an answer, a plan decision or CI stay in Waiting, and the dashboard still prompts you to act on them.
 - Quests with a halted step show Halted in Needs You instead of Idle, including quests that halted before this update.
 - The dashboard sidebar divider lines up with the toolbar divider.

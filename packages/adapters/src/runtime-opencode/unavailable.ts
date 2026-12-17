@@ -36,6 +36,7 @@ export function unavailableHost(reason: string): Host {
     ["configure", undefined],
     ["needsReload", undefined],
     ["apply", undefined],
+    ["evictLocation", undefined],
     ["knownServers", undefined],
     ["then", undefined],
   ]);
