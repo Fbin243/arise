@@ -139,7 +139,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
     ),
     runtime,
     repo: createGitRepo(cfg.worktreeRoot),
-    workdir: createScratchDirs(),
+    workdir: createScratchDirs(runtime.host.evictLocation),
     shell: createShellRunner({
       env: env.inherited(),
       ...(summaryModel === undefined ? {} : { summarize: completionSummarizer(runtime.complete, summaryModel) }),

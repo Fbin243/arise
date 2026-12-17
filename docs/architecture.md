@@ -70,7 +70,7 @@ Progress events are separate from the correlated terminal response. Structured a
 
 The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 2, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
 
-With a repository, a quest uses a repository workdir. Without one, agent work can use a plain scratch directory under `workspaces/`, removed at completion unless retained. Actions requiring repository capabilities reject repository-free execution.
+With a repository, a quest uses a repository workdir. Without one, agent work can use a plain scratch directory under `workspaces/`, removed at completion unless retained. Cleanup also releases that location in the shared OpenCode service and preserves the session history. Actions requiring repository capabilities reject repository-free execution.
 
 ## OpenCode runtime isolation
 
