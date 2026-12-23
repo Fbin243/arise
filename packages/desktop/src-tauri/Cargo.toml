@@ -14,7 +14,7 @@ desktop-automation = ["dep:tauri-plugin-wdio-webdriver"]
 desktop-update-e2e = ["tauri/custom-protocol"]
 
 [dependencies]
-tauri-plugin-wdio-webdriver = { version = "=1.5.1", optional = true }
+tauri-plugin-wdio-webdriver = { version = "=2.0.0", optional = true }
 tauri = { version = "2", features = ["tray-icon", "dynamic-acl"] }
 tauri-plugin-opener = "2"
 tauri-plugin-shell = "2"
